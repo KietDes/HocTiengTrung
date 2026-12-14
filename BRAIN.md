@@ -73,3 +73,13 @@ Mã nguồn trong thư mục con `01. PROJECT` (repository ban đầu trống).
 - Tên file hiển thị “Bảng tính không có tiêu đề”; tab `Trang tính1` và ô A1 đang trống hoàn toàn. Chưa có nội dung từ vựng để đồng bộ.
 - Chưa ghi hay sửa dữ liệu trong Sheet vì chưa xác nhận đây có đúng là bảng người dùng muốn kết nối không.
 - Bước chờ người dùng: xác nhận dùng sheet trống hiện tại để tạo bảng từ vựng theo schema, hoặc gửi link sheet đúng đã có dữ liệu.
+
+## Đồng bộ Google Sheet — 2026-12-14
+- Người dùng xác nhận dùng đúng sheet đã gửi và yêu cầu tạo cấu trúc kho từ.
+- Đặt tên sheet “Hán Học - Kho từ vựng”; tạo 9 cột: Hán tự, Pinyin, Nghĩa tiếng Việt, Chủ đề, HSK, Câu ví dụ, Pinyin câu ví dụ, Nghĩa câu ví dụ, Ghi chú.
+- Phát hiện quyền ban đầu là bất kỳ ai có liên kết đều có thể chỉnh sửa; đã chuyển liên kết sang chỉ xem. Tài khoản `kiet.nt@share4happy.com` vẫn là chủ sở hữu và chỉnh sửa được.
+- Nạp 99 từ mẫu HSK 1–5 vào A2:E100, lấy từ dữ liệu đang có trong website.
+- Mã web đọc endpoint Google Visualization dạng JSONP chỉ đọc, ánh xạ tên cột tiếng Việt/Anh, cập nhật mảng từ khi tải thành công; khi lỗi giữ bộ từ mẫu và hiển thị trạng thái.
+- Trang Kho từ có trạng thái đồng bộ, nút tải lại và nút mở Sheet. Game, flashcard và các trang dùng chung danh sách từ sau khi đồng bộ.
+- Sheet không được ghi tự động từ các lần học; tiến độ/lưu từ vẫn ở localStorage. Để thêm/sửa từ, người dùng chỉnh sheet rồi tải lại trên web.
+- Cần kiểm tra trên GitHub Pages sau khi push; nếu script gviz bị chặn bởi trình duyệt/mạng, bộ từ mẫu vẫn chạy.
