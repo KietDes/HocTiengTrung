@@ -2,7 +2,7 @@
 Ứng dụng học tiếng Trung theo chủ đề cá nhân, tối ưu cho máy tính và dùng được trên điện thoại.
 
 ## Chạy
-Mở `app/index.html` hoặc dùng GitHub Pages sau khi lần triển khai đầu hoàn tất.
+Mở `app/index.html` hoặc dùng GitHub Pages đã triển khai.
 
 ## Tính năng
 - 12 khu vực: trang chủ, nghe, nói, đọc, viết, game, kho từ, ngữ pháp, phát âm, AI (bản mô phỏng), ôn 4 kỹ năng, góp ý/cập nhật.
@@ -16,3 +16,8 @@ AI thật cần API/backend; không đặt khóa bí mật ở frontend. Nhắc 
 
 ## Đưa lên GitHub Pages
 Workflow `.github/workflows/pages.yml` tự triển khai khi push nhánh `main`. Nếu GitHub yêu cầu, chọn **Settings → Pages → Build and deployment → GitHub Actions**.
+
+## Website công khai
+
+https://kietdes.github.io/HocTiengTrung/
+

@@ -58,3 +58,12 @@ Mã nguồn trong thư mục con `01. PROJECT` (repository ban đầu trống).
 - Thêm root index và workflow GitHub Actions để triển khai Pages.
 - Kiểm tra trực quan bằng Chrome: Trang chủ và trang Nghe; đã bấm mở tình huống và thấy nội dung lời thoại. Không có Node.js trong môi trường để chạy kiểm tra cú pháp CLI.
 - Còn cần xác minh Actions/Pages được bật cho repository và kiểm tra các trang còn lại trên trình duyệt.
+
+## Kết quả triển khai — 2026-12-14
+- GitHub Pages đã bật source GitHub Actions; workflow chạy thành công (run #2).
+- Website công khai: https://kietdes.github.io/HocTiengTrung/
+- Mở trực tiếp app: https://kietdes.github.io/HocTiengTrung/app/
+- Đã xác nhận trang tải trên Chrome với 12 mục điều hướng, lựa chọn HSK, nút sáng/tối, nút thú cưng và đồng hồ học.
+- Commit source gần nhất: `c87220f` — `Fix lesson flow and prepare Pages deployment`.
+- Giới hạn còn tồn tại cần giữ minh bạch: AI hiện là hội thoại mô phỏng, chưa nối mô hình AI; email nhắc học chưa gửi tự động; Google Sheet chưa đồng bộ; cập nhật tin chưa tự quét; 25 tình huống là hội thoại văn bản phát TTS, không phải 20 video thật; dữ liệu và tiến độ lưu cục bộ trên trình duyệt.
+- Việc tiếp theo để đạt các yêu cầu tích hợp thật: cấp quyền/chuẩn hóa Google Sheet; chọn dịch vụ AI và backend an toàn; cấu hình gửi email theo lịch; chọn nguồn cập nhật được phép; bổ sung video/audio có bản quyền; thêm đồng bộ tài khoản nếu cần dùng nhiều thiết bị.
