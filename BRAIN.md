@@ -83,3 +83,5 @@ Mã nguồn trong thư mục con `01. PROJECT` (repository ban đầu trống).
 - Trang Kho từ có trạng thái đồng bộ, nút tải lại và nút mở Sheet. Game, flashcard và các trang dùng chung danh sách từ sau khi đồng bộ.
 - Sheet không được ghi tự động từ các lần học; tiến độ/lưu từ vẫn ở localStorage. Để thêm/sửa từ, người dùng chỉnh sheet rồi tải lại trên web.
 - Cần kiểm tra trên GitHub Pages sau khi push; nếu script gviz bị chặn bởi trình duyệt/mạng, bộ từ mẫu vẫn chạy.
+- GitHub Actions run #4 của commit `70d5745` hoàn tất thành công. Endpoint JSONP trên Pages trả về mã mới; trình duyệt thử nghiệm vẫn dùng file app.js đã cache nên chưa thấy trạng thái Sheet.
+- Thêm query version `?v=70d5745` vào script app.js trong `app/index.html` để trình duyệt tải đúng bản sau deploy.
