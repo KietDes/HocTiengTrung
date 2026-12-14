@@ -38,3 +38,14 @@ Mã nguồn trong thư mục con `01. PROJECT` (repository ban đầu trống).
 - Xác nhận thư mục G: tồn tại và có một file Google Sheets (shortcut) qua File Explorer.
 - Clone repository GitHub; repository ban đầu không có commit.
 - Tạo MVP tĩnh, README, và file bộ não này.
+
+## Bản cập nhật yêu cầu người học — 2026-12-14
+- Thêm giao diện sáng/tối và lựa chọn HSK 1–5; bộ từ có 100 mục mẫu trải HSK 1–5.
+- Thêm lưu/bỏ lưu từ vào kho cục bộ; kho dùng trong thẻ ôn và trò chơi.
+- Mở rộng nghe thành 25 hội thoại tình huống đời thường/công việc, dùng Web Speech TTS thay cho video đã quay.
+- Thêm timer 10/20/30/40/50/60 phút, thanh nổi cố định.
+- Thêm trang ngữ pháp (10 cấu trúc ví dụ và câu luyện), trang thanh mẫu/vận mẫu/thanh điệu, trang AI hội thoại mô phỏng có điều chỉnh tốc độ/nhịp trả lời.
+- Thêm thú cưng dịch hover cho nội dung được gắn nghĩa.
+- Email nhắc học, AI thật và tự cập nhật tin chưa hoạt động: cần backend, thông tin nhà cung cấp/API, xác thực, nguồn dữ liệu và quyền gửi. Không nhúng khóa bí mật phía trình duyệt.
+- Lưu tiến độ bằng localStorage; dung lượng mã tĩnh nhỏ, không có video/audio tải sẵn. TTS dùng giọng máy có sẵn.
+- Yêu cầu có video thực tế chưa đáp ứng theo nghĩa video: bản này là hội thoại văn bản có phát giọng, nhẹ hơn và không tải media ngoài.

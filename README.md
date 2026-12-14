@@ -12,3 +12,13 @@ Google Sheet chưa được đọc/ghi tự động; trò nói chưa kết nối
 
 ## Kết nối Sheet dự kiến
 Chuẩn hóa các cột: `han,pinyin,vietnamese,topic,hsk,example,example_pinyin,example_vi`. Cần xác định quyền chia sẻ và cách đồng bộ (CSV công khai chỉ đọc hoặc Apps Script/API có xác thực).
+
+## Tính năng bản mở rộng
+- Chọn HSK 1–5, giao diện sáng/tối.
+- Kho từ vựng, lưu từ để dùng chung trong ôn tập/game.
+- 25 hội thoại thực tế dùng chuyển văn bản thành giọng nói của trình duyệt.
+- Timer 10–60 phút; thú cưng bật để rê chuột xem nghĩa.
+- Trang ngữ pháp, thanh mẫu/vận mẫu/thanh điệu; khu vực hội thoại AI mẫu.
+- Từ và tiến độ lưu trên thiết bị bằng localStorage. Ứng dụng không tải thư viện, video hoặc âm thanh nặng.
+
+AI trực tiếp, email nhắc lịch, đồng bộ Google Sheet và thu thập chủ đề trên Internet chưa được kết nối; chúng cần backend và quyền/tài khoản dịch vụ. Phần AI hiện là demo theo kịch bản. Hội thoại có TTS, không phải video thật.
