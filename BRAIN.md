@@ -67,3 +67,9 @@ Mã nguồn trong thư mục con `01. PROJECT` (repository ban đầu trống).
 - Commit source gần nhất: `c87220f` — `Fix lesson flow and prepare Pages deployment`.
 - Giới hạn còn tồn tại cần giữ minh bạch: AI hiện là hội thoại mô phỏng, chưa nối mô hình AI; email nhắc học chưa gửi tự động; Google Sheet chưa đồng bộ; cập nhật tin chưa tự quét; 25 tình huống là hội thoại văn bản phát TTS, không phải 20 video thật; dữ liệu và tiến độ lưu cục bộ trên trình duyệt.
 - Việc tiếp theo để đạt các yêu cầu tích hợp thật: cấp quyền/chuẩn hóa Google Sheet; chọn dịch vụ AI và backend an toàn; cấu hình gửi email theo lịch; chọn nguồn cập nhật được phép; bổ sung video/audio có bản quyền; thêm đồng bộ tài khoản nếu cần dùng nhiều thiết bị.
+
+## Kiểm tra Google Sheet sau đăng nhập — 2026-12-14
+- Đã mở đúng ID sheet `1znhKdZgL7-QqKTuZFDhVWxculIWK_uyui8nv2ol9sPg` bằng tài khoản `kiet.nt@share4happy.com`.
+- Tên file hiển thị “Bảng tính không có tiêu đề”; tab `Trang tính1` và ô A1 đang trống hoàn toàn. Chưa có nội dung từ vựng để đồng bộ.
+- Chưa ghi hay sửa dữ liệu trong Sheet vì chưa xác nhận đây có đúng là bảng người dùng muốn kết nối không.
+- Bước chờ người dùng: xác nhận dùng sheet trống hiện tại để tạo bảng từ vựng theo schema, hoặc gửi link sheet đúng đã có dữ liệu.
