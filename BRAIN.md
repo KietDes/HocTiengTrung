@@ -85,3 +85,10 @@ Mã nguồn trong thư mục con `01. PROJECT` (repository ban đầu trống).
 - Cần kiểm tra trên GitHub Pages sau khi push; nếu script gviz bị chặn bởi trình duyệt/mạng, bộ từ mẫu vẫn chạy.
 - GitHub Actions run #4 của commit `70d5745` hoàn tất thành công. Endpoint JSONP trên Pages trả về mã mới; trình duyệt thử nghiệm vẫn dùng file app.js đã cache nên chưa thấy trạng thái Sheet.
 - Thêm query version `?v=70d5745` vào script app.js trong `app/index.html` để trình duyệt tải đúng bản sau deploy.
+
+## Xác nhận đồng bộ trên website — 2026-12-14
+- Đã sửa ô A1 thành `Hán tự`; Google Visualization báo `parsedNumHeaders=1`, 9 nhãn cột và 99 hàng dữ liệu.
+- Cập nhật bộ đọc: khi Google nhận hàng đầu làm tiêu đề, dùng `table.cols[].label` và đọc toàn bộ `table.rows`; vẫn hỗ trợ Sheet chưa tự nhận header.
+- Thêm cache version mới cho `app.js` để trình duyệt không giữ bản cũ.
+- Đã mở website sau deploy và xác nhận trang Kho từ báo “Đã đồng bộ 99 từ từ Google Sheet.”; dữ liệu mẫu dự phòng vẫn có khi Sheet không đọc được.
+- Link website: https://kietdes.github.io/HocTiengTrung/
