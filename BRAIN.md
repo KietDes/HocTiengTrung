@@ -49,3 +49,12 @@ Mã nguồn trong thư mục con `01. PROJECT` (repository ban đầu trống).
 - Email nhắc học, AI thật và tự cập nhật tin chưa hoạt động: cần backend, thông tin nhà cung cấp/API, xác thực, nguồn dữ liệu và quyền gửi. Không nhúng khóa bí mật phía trình duyệt.
 - Lưu tiến độ bằng localStorage; dung lượng mã tĩnh nhỏ, không có video/audio tải sẵn. TTS dùng giọng máy có sẵn.
 - Yêu cầu có video thực tế chưa đáp ứng theo nghĩa video: bản này là hội thoại văn bản có phát giọng, nhẹ hơn và không tải media ngoài.
+
+## Rà soát hoàn thiện — 2026-12-14
+- Tái kiểm tra UI trong Chrome sau khi tải lại: danh sách 25 tình huống hiện đầy đủ; lỗi trước đó do trạng thái trang lọc/cache trong phiên trình duyệt.
+- Sửa mapping chỉ số dữ liệu hội thoại: cấp HSK và chủ đề hiển thị đúng; thêm nút Tất cả và hành vi lọc theo chủ đề.
+- Nút nghe/mở tình huống hiện mở phần lời thoại, nghĩa, và phát TTS.
+- Bổ sung trang ôn 4 kỹ năng với 4 bước; đọc hiểu có kiểm tra, ngữ pháp có câu trả lời, và lưu bài viết vào localStorage.
+- Thêm root index và workflow GitHub Actions để triển khai Pages.
+- Kiểm tra trực quan bằng Chrome: Trang chủ và trang Nghe; đã bấm mở tình huống và thấy nội dung lời thoại. Không có Node.js trong môi trường để chạy kiểm tra cú pháp CLI.
+- Còn cần xác minh Actions/Pages được bật cho repository và kiểm tra các trang còn lại trên trình duyệt.
