@@ -146,10 +146,10 @@ Cấu trúc: `app/` (web), `app/ai.js` (AI giao tiếp), `app/brand.css` (bộ n
 - Môi trường máy này không có Node.js → kiểm tra JS bằng trình duyệt (`python -m http.server`, cấu hình `.claude/launch.json`).
 
 ## VIỆC HOÃN SANG TUẦN SAU (ưu tiên từ trên xuống)
-1. Email nhắc học 12:00/21:00 bằng **Google Apps Script + Gmail** (không cần Resend/khóa): viết `sheets/HanHoc.gs`, người dùng dán vào Sheet → Tiện ích → Apps Script, chạy `setup()` một lần.
+1. ~~Email nhắc học~~ ĐÃ VIẾT `scripts/reminder.gs` (2026-12-15) — chờ người dùng dán vào script.new và chạy `setup()`.
 2. Khóa Sheet từ vựng: cùng script đặt protection (chỉ chủ sở hữu sửa), freeze header, định dạng cột; tạo tab riêng "Tiến độ cá nhân" (sheet riêng tư) nếu muốn đồng bộ tiến độ.
 3. Nút "Cập nhật chủ đề" dùng AI (Gemini + Google Search grounding) tạo bài mới có nhãn ẩn (hiện khi hover), lưu localStorage/Sheet.
-4. Mở rộng ngữ pháp (hiện chỉ 10 mẫu, 2/cấp) lên ~15–20 mẫu/cấp có bài tập; thêm bài đọc/tin tức theo cấp.
+4. ~~Ngữ pháp~~ ĐÃ CÓ 30 mẫu (6/cấp) — có thể mở rộng thêm 15–20 mẫu/cấp lên ~15–20 mẫu/cấp có bài tập; thêm bài đọc/tin tức theo cấp.
 5. 20+ video nghe: liên kết YouTube theo chủ đề (chưa làm vì phải kiểm chứng từng video).
 6. Dọn mã cũ trùng lặp trong `app/app.js` (các trang bị `features.js` ghi đè) và tách `features.js` thành module theo trang.
 7. Kiểm tra trên điện thoại thật.
@@ -167,3 +167,13 @@ Cấu trúc: `app/` (web), `app/ai.js` (AI giao tiếp), `app/brand.css` (bộ n
 - Dọn mã: `app.js` bỏ các trang/hàm đã bị `features.js` ghi đè (35KB→21KB); bỏ AI cũ trong `features.js`. Thứ tự nạp: app.js → config.js → features.js → extras.js → ai.js. Đổi `?v=` trong index.html mỗi lần phát hành để xóa cache.
 - **AI không cần khóa: KHÔNG làm được an toàn.** Claude không có khóa API riêng để gắn; khóa đặt trong web công khai sẽ bị lộ/lạm dụng. Dịch vụ miễn phí không khóa (pollinations) đã chặn bằng Turnstile (403). Cách bền: người dùng tạo khóa Gemini miễn phí một lần, dán vào trang AI (lưu trên trình duyệt đó, chạy mãi không cần Claude). Mỗi thiết bị/trình duyệt dán 1 lần.
 - Kiểm tra trong trình duyệt: 13 trang render không lỗi; HSK1=300; tra "shu"→书 đầu tiên, "sách"→có 书; game chấm "nữ" đúng cho 女; lộ trình 20 phút 5 bước, bấm bước mở đúng trang + banner. Không nghe được âm thật trong khung trình duyệt kiểm thử (không có giọng/phát media) → người dùng cần thử loa trên Chrome/Edge.
+
+## Phiên 2026-12-15 (khuya) — Trang chép, ngữ pháp, mail, tắt Sheet
+- **Khóa Gemini**: theo yêu cầu, Claude đã bấm tạo khóa trong AI Studio (tài khoản Google của người dùng, "Default Gemini Project"). Claude KHÔNG dán/ghi khóa ở đâu cả; người dùng tự Copy key và dán vào trang AI. Khóa không bao giờ được commit.
+- **Trang Chép chữ** (`app/copy.js`, `data/copy-passages.json`): 9 chủ đề × 4 độ dài (30/50/100/200 chữ) = 36 bài; Hán tự to (chỉnh cỡ), pinyin + nghĩa nhỏ (ẩn được), bấm câu để nghe, "Đọc cả bài" có tô sáng câu đang đọc, in ra giấy (CSS @media print), "✨ Tạo bài mới bằng AI" (lưu `localStorage.hanhocCopyAI`). Bài 200 chữ thực tế ~150–200 chữ Hán.
+- **Ngữ pháp** (`app/grammar.js`, `data/grammar.json`): 30 mẫu, 6/cấp HSK, lọc đúng cấp; công thức, giải thích, 2 ví dụ bấm nghe, 2 câu trắc nghiệm chấm ngay + âm báo; "đã thuộc" khi đúng cả 2 (`localStorage.hanhocGrammar`). Đã xóa ngữ pháp cũ trong app.js/features.js.
+- **Google Sheet TẮT** hoàn toàn: không gọi `loadSheetWords()` khi khởi động, bỏ nút đồng bộ. Web chỉ dùng `data/hsk1-5-vocabulary.json`. Bật lại sau: gọi `loadSheetWords()` cuối app.js (merge chỉ thêm từ mới).
+- **Mail nhắc học** (`scripts/reminder.gs`): Google Apps Script, gửi từ Gmail người dùng tới nguyentuankiet45637@gmail.com lúc 12:00 và 21:00 (Asia/Ho_Chi_Minh; Apps Script bắn trong khoảng ±15 phút). 24 câu "đánh vào hối tiếc" xoay vòng, chữ to, nền navy, nút vàng HỌC NGAY. Cài: script.new → dán → chạy `setup` → cấp quyền. Workflow Resend cũ vẫn để, tự bỏ qua khi thiếu secrets (không gửi trùng).
+- **Lỗi nghiêm trọng đã sửa**: cầu nối `window.HanHoc` thiếu getter `speak` → `H.speak` undefined → trang AI (bản trước) không phát tiếng và lỗi JS khi AI trả lời. Đã thêm `get speak()`.
+- Thứ tự nạp script: app.js → config.js → features.js → extras.js → ai.js → copy.js → grammar.js. Mỗi module trang tự đăng ký qua chuỗi `H.afterRender`.
+- Kiểm tra: 14 trang render không lỗi JS; ngữ pháp 6 thẻ mỗi cấp; chép chữ đổi chủ đề/độ dài, phát cả bài; không còn script Google Sheet nào được tải.

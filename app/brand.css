@@ -60,3 +60,22 @@ body[data-theme="dark"] .ai-msg .fix{background:#3a3110;color:#ffe9a3}
 .coach-hero small,.coach-hero p,.home-intro p,.home-intro .eyebrow{color:#e6f0ff}
 .duration.selected small,.duration.selected b{color:#111!important}
 body[data-theme="dark"] .btn.secondary,body[data-theme="dark"] .icon{color:#cfe3ff;background:#1a2740;border-color:#2b3b58}
+/* Trang chép chữ */
+.copy-tools{flex-wrap:wrap;gap:10px;align-items:center}.copy-tools .seg{display:flex;gap:6px}
+.copy-sheet{--copy-size:40px;padding:28px 32px}
+.copy-sheet header{margin-bottom:12px;border-bottom:2px solid var(--tk-yellow);padding-bottom:8px}
+.copy-line{padding:10px 12px;border-radius:12px;cursor:pointer;margin:4px 0;transition:background .2s}
+.copy-line:hover{background:var(--soft)}.copy-line.now{background:var(--pale);box-shadow:inset 4px 0 0 var(--tk-yellow)}
+.copy-zh{font:500 var(--copy-size)/1.5 "Noto Serif SC","KaiTi","STKaiti","Microsoft YaHei",serif;letter-spacing:.08em;color:var(--ink)}
+.copy-sheet header .copy-zh{font-size:calc(var(--copy-size) * .8)}
+.copy-py{font-size:14px;color:var(--brand);margin-top:2px}.copy-vi{font-size:13px;color:var(--muted)}
+.copy-sheet.hide-py .copy-py,.copy-sheet.hide-vi .copy-vi{display:none}
+@media print{.sidebar,header,#timerbar,footer,.no-print,#plan-banner,#petbubble{display:none!important}main{margin:0!important;padding:0!important}.copy-sheet{box-shadow:none;border:0}body{background:#fff}.copy-zh{color:#000}}
+input[type=checkbox],input[type=radio]{width:18px!important;height:18px!important;min-height:0!important;padding:0!important;margin:0;flex:none;accent-color:var(--tk-blue)}.copy-tools label,.ai-ctrl label{display:inline-flex;align-items:center;gap:6px;width:auto}.copy-tools input[type=range]{width:160px}
+/* Ngữ pháp */
+.g-title{font-family:"Noto Serif SC","Microsoft YaHei",serif;font-size:32px;margin:4px 0}
+.g-formula{display:inline-block;padding:6px 12px;border-radius:10px;background:var(--pale);color:var(--brand);font-weight:700}
+.g-ex{padding:8px 12px;border-left:4px solid var(--tk-yellow);margin:8px 0;cursor:pointer;border-radius:0 10px 10px 0}.g-ex:hover{background:var(--soft)}.g-ex b{font-size:22px}
+.g-q{margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)}.g-blank{color:var(--tk-orange);font-weight:700}
+.g-right{background:#16a34a!important;color:#fff!important;border-color:#16a34a!important}.g-wrong{background:#dc2626!important;color:#fff!important}
+.grammar-card.mastered{border-color:var(--tk-yellow)}

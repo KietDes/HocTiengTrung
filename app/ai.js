@@ -39,8 +39,8 @@ FIX: <chỉ khi câu trước của Kiệt sai/chưa tự nhiên: câu đúng b�
     return o;
   }
 
-  async function call(messages) {
-    const sys = system();
+  async function call(messages, sysOverride) {
+    const sys = sysOverride || system();
     if (window.HANHOC_API_BASE && !cfg.key) {
       const r = await fetch(window.HANHOC_API_BASE, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider: cfg.provider, level: H.state.level, system: sys, messages }) });
       const d = await r.json().catch(() => ({})); if (!r.ok) throw Error(d.error || 'HTTP ' + r.status); return d.message;
@@ -187,6 +187,8 @@ FIX: <chỉ khi câu trước của Kiệt sai/chưa tự nhiên: câu đúng b�
 
   window.HanAI = {
     mount,
+    ready: () => !!cfg.key || !!window.HANHOC_API_BASE,
+    ask: (sys, text) => call([{ role: 'user', content: text }], sys),
     say: b => speak(b.dataset.zh),
     keep: b => { const a = JSON.parse(localStorage.hanhocNotes || '[]'); a.push({ text: b.dataset.zh + ' — ' + b.dataset.vi, date: new Date().toISOString(), level: H.state.level, from: 'ai' }); localStorage.hanhocNotes = JSON.stringify(a); b.textContent = '✔'; },
   };

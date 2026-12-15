@@ -3,6 +3,10 @@
 Website học tiếng Trung theo chủ đề cá nhân, ưu tiên truyền thông đa phương tiện, marketing, kinh doanh, dạy học, du lịch và đời sống. Giao diện dùng tiếng Việt, Hán tự và pinyin.
 
 
+## Mail nhắc học 12:00 & 21:00 — thiết lập 1 lần
+
+Mở https://script.new → dán toàn bộ `scripts/reminder.gs` → Lưu → chọn hàm `setup` → ▶ Chạy → cấp quyền. Thư thử sẽ tới ngay. Tắt: chạy `stop`.
+
 ## Nói chuyện với AI — thiết lập 1 lần (2 phút)
 
 1. Mở https://aistudio.google.com/apikey bằng tài khoản Google, bấm **Create API key** (miễn phí), sao chép khóa.
