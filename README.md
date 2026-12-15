@@ -2,6 +2,16 @@
 
 Website học tiếng Trung theo chủ đề cá nhân, ưu tiên truyền thông đa phương tiện, marketing, kinh doanh, dạy học, du lịch và đời sống. Giao diện dùng tiếng Việt, Hán tự và pinyin.
 
+
+## Nói chuyện với AI — thiết lập 1 lần (2 phút)
+
+1. Mở https://aistudio.google.com/apikey bằng tài khoản Google, bấm **Create API key** (miễn phí), sao chép khóa.
+2. Vào web → **Nói chuyện với AI** → **⚙️ Kết nối AI** → dán khóa → **Kiểm tra & lưu** → **▶ Bắt đầu**.
+3. Khóa lưu trong trình duyệt của máy đó; mỗi máy/điện thoại dán 1 lần. Không cần Claude hay máy chủ để dùng tiếp.
+
+Có thể dùng Claude hoặc ChatGPT bằng khóa tương ứng (trả phí theo lượt dùng).
+
+
 ## Mở website
 
 - Website công khai: https://kietdes.github.io/HocTiengTrung/
