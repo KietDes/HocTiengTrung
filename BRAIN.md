@@ -121,7 +121,7 @@ Mã nguồn trong thư mục con `01. PROJECT` (repository ban đầu trống).
 - Chưa có 20 video thật; phần Nghe hiện là hội thoại văn bản/TTS.
 - Chưa tự crawl tin/chủ đề; góp ý lưu cục bộ.
 - Dữ liệu cá nhân ở localStorage và có thể xuất JSON; chưa tạo kho Sheet riêng tư hay đồng bộ tài khoản. Sheet từ vựng chỉ chứa nội dung học.
-- Chưa kiểm tra lại website công khai sau commit cuối. Cập nhật sau khi deploy sẽ được ghi tiếp tại mục này.
+- Commit `ac0d0ce36a003ddf8d4da5d2aa95c093d3cf8049` đã push lên `main`; GitHub Pages đã tải bản mới. Mở `https://kietdes.github.io/HocTiengTrung/app/` và xác nhận Sheet hiển thị đúng số HSK 1–5 (300/200/500/1.000/1.599), HSK2 có đúng 200 mục/10 tình huống nghe, 40 mục mỗi trang, giao diện tối hoạt động.
 
 ### Git identity
 - Dùng `Kiet <kiet.nt@share4happy.com>` cho commit theo yêu cầu người dùng.
