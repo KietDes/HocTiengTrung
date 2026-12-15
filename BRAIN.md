@@ -4,9 +4,9 @@
 Xây website học tiếng Trung cho một người học Việt Nam; học theo bốn kỹ năng, chủ đề nghề nghiệp và đời sống, có gamification và cá nhân hóa dựa trên lỗi/độ nhớ.
 
 ## Nơi lưu
-Google Drive: `G:\My Drive\4 -- CLOUD\6 -- Web Học Tiếng Trung`
+Google Drive (MỚI từ 2026-12-15): `G:\My Drive\000BOSUA\5. Trợ Lý Tiếng Trung` — thư mục này CHÍNH LÀ gốc repository. Thư mục cũ `G:\My Drive\4 -- CLOUD\6 -- Web Học Tiếng Trung` chỉ còn là bản cũ, không sửa ở đó nữa.
 Git repository: `https://github.com/KietDes/HocTiengTrung.git`
-Mã nguồn trong thư mục con `01. PROJECT` (repository ban đầu trống).
+Cấu trúc: `app/` (web), `app/ai.js` (AI giao tiếp), `app/brand.css` (bộ nhận diện TKUP), `app/assets/` (logo), `api/` (proxy AI tùy chọn), `data/`, `scripts/`, `docs/`, `backup/` (zip cũ, gitignore).
 
 ## Nguyên tắc sản phẩm
 - Ngôn ngữ học chính là tiếng Trung (người dùng có nhắc tiếng Anh ban đầu nhưng mô tả chi tiết là tiếng Trung).
@@ -132,3 +132,24 @@ Mã nguồn trong thư mục con `01. PROJECT` (repository ban đầu trống).
 - Đã tạo ZIP sạch `../05. BACKUP/Han-Hoc-AI-handoff-2026-12-15.zip` với 22 tệp, kiểm tra toàn vẹn thành công. ZIP loại `.git`, secrets, `node_modules`, `.vercel` và nguồn tải trung gian; giữ mã, học liệu, license, workflows, README, BRAIN và HANDOFF.
 - `HANDOFF.md` có các bước tiếp quản; README liên kết tới tài liệu. Thư mục backup nằm ngoài repository để tránh commit thêm bản ZIP trùng mã nguồn.
 - README và hướng dẫn tiếp quản đã được push lên GitHub ở commit `834004c`; ZIP sẽ được dựng lại từ trạng thái đã commit.
+
+## Phiên 2026-12-15 (chiều) — Chuyển thư mục, AI thật, nhận diện TKUP
+- Đã chuyển toàn bộ repo (kèm `.git`) sang `G:\My Drive\000BOSUA\5. Trợ Lý Tiếng Trung`; gốc thư mục = gốc repo. ZIP cũ ở `backup/` (không commit).
+- **AI giao tiếp hoạt động không cần server** (`app/ai.js`): người dùng dán API key của mình (Gemini có gói miễn phí / Claude / OpenAI) trong trang "Nói chuyện với AI" → "⚙️ Kết nối AI". Khóa chỉ lưu localStorage (`hanhocAI`) trên máy đó, gọi thẳng nhà cung cấp; tự dò model khả dụng qua API list models. Nếu đặt `window.HANHOC_API_BASE` (config.js) và không có khóa cục bộ thì dùng proxy `api/chat.js`.
+  - 3 nhân vật hư cấu (小林 đồng nghiệp truyền thông, 王老师 cô giáo, 小美 hướng dẫn viên), chọn chủ đề theo sở thích, dùng từ đã lưu, đúng cấp HSK.
+  - 2 chế độ: 🧠 Suy nghĩ (nói/gõ xong bấm "Cho phép trả lời") và ⚡ Trực tiếp (nói xong AI trả lời, mic tự bật lại). Tốc độ giọng 0.5–1.4×. Ẩn pinyin/tiếng Việt để luyện nghe; nút 💡 gợi ý câu trả lời; 📌 lưu câu vào ghi chú.
+  - Định dạng trả lời ZH/PY/VI/FIX; FIX = sửa lỗi câu trước.
+  - Không dùng hình/giọng diễn viên thật (bản quyền nhân thân) — dùng nhân vật hư cấu + giọng TTS máy.
+  - Đã thử: gọi thật tới Gemini với khóa giả → trả lỗi "API key not valid" hiển thị đúng ⇒ đường CORS chạy. Chưa thử với khóa thật (người dùng cần tự dán).
+- `api/chat.js`: sửa `anthropic-version` thành `2023-06-01` (giá trị cũ sai); nhận `system` từ client.
+- **Bộ nhận diện TKUP**: logo `app/assets/tkup-logo.webp` (sidebar + favicon), màu xanh #0a6cf0/#00a8ff/navy #0b3a8c + vàng #ffc400; toàn bộ màu nằm trong `app/brand.css` (đổi màu chỉ sửa file này). Chế độ tối nền navy #0b1220. Email nhắc học đổi sang màu TKUP.
+- Môi trường máy này không có Node.js → kiểm tra JS bằng trình duyệt (`python -m http.server`, cấu hình `.claude/launch.json`).
+
+## VIỆC HOÃN SANG TUẦN SAU (ưu tiên từ trên xuống)
+1. Email nhắc học 12:00/21:00 bằng **Google Apps Script + Gmail** (không cần Resend/khóa): viết `sheets/HanHoc.gs`, người dùng dán vào Sheet → Tiện ích → Apps Script, chạy `setup()` một lần.
+2. Khóa Sheet từ vựng: cùng script đặt protection (chỉ chủ sở hữu sửa), freeze header, định dạng cột; tạo tab riêng "Tiến độ cá nhân" (sheet riêng tư) nếu muốn đồng bộ tiến độ.
+3. Nút "Cập nhật chủ đề" dùng AI (Gemini + Google Search grounding) tạo bài mới có nhãn ẩn (hiện khi hover), lưu localStorage/Sheet.
+4. Mở rộng ngữ pháp (hiện chỉ 10 mẫu, 2/cấp) lên ~15–20 mẫu/cấp có bài tập; thêm bài đọc/tin tức theo cấp.
+5. 20+ video nghe: liên kết YouTube theo chủ đề (chưa làm vì phải kiểm chứng từng video).
+6. Dọn mã cũ trùng lặp trong `app/app.js` (các trang bị `features.js` ghi đè) và tách `features.js` thành module theo trang.
+7. Kiểm tra trên điện thoại thật.

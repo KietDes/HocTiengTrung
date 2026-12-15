@@ -1,0 +1,42 @@
+/* TKUP brand layer — load after style.css. Change colors here only. */
+:root{--tk-blue:#0a6cf0;--tk-blue-2:#00a8ff;--tk-navy:#0b3a8c;--tk-yellow:#ffc400;--tk-orange:#ffa600;--tk-black:#111;
+--ink:#111827;--muted:#5b6475;--brand:#0a6cf0;--brand-2:#00a8ff;--accent:#e89a00;--gold:#ffc400;--pale:#e8f1ff;--line:#dde5f2;--paper:#ffffff;--bg:#f4f7fc;--shadow:rgba(10,60,140,.10);--field:#fff;--soft:#eef4ff}
+body[data-theme="dark"]{--ink:#eef3fb;--muted:#a9b6cc;--brand:#4da3ff;--brand-2:#7cc4ff;--accent:#ffc94d;--gold:#ffd84d;--pale:#1c2d4a;--line:#2b3b58;--paper:#141e30;--bg:#0b1220;--shadow:rgba(0,0,0,.45);--field:#101a2b;--soft:#1a2740}
+.seal{background:none;box-shadow:none;width:48px;height:48px;border-radius:12px;overflow:hidden}
+.seal img{width:100%;height:100%;object-fit:contain;background:#fff;border-radius:12px}
+.brand b{background:linear-gradient(90deg,var(--tk-blue),var(--tk-blue-2));-webkit-background-clip:text;background-clip:text;color:transparent}
+body[data-theme="dark"] .brand b{background:linear-gradient(90deg,#7cc4ff,var(--tk-yellow));-webkit-background-clip:text;background-clip:text}
+.btn{background:linear-gradient(135deg,var(--tk-blue),var(--tk-blue-2));color:#fff;border-color:transparent}
+.btn.secondary{background:var(--soft);color:var(--brand);border:1px solid var(--line)}
+.nav.active{background:linear-gradient(135deg,var(--tk-blue),var(--tk-navy));color:#fff}
+.nav.active i{color:var(--tk-yellow)}
+body[data-theme="dark"] .btn{color:#06101f}
+body[data-theme="dark"] .nav.active{background:linear-gradient(135deg,#1d4fa8,#0b3a8c);color:#fff}
+#timerbar{border-top:3px solid var(--tk-yellow)}
+.chip.on,.duration.selected{background:var(--tk-yellow)!important;color:#111!important;border-color:var(--tk-orange)!important}
+/* AI page */
+.ai-layout{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:18px;align-items:start}
+.ai-stage{text-align:center}
+.ai-avatar{width:150px;height:150px;margin:6px auto 10px;border-radius:50%;display:grid;place-items:center;font-size:78px;background:radial-gradient(circle at 30% 30%,var(--tk-blue-2),var(--tk-navy));box-shadow:0 0 0 6px var(--soft),0 10px 30px var(--shadow);transition:transform .2s}
+.ai-avatar.speaking{animation:aipulse 1s infinite}
+.ai-avatar.listening{box-shadow:0 0 0 6px var(--tk-yellow),0 10px 30px var(--shadow)}
+@keyframes aipulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+.ai-personas{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+.ai-personas button{border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:999px;padding:6px 10px;cursor:pointer}
+.ai-personas button.on{background:var(--tk-yellow);color:#111;border-color:var(--tk-orange)}
+.ai-log{height:min(52vh,480px);overflow:auto;display:flex;flex-direction:column;gap:10px;padding:12px;background:var(--soft);border-radius:14px;border:1px solid var(--line)}
+.ai-msg{max-width:88%;padding:10px 13px;border-radius:14px;background:var(--paper);border:1px solid var(--line);line-height:1.55}
+.ai-msg.me{align-self:flex-end;background:linear-gradient(135deg,var(--tk-blue),var(--tk-blue-2));color:#fff;border:0}
+.ai-msg .zh{font-size:21px;font-family:"Noto Serif SC","Microsoft YaHei",serif}
+.ai-msg .py{color:var(--brand);font-size:14px}
+.ai-msg .vi{color:var(--muted);font-size:14px}
+.ai-msg .fix{margin-top:6px;padding:6px 9px;border-radius:9px;background:#fff6d6;color:#5a4300;font-size:14px}
+body[data-theme="dark"] .ai-msg .fix{background:#3a3110;color:#ffe9a3}
+.ai-log.hide-py .py,.ai-log.hide-vi .vi{filter:blur(5px)}.ai-log.hide-py .py:hover,.ai-log.hide-vi .vi:hover{filter:none}
+.ai-ctrl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.ai-ctrl textarea{flex:1 1 100%;min-height:64px}
+.ai-big{font-size:17px;padding:13px 18px}
+.ai-settings summary{cursor:pointer;font-weight:700}
+.ai-settings .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ai-note{font-size:13px;color:var(--muted)}
+@media(max-width:900px){.ai-layout{grid-template-columns:1fr}.ai-avatar{width:110px;height:110px;font-size:56px}.ai-log{height:50vh}.ai-settings .grid2{grid-template-columns:1fr}}

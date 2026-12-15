@@ -40,7 +40,7 @@ module.exports = async function handler(req, res) {
     : [];
   if (!messages.length || messages.at(-1).role !== 'user') return res.status(400).json({ error: 'Hãy gửi một câu trước.' });
 
-  const system = `Bạn là người hướng dẫn tiếng Trung cho người Việt. Hội thoại ở HSK ${level}; chỉ dùng cấu trúc và từ vựng gần cấp này. Trả lời thân thiện, ngắn, có ích cho luyện nói. Mẫu trả lời: dòng 1 tiếng Trung giản thể tự nhiên; dòng 2 pinyin; dòng 3 nghĩa/nhận xét bằng tiếng Việt. Nếu người học sai, sửa nhẹ và đưa một cách nói tự nhiên hơn. Không giả làm người nổi tiếng.`;
+  const system = typeof body.system === 'string' && body.system.length < 4000 ? body.system : `Bạn là người hướng dẫn tiếng Trung cho người Việt. Hội thoại ở HSK ${level}; chỉ dùng cấu trúc và từ vựng gần cấp này. Trả lời thân thiện, ngắn, có ích cho luyện nói. Mẫu trả lời: dòng 1 tiếng Trung giản thể tự nhiên; dòng 2 pinyin; dòng 3 nghĩa/nhận xét bằng tiếng Việt. Nếu người học sai, sửa nhẹ và đưa một cách nói tự nhiên hơn. Không giả làm người nổi tiếng.`;
   try {
     let url, headers = { 'Content-Type': 'application/json' }, payload;
     if (provider === 'gemini') {
@@ -54,7 +54,7 @@ module.exports = async function handler(req, res) {
     } else if (provider === 'anthropic') {
       url = 'https://api.anthropic.com/v1/messages';
       headers['x-api-key'] = apiKey;
-      headers['anthropic-version'] = '2026-10-21';
+      headers['anthropic-version'] = '2023-06-01';
       payload = { model, max_tokens: 500, system, messages: messages.map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content })) };
     } else {
       url = 'https://api.openai.com/v1/responses';

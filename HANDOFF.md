@@ -11,7 +11,7 @@ Phiên bản nền: nhánh `main`, mã nguồn đang phát hành trên GitHub Pa
 4. `data/SOURCES.md` — nguồn dữ liệu và giấy phép.
 5. `docs/learning-methods.md` — 30 ngày trải nghiệm học.
 
-Người dùng là Kiệt, trao đổi bằng tiếng Việt. Làm việc trong repository `KietDes/HocTiengTrung`, nhánh `main`, tại thư mục dự án `01. PROJECT` trên Drive. Trước mỗi thay đổi, xem `git status`; không xóa hoặc ghi đè thay đổi của người dùng. Sau mỗi phiên, cập nhật `BRAIN.md`.
+Người dùng là Kiệt, trao đổi bằng tiếng Việt. Làm việc trong repository `KietDes/HocTiengTrung`, nhánh `main`, tại thư mục `G:\My Drive\000BOSUA\5. Trợ Lý Tiếng Trung` (gốc repo). Trước mỗi thay đổi, xem `git status`; không xóa hoặc ghi đè thay đổi của người dùng. Sau mỗi phiên, cập nhật `BRAIN.md`.
 
 ## Mục tiêu sản phẩm
 
@@ -41,7 +41,7 @@ Công cụ tự học tiếng Trung cho Kiệt theo HSK 1–5, ưu tiên truyề
 
 ## Phần cần kết nối thật
 
-1. **AI:** chưa có API key, endpoint Vercel hoặc model môi trường. Để bật: triển khai `api/chat.js`, thêm cặp biến `GEMINI_API_KEY/GEMINI_MODEL`, `ANTHROPIC_API_KEY/ANTHROPIC_MODEL` hoặc `OPENAI_API_KEY/OPENAI_MODEL`, rồi đặt URL `/api/chat` trong `app/config.js`. Thử bằng câu ở HSK đang chọn. Không commit secrets.
+1. **AI:** ĐÃ CHẠY bằng khóa người dùng dán trong trang AI (`app/ai.js`, lưu localStorage). Tùy chọn proxy: chưa có API key, endpoint Vercel hoặc model môi trường. Để bật: triển khai `api/chat.js`, thêm cặp biến `GEMINI_API_KEY/GEMINI_MODEL`, `ANTHROPIC_API_KEY/ANTHROPIC_MODEL` hoặc `OPENAI_API_KEY/OPENAI_MODEL`, rồi đặt URL `/api/chat` trong `app/config.js`. Thử bằng câu ở HSK đang chọn. Không commit secrets.
 2. **Email:** chưa gửi thư thật. Workflow cần `RESEND_API_KEY` và `RESEND_FROM` đã xác minh trong GitHub Actions Secrets; lịch 05:00/14:00 UTC tương ứng 12:00/21:00 giờ Việt Nam. Người nhận mong muốn: `nguyentuankiet45637@gmail.com`.
 3. **Video:** cần chọn 20+ video có nguồn/giấy phép phù hợp, kèm phụ đề, pinyin, nghĩa và bài tập. Tạm thời đang có 33 bài hội thoại chữ + TTS.
 4. **Tiến độ riêng tư:** chưa có đăng nhập/backend hoặc Sheet riêng tư; giữ cục bộ và xuất JSON. Sheet hiện chỉ chứa học liệu và có quyền xem theo liên kết.
