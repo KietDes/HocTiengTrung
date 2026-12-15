@@ -1,6 +1,6 @@
 # Bàn giao cho AI tiếp tục dự án Hán Học
 
-Cập nhật: 2026-12-15  
+Cập nhật: 2026-12-15
 Phiên bản nền: nhánh `main`, mã nguồn đang phát hành trên GitHub Pages.
 
 ## Đọc trước khi sửa

@@ -129,6 +129,6 @@ Mã nguồn trong thư mục con `01. PROJECT` (repository ban đầu trống).
 ## Gói bàn giao cho AI khác — 2026-12-15
 - Tạo `HANDOFF.md` nêu mục tiêu, kiến trúc, quyền dữ liệu, trạng thái, cách chạy, kiểm tra, giới hạn dịch vụ ngoài và thứ tự đọc tài liệu.
 - `README.md` liên kết tới tài liệu bàn giao.
-- Đã tạo ZIP sạch `../05. BACKUP/Han-Hoc-AI-handoff-2026-12-15.zip` (22 file; 580.815 byte), kiểm tra toàn vẹn thành công. ZIP loại `.git`, secrets, `node_modules`, `.vercel` và nguồn tải trung gian; giữ mã, học liệu, license, workflows, README, BRAIN và HANDOFF.
+- Đã tạo ZIP sạch `../05. BACKUP/Han-Hoc-AI-handoff-2026-12-15.zip` với 22 tệp, kiểm tra toàn vẹn thành công. ZIP loại `.git`, secrets, `node_modules`, `.vercel` và nguồn tải trung gian; giữ mã, học liệu, license, workflows, README, BRAIN và HANDOFF.
 - `HANDOFF.md` có các bước tiếp quản; README liên kết tới tài liệu. Thư mục backup nằm ngoài repository để tránh commit thêm bản ZIP trùng mã nguồn.
-- Còn cần commit/push các tài liệu bàn giao vừa tạo.
+- README và hướng dẫn tiếp quản đã được push lên GitHub ở commit `834004c`; ZIP sẽ được dựng lại từ trạng thái đã commit.
