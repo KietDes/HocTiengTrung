@@ -146,6 +146,7 @@ Cấu trúc: `app/` (web), `app/ai.js` (AI giao tiếp), `app/brand.css` (bộ n
 - Môi trường máy này không có Node.js → kiểm tra JS bằng trình duyệt (`python -m http.server`, cấu hình `.claude/launch.json`).
 
 ## VIỆC HOÃN SANG TUẦN SAU (ưu tiên từ trên xuống)
+0. Kiểm tra tay nghĩa HSK 3–5 (bắt đầu từ chữ đơn), thêm vào `data/meaning-overrides.json`.
 1. ~~Email nhắc học~~ ĐÃ VIẾT `scripts/reminder.gs` (2026-12-15) — chờ người dùng dán vào script.new và chạy `setup()`.
 2. Khóa Sheet từ vựng: cùng script đặt protection (chỉ chủ sở hữu sửa), freeze header, định dạng cột; tạo tab riêng "Tiến độ cá nhân" (sheet riêng tư) nếu muốn đồng bộ tiến độ.
 3. Nút "Cập nhật chủ đề" dùng AI (Gemini + Google Search grounding) tạo bài mới có nhãn ẩn (hiện khi hover), lưu localStorage/Sheet.
@@ -177,3 +178,14 @@ Cấu trúc: `app/` (web), `app/ai.js` (AI giao tiếp), `app/brand.css` (bộ n
 - **Lỗi nghiêm trọng đã sửa**: cầu nối `window.HanHoc` thiếu getter `speak` → `H.speak` undefined → trang AI (bản trước) không phát tiếng và lỗi JS khi AI trả lời. Đã thêm `get speak()`.
 - Thứ tự nạp script: app.js → config.js → features.js → extras.js → ai.js → copy.js → grammar.js. Mỗi module trang tự đăng ký qua chuỗi `H.afterRender`.
 - Kiểm tra: 14 trang render không lỗi JS; ngữ pháp 6 thẻ mỗi cấp; chép chữ đổi chủ đề/độ dài, phát cả bài; không còn script Google Sheet nào được tải.
+
+## Phiên 2026-12-15 (đêm) — Nói chuyện ổn định + rà soát nội dung
+- **Nguyên nhân "chưa nói được"** (đã đo trực tiếp): (1) khung trình duyệt trong app Claude CHẶN micro (SpeechRecognition → not-allowed) → phải mở web bằng Chrome/Edge; (2) trình duyệt chưa lưu khóa (`hanhocAI.key` trống). Máy có 3 giọng zh-CN của Microsoft (Huihui/Kangkang/Yaoyao) nên phát âm chạy.
+- **Chế độ luyện nói không cần AI** (`ai.js` → `offline()`): khi chưa có khóa, trang AI vẫn hội thoại bằng 24 câu hỏi theo HSK 1–5 (có câu mẫu, pinyin, nghĩa), khen + đưa câu mẫu chuẩn, nút 💡 gợi ý. Có khóa Gemini thì tự chuyển sang AI thật.
+- Nút **📋 Dán khóa đã copy & kết nối** (đọc clipboard khi người dùng bấm). Gemini: gửi khóa qua header, nếu bị từ chối thử `?key=` (khóa kiểu mới "AQ.").
+- Lỗi micro hiển thị rõ: bị chặn → hướng dẫn mở bằng Chrome/Edge hoặc cho phép micro; không nghe thấy → nhắc nói to hơn.
+- **Rà soát nội dung**:
+  - 33 hội thoại: viết lại nghĩa tiếng Việt cho CẢ HAI câu (trước chỉ dịch câu đầu), tiêu đề tiếng Việt.
+  - Từ vựng: thêm bộ lọc nghĩa nhiễu (phương ngữ, từ mượn, thông tục, cổ, tham chiếu pinyin) + **`data/meaning-overrides.json`**: ~190 nghĩa HSK1–2 đã kiểm tra tay (ví dụ 后=sau (trước: hoàng hậu), 太=quá, 里=trong, 酒店=khách sạn (trước: quán rượu), 药=thuốc, 考=thi). Khóa "Hán" hoặc "Hán|pinyin" cho chữ đa âm. Sửa nghĩa: sửa file này → `python scripts/build_vocabulary.py`.
+  - Bài chép (36), ngữ pháp (30 mẫu), câu hỏi luyện nói (24): do Claude viết, đã đọc lại pinyin/thanh biến điệu 一/不 và nghĩa.
+  - **CHƯA kiểm tra tay HSK 3–5 (3.099 từ)** — chỉ lọc tự động; có thể còn nghĩa lệch ở chữ đơn. Việc tiếp theo ưu tiên cao.

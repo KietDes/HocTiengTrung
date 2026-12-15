@@ -10,17 +10,17 @@
   const pick=(arr=levelWords())=>arr.length?arr[Math.floor(Math.random()*arr.length)]:{han:'—',pin:'',vi:'Chưa có từ ở cấp này.',topic:'',hsk:S.level};
   const store=()=>{S.vocabPage=Number(S.vocabPage)||1;S.savedOnly=!!S.savedOnly;S.mistakes=S.mistakes||{};S.attempts=S.attempts||{};S.aiMode=S.aiMode||'turn';S.challengeStart=S.challengeStart||new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);};store();
   C.push(
-    ['Thuyết trình chiến dịch','这个创意主要面向刚开始工作的年轻人。','我们会用短视频测试不同的表达方式。','Ý tưởng này nhắm đến những người trẻ mới đi làm.','Truyền thông',5],
-    ['Báo cáo hiệu quả quảng cáo','这次广告的点击率提高了百分之十八。','转化率也有改善，不过还需要继续观察。','Tỷ lệ nhấp quảng cáo lần này tăng 18%.','Marketing',5],
-    ['Trao đổi với khách hàng','如果您同意这个方向，我们明天就开始制作。','我想先确认一下交付时间和修改次数。','Nếu anh/chị đồng ý hướng này, mai chúng tôi bắt đầu sản xuất.','Kinh doanh',5],
-    ['Họp nhóm sáng tạo','我们先统一目标，再讨论视觉风格和预算。','我整理好三个参考方案以后发给大家。','Ta thống nhất mục tiêu rồi bàn phong cách hình ảnh và ngân sách.','Truyền thông',5],
-    ['Phỏng vấn đa phương tiện','请谈谈你在多媒体项目中负责的部分。','我负责前期策划、拍摄协调和后期内容审核。','Hãy kể phần việc bạn phụ trách trong dự án đa phương tiện.','Công việc',5],
-    ['Phản hồi thiết kế','整体方向很清楚，不过标题在手机上不够醒目。','我会调整字号，也会重新检查颜色对比。','Tổng thể rõ nhưng tiêu đề trên điện thoại chưa nổi bật.','Truyền thông',5],
-    ['Thương lượng ngân sách','按照目前的需求，这个预算还需要增加一点。','我们可以分阶段执行，先完成最重要的部分。','Với yêu cầu hiện tại, ngân sách cần tăng thêm một chút.','Kinh doanh',5],
-    ['Đánh giá sau dự án','这次合作最顺利的地方是团队沟通很及时。','下次我们应该更早确认素材和审批流程。','Điểm thuận lợi nhất là nhóm trao đổi kịp thời.','Công việc',5]
+    ['Thuyết trình chiến dịch','这个创意主要面向刚开始工作的年轻人。','我们会用短视频测试不同的表达方式。','Ý tưởng này chủ yếu nhắm đến người trẻ mới đi làm. — Chúng tôi sẽ dùng video ngắn để thử nhiều cách thể hiện.','Truyền thông',5],
+    ['Báo cáo hiệu quả quảng cáo','这次广告的点击率提高了百分之十八。','转化率也有改善，不过还需要继续观察。','Tỷ lệ nhấp của quảng cáo lần này tăng 18%. — Tỷ lệ chuyển đổi cũng cải thiện, nhưng cần tiếp tục theo dõi.','Marketing',5],
+    ['Trao đổi với khách hàng','如果您同意这个方向，我们明天就开始制作。','我想先确认一下交付时间和修改次数。','Nếu anh/chị đồng ý hướng này, mai chúng tôi bắt đầu sản xuất. — Tôi muốn xác nhận trước thời gian giao và số lần chỉnh sửa.','Kinh doanh',5],
+    ['Họp nhóm sáng tạo','我们先统一目标，再讨论视觉风格和预算。','我整理好三个参考方案以后发给大家。','Ta thống nhất mục tiêu trước, rồi bàn phong cách hình ảnh và ngân sách. — Tôi soạn xong ba phương án tham khảo sẽ gửi mọi người.','Truyền thông',5],
+    ['Phỏng vấn đa phương tiện','请谈谈你在多媒体项目中负责的部分。','我负责前期策划、拍摄协调和后期内容审核。','Hãy nói về phần việc bạn phụ trách trong dự án đa phương tiện. — Tôi phụ trách lên kế hoạch, điều phối quay và duyệt nội dung hậu kỳ.','Công việc',5],
+    ['Phản hồi thiết kế','整体方向很清楚，不过标题在手机上不够醒目。','我会调整字号，也会重新检查颜色对比。','Hướng tổng thể rõ ràng, nhưng tiêu đề trên điện thoại chưa đủ nổi bật. — Tôi sẽ chỉnh cỡ chữ và kiểm tra lại độ tương phản màu.','Truyền thông',5],
+    ['Thương lượng ngân sách','按照目前的需求，这个预算还需要增加一点。','我们可以分阶段执行，先完成最重要的部分。','Theo yêu cầu hiện tại, ngân sách cần tăng thêm một chút. — Ta có thể làm theo từng giai đoạn, hoàn thành phần quan trọng nhất trước.','Kinh doanh',5],
+    ['Đánh giá sau dự án','这次合作最顺利的地方是团队沟通很及时。','下次我们应该更早确认素材和审批流程。','Điểm suôn sẻ nhất lần hợp tác này là nhóm trao đổi kịp thời. — Lần sau ta nên xác nhận tư liệu và quy trình duyệt sớm hơn.','Công việc',5]
   );
   function mergeSheet(){const rows=window.sheetRows||[];if(!packLoaded||!rows.length)return;const have=new Set(W.map(w=>w.han+'|'+w.pin));let n=0;rows.forEach(r=>{if(!have.has(r.han+'|'+r.pin)&&!W.some(w=>w.han===r.han)){W.push(r);n++}});baseStatus(`Kho chuẩn ${(W.length-n).toLocaleString('vi-VN')} từ HSK + ${n} từ riêng từ Google Sheet.`);window.sheetRows=[];render()}
-  function localPack(){fetch('../data/hsk1-5-vocabulary.json?v=2').then(r=>{if(!r.ok)throw Error();return r.json()}).then(a=>{W.splice(0,W.length,...a);packLoaded=true;baseStatus(`Đã nạp ${a.length.toLocaleString('vi-VN')} từ HSK 1–5.`);mergeSheet();render()}).catch(()=>baseStatus('Không tải được kho từ. Hãy kiểm tra mạng rồi tải lại trang.'))}
+  function localPack(){fetch('../data/hsk1-5-vocabulary.json?v=3').then(r=>{if(!r.ok)throw Error();return r.json()}).then(a=>{W.splice(0,W.length,...a);packLoaded=true;baseStatus(`Đã nạp ${a.length.toLocaleString('vi-VN')} từ HSK 1–5.`);mergeSheet();render()}).catch(()=>baseStatus('Không tải được kho từ. Hãy kiểm tra mạng rồi tải lại trang.'))}
   window.mergeSheet=mergeSheet;localPack();
   H.vocab=()=>pick();
   function showWords(){const box=$('#wordlist');if(!box)return;const q=($('#search')?.value||'').trim().toLocaleLowerCase('vi'),topicFilter=$('#topicfilter')?.value||'';

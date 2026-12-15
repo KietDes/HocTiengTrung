@@ -15,7 +15,7 @@ TAGS = {
 }
 PRIORITY = list(TAGS)
 # Hand-checked meanings that the dictionary gets wrong. Add more here when you spot errors.
-OVERRIDES = {"体检":"khám sức khỏe","纪录":"kỷ lục · ghi chép","他们":"họ; bọn họ (số nhiều của anh ấy)"}
+OVERRIDES = {k:v for k,v in json.loads((ROOT/"data"/"meaning-overrides.json").read_text(encoding="utf-8")).items() if not k.startswith("_")}
 
 def download(url: str, target: Path) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -30,11 +30,17 @@ def pinyin_key(value: str) -> str:
 # useless (and misleading) as the main meaning of an HSK word, e.g. 水 "họ [Shui3]".
 BAD_SENSE = re.compile(r"^(họ\b|họ \[|viết tắt|dạng (cổ|biến thể|phồn thể)|biến thể|xem \S|tên (người|riêng|của)|cũng viết là|phiên âm|CL:)", re.I)
 
+NOISY = re.compile(r"\((phương ngữ|từ mượn|thông tục|tiếng lóng|cổ|văn|văn học|Đài Loan|Quảng Đông|Hồng Kông|xúc phạm|lỗi thời|internet|cũ|hiếm)\)|modem|^nghĩa bóng|^\(viết tắt\)", re.I)
+
 def clean_senses(gloss: str, strict: bool = True):
     out=[]
     for part in gloss.split("/"):
         part=re.sub(r"\s*\(LT:[^)]*\)", "", part).strip()
         part=re.sub(r"\s*\S+\|\S+\[[^]]+\]", "", part).strip()   # drop "書經|书经[Shu1 jing1]" refs
+        part=re.sub(r"\s*\S\[[a-zA-Z:]+\d\]", "", part).strip()          # drop "匹[pi3]"-style refs
+        part=re.sub(r"^(Lượng từ|lượng từ)\s*:?\s*$", "", part).strip()
+        if strict and NOISY.search(part):
+            continue
         if not part or part.startswith("LT:") or (strict and BAD_SENSE.search(part)):
             continue
         if part not in out:
@@ -93,10 +99,10 @@ def build(hsk_rows, cv_exact, cv_words, custom_rows):
         if not vi:
             senses=cv_words.get(han, [])
             vi=senses[0] if senses else ""
-        vi=OVERRIDES.get(han, vi)
         if vi and re.match(r"(biến thể|viết tắt|xem )", vi):   # 一点儿 → use 一点; 体检 → keep but try base form
             base=cv_words.get(han[:-1] if han.endswith("儿") else "", [])
             if base: vi=base[0]
+        vi=OVERRIDES.get(f"{han}|{pin}", OVERRIDES.get(han, vi))
         if not vi:
             continue
         obj={
