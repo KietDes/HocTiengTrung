@@ -14,6 +14,8 @@ TAGS = {
     "time":"Thời gian", "grammar":"Ngữ pháp"
 }
 PRIORITY = list(TAGS)
+# Hand-checked meanings that the dictionary gets wrong. Add more here when you spot errors.
+OVERRIDES = {"体检":"khám sức khỏe","纪录":"kỷ lục · ghi chép","他们":"họ; bọn họ (số nhiều của anh ấy)"}
 
 def download(url: str, target: Path) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -24,28 +26,45 @@ def download(url: str, target: Path) -> None:
 def pinyin_key(value: str) -> str:
     return re.sub(r"[^a-z0-9]", "", value.lower().replace("u:", "v"))
 
+# Sense quality filters: CVDICT lists surnames / abbreviations / variants that are
+# useless (and misleading) as the main meaning of an HSK word, e.g. 水 "họ [Shui3]".
+BAD_SENSE = re.compile(r"^(họ\b|họ \[|viết tắt|dạng (cổ|biến thể|phồn thể)|biến thể|xem \S|tên (người|riêng|của)|cũng viết là|phiên âm|CL:)", re.I)
+
+def clean_senses(gloss: str, strict: bool = True):
+    out=[]
+    for part in gloss.split("/"):
+        part=re.sub(r"\s*\(LT:[^)]*\)", "", part).strip()
+        part=re.sub(r"\s*\S+\|\S+\[[^]]+\]", "", part).strip()   # drop "書經|书经[Shu1 jing1]" refs
+        if not part or part.startswith("LT:") or (strict and BAD_SENSE.search(part)):
+            continue
+        if part not in out:
+            out.append(part)
+    return out
+
 def cvdict_index(text: str):
-    exact, by_word = {}, {}
+    """Return {(hanzi, pinyin_key): gloss} preferring common-noun (lowercase pinyin) entries."""
     row = re.compile(r"^(\S+)\s+(\S+)\s+\[([^]]+)\]\s+/(.*)/$")
+    common, proper, by_word = {}, {}, {}
     for line in text.splitlines():
         m = row.match(line.strip())
         if not m:
             continue
         _, simplified, pronunciation, gloss = m.groups()
-        parts = [part.strip() for part in gloss.split("/") if part.strip()]
-        cleaned = []
-        for part in parts:
-            part = re.sub(r"\s*\(LT:[^)]*\)", "", part).strip()
-            if part.startswith("LT:"):
-                continue
-            if part:
-                cleaned.append(part)
-        gloss = " · ".join(cleaned)
-        if not gloss:
+        senses = clean_senses(gloss) or clean_senses(gloss, strict=False)
+        if not senses:
             continue
-        by_word.setdefault(simplified, []).append(gloss)
-        exact.setdefault((simplified, pinyin_key(pronunciation)), gloss)
-    return exact, by_word
+        key=(simplified, pinyin_key(pronunciation))
+        target = proper if pronunciation[:1].isupper() else common
+        target.setdefault(key, []).extend(x for x in senses if x not in target.get(key, []))
+        if target is common:
+            by_word.setdefault(simplified, []).append(senses)
+    exact = {}
+    for key in set(common) | set(proper):
+        senses = common.get(key) or proper.get(key)
+        senses = [x for x in senses if not BAD_SENSE.search(x)] or senses
+        exact[key] = " · ".join(senses[:4])
+    pick = lambda v: [x for x in v[0] if not BAD_SENSE.search(x)] or v[0]
+    return exact, {k: [" · ".join(pick(v)[:4])] for k, v in by_word.items()}
 
 def load_custom_words(app_js: str):
     m = re.search(r"const raw=(\[.*?\]);const words=", app_js, re.S)
@@ -74,6 +93,10 @@ def build(hsk_rows, cv_exact, cv_words, custom_rows):
         if not vi:
             senses=cv_words.get(han, [])
             vi=senses[0] if senses else ""
+        vi=OVERRIDES.get(han, vi)
+        if vi and re.match(r"(biến thể|viết tắt|xem )", vi):   # 一点儿 → use 一点; 体检 → keep but try base form
+            base=cv_words.get(han[:-1] if han.endswith("儿") else "", [])
+            if base: vi=base[0]
         if not vi:
             continue
         obj={

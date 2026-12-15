@@ -153,3 +153,17 @@ Cấu trúc: `app/` (web), `app/ai.js` (AI giao tiếp), `app/brand.css` (bộ n
 5. 20+ video nghe: liên kết YouTube theo chủ đề (chưa làm vì phải kiểm chứng từng video).
 6. Dọn mã cũ trùng lặp trong `app/app.js` (các trang bị `features.js` ghi đè) và tách `features.js` thành module theo trang.
 7. Kiểm tra trên điện thoại thật.
+
+## Phiên 2026-12-15 (tối) — Sửa lỗi người dùng báo, dọn mã
+- **Nghĩa từ sai** (书 hiện sai, 水 = "họ Shui"): `build_vocabulary.py` cũ gộp mục họ/tên riêng (pinyin viết hoa) với mục thường và lấy nghĩa đầu. Đã sửa: ưu tiên mục pinyin thường, lọc nghĩa "họ / viết tắt / biến thể / xem", từ 儿化 lấy nghĩa từ gốc, tối đa 4 nghĩa, bảng `OVERRIDES` để sửa tay. Dựng lại `data/*.json|csv` (vẫn 3.599 mục, 300/200/500/1000/1599).
+- **Nguồn từ vựng đổi ưu tiên**: gói JSON trong repo là kho chuẩn; Google Sheet chỉ BỔ SUNG từ chưa có (từ riêng của người dùng). Sheet hiện còn nghĩa cũ sai → nếu muốn Sheet đúng, nhập lại `data/hsk1-5-google-sheet-import.csv`.
+- **Âm thanh** (`app/extras.js`): nguyên nhân im lặng là chưa chọn giọng Trung (getVoices rỗng lúc đầu, Chrome đọc chữ Hán bằng giọng Anh). Giờ chờ danh sách giọng, chọn giọng zh-CN; không có thì phát âm thanh Google Translate TTS; lỗi nữa thì hiện hướng dẫn cài giọng Windows. Mọi nơi gọi `H.speak` / `window.speak` (một bộ máy duy nhất, ai.js cũng dùng).
+- **Âm báo đúng/sai + hiệu ứng** tạo bằng Web Audio, tự kích hoạt qua MutationObserver trên các ô kết quả.
+- **Chấm đáp án khoan dung** `HanExtras.match`: nghĩa nào trong danh sách cũng đúng, pinyin có/không dấu.
+- **Tra từ**: tìm trên mọi cấp, bỏ dấu pinyin, xếp hạng (Hán tự khớp > pinyin khớp > nghĩa khớp > chứa…), hiện câu ví dụ.
+- **Giáo viên**: lộ trình có nút "▶ Làm bước này" (mở đúng trang + tự chạy bài + bấm giờ), "✓ Xong", thanh tiến độ, thanh nhắc bước ở đầu mọi trang, lưu `S.plan`.
+- **Phát âm**: thanh mẫu/vận mẫu đọc bằng chữ Hán mẫu (b→波…), 4 thanh với 妈麻马骂, bài luyện nghe thanh điệu.
+- Logo: chỉ logo + "Trợ lý học tiếng Trung của Kiệt".
+- Dọn mã: `app.js` bỏ các trang/hàm đã bị `features.js` ghi đè (35KB→21KB); bỏ AI cũ trong `features.js`. Thứ tự nạp: app.js → config.js → features.js → extras.js → ai.js. Đổi `?v=` trong index.html mỗi lần phát hành để xóa cache.
+- **AI không cần khóa: KHÔNG làm được an toàn.** Claude không có khóa API riêng để gắn; khóa đặt trong web công khai sẽ bị lộ/lạm dụng. Dịch vụ miễn phí không khóa (pollinations) đã chặn bằng Turnstile (403). Cách bền: người dùng tạo khóa Gemini miễn phí một lần, dán vào trang AI (lưu trên trình duyệt đó, chạy mãi không cần Claude). Mỗi thiết bị/trình duyệt dán 1 lần.
+- Kiểm tra trong trình duyệt: 13 trang render không lỗi; HSK1=300; tra "shu"→书 đầu tiên, "sách"→có 书; game chấm "nữ" đúng cho 女; lộ trình 20 phút 5 bước, bấm bước mở đúng trang + banner. Không nghe được âm thật trong khung trình duyệt kiểm thử (không có giọng/phát media) → người dùng cần thử loa trên Chrome/Edge.

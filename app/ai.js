@@ -88,17 +88,7 @@ FIX: <chỉ khi câu trước của Kiệt sai/chưa tự nhiên: câu đúng b�
   // Ưu tiên model khớp "pref", rồi số phiên bản cao hơn, tránh bản preview.
   function score(id, pref) { const v = (id.match(/\d+(\.\d+)?/g) || ['0']).map(parseFloat); return (pref.test(id) ? 1000 : 0) + Math.max(...v) * 10 - (/preview/.test(id) ? 5 : 0) - (/\d{4}-?\d{2}-?\d{2}|\d{3,}$/.test(id) ? 1 : 0); }
 
-  function speak(text, onend) {
-    speechSynthesis.cancel(); if (!text) return onend && onend();
-    const u = new SpeechSynthesisUtterance(text), p = PERSONAS[cfg.persona] || PERSONAS[0];
-    u.lang = 'zh-CN'; u.rate = +cfg.rate || 0.9; u.pitch = p.pitch;
-    const v = speechSynthesis.getVoices().filter(v => /zh[-_]CN|cmn|Chinese/i.test(v.lang + v.name));
-    if (v.length) u.voice = v[cfg.persona % v.length];
-    const av = $('#ai-avatar');
-    u.onstart = () => av?.classList.add('speaking');
-    u.onend = u.onerror = () => { av?.classList.remove('speaking'); onend && onend(); };
-    speechSynthesis.speak(u);
-  }
+  function speak(text, onend) { const p = PERSONAS[cfg.persona] || PERSONAS[0]; H.speak(text, +cfg.rate || 0.9, { pitch: p.pitch, voice: cfg.persona, onend }); }
 
   function addMsg(role, content) {
     const log = $('#ai-log'); if (!log) return;
@@ -138,7 +128,7 @@ FIX: <chỉ khi câu trước của Kiệt sai/chưa tự nhiên: câu đúng b�
     const R = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!R) return status('Trình duyệt này chưa nhận giọng nói. Dùng Chrome/Edge, hoặc gõ chữ.', true);
     if (listening) { rec?.stop(); return; }
-    speechSynthesis.cancel();
+    try { speechSynthesis.cancel(); } catch (e) { }
     rec = new R(); rec.lang = 'zh-CN'; rec.interimResults = true; rec.continuous = cfg.mode === 'turn';
     const box = $('#ai-input'), before = box.value ? box.value + ' ' : '';
     let finalText = '';
@@ -193,7 +183,6 @@ FIX: <chỉ khi câu trước của Kiệt sai/chưa tự nhiên: câu đúng b�
     $('#ai-start').onclick = start;
     $('#ai-hint').onclick = () => { history.push({ role: 'user', content: '(Kiệt chưa biết trả lời. Hãy gợi ý 2 câu trả lời mẫu ngắn ở đúng HSK, đặt câu mẫu 1 vào ZH/PY/VI, câu mẫu 2 vào FIX. Đừng hỏi thêm.)' }); send(''); };
     $('#ai-input').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
-    speechSynthesis.getVoices();
   }
 
   window.HanAI = {
