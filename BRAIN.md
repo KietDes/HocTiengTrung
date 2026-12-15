@@ -92,3 +92,36 @@ Mã nguồn trong thư mục con `01. PROJECT` (repository ban đầu trống).
 - Thêm cache version mới cho `app.js` để trình duyệt không giữ bản cũ.
 - Đã mở website sau deploy và xác nhận trang Kho từ báo “Đã đồng bộ 99 từ từ Google Sheet.”; dữ liệu mẫu dự phòng vẫn có khi Sheet không đọc được.
 - Link website: https://kietdes.github.io/HocTiengTrung/
+
+## Hoàn thiện theo yêu cầu và QA — 2026-12-15
+
+### Đã hoàn tất trong thư mục dự án
+- Đổi nhận diện sang xanh lá/terracotta, giao diện sáng/tối có tương phản rõ, bố cục thích ứng; điều hướng điện thoại dạng thanh đáy và các breakpoint CSS 720px/420px.
+- Nâng kho từ lên 3.599 mục HSK 3.0, chia chính xác HSK1 300 / HSK2 200 / HSK3 500 / HSK4 1.000 / HSK5 1.599; nghĩa Việt đã bỏ ký hiệu từ điển LT; mọi từ có câu ví dụ. Ba từ chủ đề riêng `打羽毛球`, `创意`, `受众` có thêm câu ví dụ, pinyin và nghĩa.
+- Cập nhật Google Sheet “Hán Học - Kho từ vựng” theo schema 9 cột. Sheet đã báo “Đã lưu vào Drive”; xác nhận A2=`爱`, A3600=`作出`, ba bộ câu ví dụ nằm ở dòng 302, 1002, 2002.
+- Bộ từ trong website lấy từ Sheet; kiểm thử cục bộ thấy HSK1 có 300 từ, HSK2 có 200 từ; bộ từ hiển thị tối đa 40 mục mỗi trang. HSK2 có 10 tình huống nghe và không hiện mục khác cấp.
+- Có 33 tình huống (25 cũ + 8 HSK5), nhưng là hội thoại chữ phát TTS, không phải video quay thật.
+- Lộ trình Giáo viên 10/20/30/40/50/60 phút. Sửa chia thời gian dài để tổng phút khớp lựa chọn.
+- `api/chat.js` hỗ trợ Gemini, Claude, OpenAI phía server; `app/config.js` dùng URL đã khai báo. Nhân vật là minh họa hư cấu và dùng giọng/nhận dạng có sẵn của trình duyệt, không sao chép người nổi tiếng.
+- Workflow nhắc học định lịch 12:00/21:00 giờ Việt Nam qua Resend; vẫn cần `RESEND_API_KEY` và `RESEND_FROM` trong GitHub Secrets. Chưa gửi email thật.
+- Hoàn thiện README, nguồn/giấy phép, hướng dẫn kiến trúc và 30 ngày trải nghiệm; mã nguồn MIT, dữ liệu từ ghép CC BY-SA 4.0 và có ghi công.
+- Đã xóa đúng thư mục tải trung gian `data/sources` (22.556.239 byte) sau khi dựng dữ liệu; JSON, CSV và script tái tạo vẫn nằm trong dự án. Lần dựng sau sẽ tải lại dữ liệu nguồn công khai.
+
+### Kiểm tra đã chạy
+- `node --check` cho `app/app.js`, `app/features.js`, `api/chat.js`, `scripts/send-study-reminder.mjs`: đạt.
+- `python scripts/build_vocabulary.py --help`: đạt.
+- Kiểm tra JSON/CSV: 3.599 dòng khớp thứ tự, đủ pinyin/nghĩa/câu ví dụ, chia cấp đúng, không còn dấu LT trong nghĩa.
+- Kiểm tra handler AI với `fetch` giả lập: validation 400/503 và parse response + CORS cho Gemini/Claude/OpenAI: đạt; chưa gọi dịch vụ thật vì không có API key.
+- Kiểm tra website bằng trình duyệt desktop: 13 khu vực mở được; chế độ tối đổi nền/chữ; HSK2 lọc đúng; 40 mục/phân trang; lộ trình 6 thời lượng có tổng khớp.
+- Đã kiểm tra CSS breakpoint cho điện thoại; chưa có kiểm thử trên thiết bị điện thoại vật lý.
+
+### Giới hạn và công việc còn lại
+- AI thật chỉ chạy sau khi deploy Vercel, thêm khóa/model và URL API vào `app/config.js`.
+- Mail chưa gửi cho đến khi xác minh sender Resend và thêm secrets.
+- Chưa có 20 video thật; phần Nghe hiện là hội thoại văn bản/TTS.
+- Chưa tự crawl tin/chủ đề; góp ý lưu cục bộ.
+- Dữ liệu cá nhân ở localStorage và có thể xuất JSON; chưa tạo kho Sheet riêng tư hay đồng bộ tài khoản. Sheet từ vựng chỉ chứa nội dung học.
+- Chưa kiểm tra lại website công khai sau commit cuối. Cập nhật sau khi deploy sẽ được ghi tiếp tại mục này.
+
+### Git identity
+- Dùng `Kiet <kiet.nt@share4happy.com>` cho commit theo yêu cầu người dùng.

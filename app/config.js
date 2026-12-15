@@ -1,0 +1,1 @@
+window.HANHOC_API_BASE = ""; // Set to the full Vercel endpoint after deployment, for example https://han-hoc.vercel.app/api/chat
