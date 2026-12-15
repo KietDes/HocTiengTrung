@@ -56,6 +56,7 @@ Push lên `main` sẽ chạy GitHub Actions Pages workflow. Trước khi phát h
 ## Tài liệu cho người tiếp tục dự án
 
 - [PROJECT_BRAIN](BRAIN.md): mục tiêu, trạng thái, quyền và nhật ký phiên.
+- [Bàn giao cho AI tiếp theo](HANDOFF.md): trạng thái, kiến trúc, cách chạy và phần còn cần kết nối.
 - [Hướng dẫn kiến trúc](docs/PROJECT_GUIDE.md): luồng dữ liệu, cách mở rộng ngôn ngữ/môn học và quy trình phát triển.
 - [30 trải nghiệm học](docs/learning-methods.md): lịch và cơ sở sư phạm.
 - [Nguồn và giấy phép dữ liệu](data/SOURCES.md).
