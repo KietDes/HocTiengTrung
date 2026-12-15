@@ -6,7 +6,7 @@
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const CFG_KEY = 'hanhocAI';
-  const cfg = Object.assign({ provider: 'gemini', key: '', model: '', rate: 0.9, mode: 'turn', persona: 0, topic: 'Đời sống hằng ngày', hidePy: false, hideVi: false }, JSON.parse(localStorage[CFG_KEY] || '{}'));
+  const cfg = Object.assign({ provider: 'groq', key: '', model: '', rate: 0.9, mode: 'turn', persona: 0, topic: 'Đời sống hằng ngày', hidePy: false, hideVi: false }, JSON.parse(localStorage[CFG_KEY] || '{}'));
   const saveCfg = () => localStorage[CFG_KEY] = JSON.stringify(cfg);
   const PERSONAS = [
     { name: '小林 Tiểu Lâm', icon: '🧑‍💼', role: 'đồng nghiệp người Thượng Hải làm truyền thông – marketing, nói chuyện thân thiện, hay hỏi về dự án, khách hàng, video', pitch: 0.95 },
@@ -14,8 +14,10 @@
     { name: '小美 Tiểu Mỹ', icon: '🧳', role: 'bạn hướng dẫn viên du lịch ở Thành Đô, thích chụp ảnh, ẩm thực, thể thao (cầu lông, bơi, câu cá), mua sắm', pitch: 1.3 },
   ];
   const TOPICS = ['Đời sống hằng ngày', 'Truyền thông đa phương tiện', 'Marketing', 'Kinh doanh', 'Dạy học', 'Du lịch & chụp ảnh', 'Thể thao (bóng đá, cầu lông, câu cá, bơi)', 'Mua sắm & trang phục', 'Trồng cây & nấu ăn', 'Phỏng vấn xin việc', 'Tự do'];
-  const PROVIDERS = { gemini: 'Google Gemini (có gói miễn phí)', anthropic: 'Claude (Anthropic)', openai: 'ChatGPT (OpenAI)' };
-  const KEY_LINKS = { gemini: 'https://aistudio.google.com/apikey', anthropic: 'https://console.anthropic.com/settings/keys', openai: 'https://platform.openai.com/api-keys' };
+  const PROVIDERS = { groq: 'Groq — miễn phí, nhanh (khuyên dùng)', openrouter: 'OpenRouter — có model miễn phí', gemini: 'Google Gemini', anthropic: 'Claude (Anthropic, trả phí)', openai: 'ChatGPT (OpenAI, trả phí)' };
+  const OAI = { openai: 'https://api.openai.com/v1', groq: 'https://api.groq.com/openai/v1', openrouter: 'https://openrouter.ai/api/v1' };
+  const CLAUDE_ROOM = 'https://claude.ai/artifact/T7AXmTnvg9o3PZi9vXn2dw';
+  const KEY_LINKS = { groq: 'https://console.groq.com/keys', openrouter: 'https://openrouter.ai/settings/keys', gemini: 'https://aistudio.google.com/apikey', anthropic: 'https://console.anthropic.com/settings/keys', openai: 'https://platform.openai.com/api-keys' };
   let history = [], rec = null, listening = false, busy = false;
 
   function system() {
@@ -114,7 +116,7 @@ FIX: <chỉ khi câu trước của Kiệt sai/chưa tự nhiên: câu đúng b�
       d = await r.json().catch(() => ({})); if (!r.ok) throw Error(d.error?.message || 'HTTP ' + r.status);
       return (d.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n').trim();
     }
-    r = await fetch('https://api.openai.com/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + cfg.key }, body: JSON.stringify({ model: cfg.model, messages: [{ role: 'system', content: sys }, ...messages] }) });
+    r = await fetch(OAI[cfg.provider] + '/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + cfg.key }, body: JSON.stringify({ model: cfg.model, messages: [{ role: 'system', content: sys }, ...messages] }) });
     d = await r.json().catch(() => ({})); if (!r.ok) throw Error(d.error?.message || 'HTTP ' + r.status);
     return d.choices?.[0]?.message?.content?.trim() || '';
   }
@@ -132,10 +134,12 @@ FIX: <chỉ khi câu trước của Kiệt sai/chưa tự nhiên: câu đúng b�
       if (d.error) throw Error(d.error.message);
       ids = (d.data || []).map(m => m.id); ids.sort((a, b) => score(b, /haiku/) - score(a, /haiku/));
     } else {
-      const d = await (await fetch('https://api.openai.com/v1/models', { headers: { Authorization: 'Bearer ' + cfg.key } })).json();
-      if (d.error) throw Error(d.error.message);
-      ids = (d.data || []).map(m => m.id).filter(n => /^(gpt|o\d|chatgpt)/.test(n) && !/(audio|realtime|tts|transcribe|image|search|instruct|codex)/.test(n));
-      ids.sort((a, b) => score(b, /mini/) - score(a, /mini/));
+      const d = await (await fetch(OAI[cfg.provider] + '/models', { headers: { Authorization: 'Bearer ' + cfg.key } })).json();
+      if (d.error) throw Error(d.error.message || d.error);
+      ids = (d.data || []).map(m => m.id);
+      if (cfg.provider === 'openai') { ids = ids.filter(n => /^(gpt|o\d|chatgpt)/.test(n) && !/(audio|realtime|tts|transcribe|image|search|instruct|codex)/.test(n)); ids.sort((a, b) => score(b, /mini/) - score(a, /mini/)); }
+      else if (cfg.provider === 'groq') { ids = ids.filter(n => !/(whisper|tts|guard|playai|orpheus|prompt)/i.test(n)); ids.sort((a, b) => score(b, /(qwen|llama-3\.3-70b|gpt-oss-120b)/) - score(a, /(qwen|llama-3\.3-70b|gpt-oss-120b)/)); }
+      else { ids = ids.filter(n => /:free$/.test(n)); ids.sort((a, b) => score(b, /(qwen|deepseek|gemini|llama)/) - score(a, /(qwen|deepseek|gemini|llama)/)); }
     }
     if (!ids.length) throw Error('Khóa hợp lệ nhưng không thấy model trò chuyện.');
     if (!ids.includes(cfg.model)) cfg.model = ids[0];
@@ -170,7 +174,12 @@ FIX: <chỉ khi câu trước của Kiệt sai/chưa tự nhiên: câu đúng b�
       status('Đến lượt bạn. ' + (cfg.mode === 'live' ? 'Mic sẽ tự bật sau khi AI nói xong.' : 'Bấm 🎙 để nói, rồi bấm "Cho phép trả lời".'));
       speak(parse(answer).zh, () => { if (cfg.mode === 'live' && H.page === 'ai') listen(); });
     } catch (e) {
-      history.pop(); status('⚠️ ' + e.message, true);
+      // AI lỗi (hết hạn mức, cần trả phí, mất mạng…) → vẫn trả lời bằng bộ câu có sẵn để không bị đứt mạch nói.
+      const why = /billing|free tier|quota|exceed|RESOURCE_EXHAUSTED|429/i.test(e.message) ? 'nhà cung cấp AI báo hết lượt miễn phí / cần trả phí' : /fetch|network/i.test(e.message) ? 'mất kết nối mạng' : e.message;
+      const answer = offline(history.slice(-16));
+      history.push({ role: 'assistant', content: answer }); addMsg('assistant', answer);
+      status(`⚠️ AI lỗi (${why}) → đang dùng câu hỏi có sẵn để bạn nói tiếp. Đổi sang Groq (miễn phí) trong ⚙️ Kết nối AI, hoặc mở Phòng nói Claude.`, true);
+      speak(parse(answer).zh, () => { if (cfg.mode === 'live' && H.page === 'ai') listen(); });
     } finally { busy = false; }
   }
 
@@ -207,6 +216,7 @@ FIX: <chỉ khi câu trước của Kiệt sai/chưa tự nhiên: câu đúng b�
   function page() {
     const S = H.state, p = PERSONAS[cfg.persona] || PERSONAS[0], ready = !!cfg.key || !!window.HANHOC_API_BASE;
     return `<div class="page-lead"><div><p class="eyebrow">AI GIAO TIẾP · HSK ${S.level}</p><h2>Nói chuyện thật với người bạn AI.</h2><p>AI dùng đúng cấp HSK ${S.level}, chủ đề bạn chọn và các từ bạn đã lưu.</p></div></div>
+<a class="ai-room" href="${CLAUDE_ROOM}" target="_blank" rel="noopener"><b>🗣 Phòng nói chuyện Claude</b><span>Không cần khóa, nói bằng micro ngay. Mở trên claude.ai (cần đăng nhập Claude). Chọn 中文 → HSK → chủ đề → Bắt đầu.</span></a>
 <div class="ai-layout"><article class="card ai-stage"><div id="ai-avatar" class="ai-avatar">${p.icon}</div><b>${esc(p.name)}</b><div class="ai-personas">${PERSONAS.map((x, i) => `<button class="${i === +cfg.persona ? 'on' : ''}" data-persona="${i}">${x.icon} ${esc(x.name.split(' ')[0])}</button>`).join('')}</div>
 <label>Chủ đề<select id="ai-topic">${TOPICS.map(t => `<option ${t === cfg.topic ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
 <label>Tốc độ giọng AI: <b id="ai-rate-v">${cfg.rate}×</b><input id="ai-rate" type="range" min="0.5" max="1.4" step="0.05" value="${cfg.rate}"></label>
@@ -222,7 +232,7 @@ FIX: <chỉ khi câu trước của Kiệt sai/chưa tự nhiên: câu đúng b�
 <article class="card"><div id="ai-log" class="ai-log ${cfg.hidePy ? 'hide-py' : ''} ${cfg.hideVi ? 'hide-vi' : ''}"><div class="ai-msg">Chọn nhân vật, chủ đề rồi bấm <b>▶ Bắt đầu</b>. AI sẽ chào bạn trước.</div></div>
 <div class="ai-ctrl"><textarea id="ai-input" placeholder="Bấm 🎙 để nói tiếng Trung, hoặc gõ (Hán tự / pinyin / tiếng Việt)…"></textarea>
 <button class="btn ai-big" id="ai-mic">🎙 Nói</button><button class="btn ai-big" id="ai-send">✅ Cho phép trả lời</button><button class="btn secondary" id="ai-start">▶ Bắt đầu / Cuộc mới</button><button class="btn secondary" id="ai-hint">💡 Gợi ý câu trả lời</button></div>
-<p id="ai-status" class="ai-note">${ready ? 'Sẵn sàng.' : 'Đang dùng <b>chế độ luyện không cần AI</b> (câu hỏi có sẵn theo HSK). Muốn trò chuyện tự do với AI thật: mở "⚙️ Kết nối AI" → copy khóa Gemini → bấm 📋 Dán khóa.'}</p></article></div>`;
+<p id="ai-status" class="ai-note">${ready ? 'Sẵn sàng.' : 'Đang dùng <b>chế độ luyện không cần AI</b> (câu hỏi có sẵn theo HSK). Muốn trò chuyện tự do với AI thật: mở "⚙️ Kết nối AI" → chọn Groq → Lấy khóa (miễn phí) → copy → bấm 📋 Dán khóa. Hoặc bấm 🗣 Phòng nói chuyện Claude ở trên.'}</p></article></div>`;
   }
 
   function mount(v) {

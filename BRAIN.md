@@ -189,3 +189,10 @@ Cấu trúc: `app/` (web), `app/ai.js` (AI giao tiếp), `app/brand.css` (bộ n
   - Từ vựng: thêm bộ lọc nghĩa nhiễu (phương ngữ, từ mượn, thông tục, cổ, tham chiếu pinyin) + **`data/meaning-overrides.json`**: ~190 nghĩa HSK1–2 đã kiểm tra tay (ví dụ 后=sau (trước: hoàng hậu), 太=quá, 里=trong, 酒店=khách sạn (trước: quán rượu), 药=thuốc, 考=thi). Khóa "Hán" hoặc "Hán|pinyin" cho chữ đa âm. Sửa nghĩa: sửa file này → `python scripts/build_vocabulary.py`.
   - Bài chép (36), ngữ pháp (30 mẫu), câu hỏi luyện nói (24): do Claude viết, đã đọc lại pinyin/thanh biến điệu 一/不 và nghĩa.
   - **CHƯA kiểm tra tay HSK 3–5 (3.099 từ)** — chỉ lọc tự động; có thể còn nghĩa lệch ở chữ đơn. Việc tiếp theo ưu tiên cao.
+
+## Phiên 2026-12-15 (trưa) — Gemini bị chặn gói miễn phí + hướng dẫn đầu bài
+- Lỗi thật của người dùng: Gemini trả "free tier is not available for this project… set up billing" → khóa Gemini của dự án này KHÔNG dùng miễn phí được.
+- `ai.js`: thêm nhà cung cấp **Groq** (mặc định, miễn phí, gọi thẳng từ trình duyệt, API kiểu OpenAI) và **OpenRouter** (lọc model `:free`). Bảng `OAI` chứa base URL kiểu OpenAI.
+- Mọi lỗi AI (hết hạn mức/cần trả phí/mất mạng) → tự trả lời bằng `offline()` và báo lý do, cuộc nói chuyện KHÔNG bị dừng.
+- Nút lớn **🗣 Phòng nói chuyện Claude** → artifact `https://claude.ai/artifact/T7AXmTnvg9o3PZi9vXn2dw` (slug d369f0ee-…; dùng claude.use sample/tts/dictation, không cần khóa, chỉ mở được khi đăng nhập claude.ai của Kiệt). Đã đặt mặc định 中文 · HSK 1. Bản gốc: `C:\Users\Admin\Downloads\Luyen noi Anh Trung\` (ban-claude.html, ban-doc-lap.html).
+- `app/guide.js` (mới, nạp cuối): hộp "📘 Bài này học gì & học thế nào?" đầu MỌI trang (Bài này · Cách học · Vì sao học kiểu này). Mở sẵn; bấm "Đã hiểu" thì thu gọn, nhớ theo trang trong `hanhocGuide`. Có MutationObserver gắn lại khi trang Chép chữ/Ngữ pháp vẽ lại. Sửa nội dung trong object `G`.

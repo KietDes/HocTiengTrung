@@ -79,3 +79,6 @@ input[type=checkbox],input[type=radio]{width:18px!important;height:18px!importan
 .g-q{margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)}.g-blank{color:var(--tk-orange);font-weight:700}
 .g-right{background:#16a34a!important;color:#fff!important;border-color:#16a34a!important}.g-wrong{background:#dc2626!important;color:#fff!important}
 .grammar-card.mastered{border-color:var(--tk-yellow)}
+
+.ai-room{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin:0 0 14px;padding:14px 18px;border-radius:14px;background:linear-gradient(90deg,#0a6cf0,#00a8ff);color:#fff;text-decoration:none}.ai-room b{font-size:18px}.ai-room span{opacity:.92;font-size:14px}.ai-room:hover{filter:brightness(1.08)}
+.lesson-guide{margin:0 0 16px;padding:14px 18px;border-radius:14px;background:color-mix(in srgb,var(--brand) 9%,var(--paper,#fff));border:1px solid color-mix(in srgb,var(--brand) 30%,transparent);border-left:6px solid #ffc400;line-height:1.55}.lesson-guide summary{cursor:pointer;font-weight:700;font-size:17px;min-height:32px}.lesson-guide p{margin:8px 0 4px}.lesson-guide ol{margin:4px 0 8px;padding-left:22px}.lesson-guide .btn{margin-top:6px}
