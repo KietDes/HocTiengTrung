@@ -1,4 +1,32 @@
-<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0a6cf0"><title>Trợ lý học tiếng Trung của Kiệt</title><link rel="icon" href="assets/tkup-logo.webp"><link rel="stylesheet" href="style.css?v=11"><link rel="stylesheet" href="brand.css?v=11"></head><body>
-<aside class="sidebar"><a class="brand" href="#home"><span class="seal"><img src="assets/tkup-logo.webp" alt="TKUP"></span><span><b>Trợ lý học tiếng Trung của Kiệt</b></span></a><nav id="nav"></nav><div class="side-bottom"><div class="streak">🔥 <b id="streak">0</b> ngày học liên tiếp</div><small>Dữ liệu lưu trên thiết bị này</small></div></aside>
-<main><header><div class="headleft"><button id="menu" class="icon mobile">☰</button><div><p class="eyebrow">KHÔNG GIAN HỌC CỦA KIỆT</p><h1 id="page-title">Chào bạn 👋</h1></div></div><div class="headtools"><select id="hsk" aria-label="Chọn cấp độ"></select><button class="icon" id="pet" title="Bật thú cưng dịch nhanh" aria-label="Bật tra nghĩa nhanh">🐾</button><button class="icon" id="theme" title="Đổi giao diện">🌙</button></div></header><section id="view"></section><div id="timerbar"><span>⏳ <b id="clock">Chưa bắt đầu</b></span><div id="timerbuttons"></div></div><footer>Hán Học · Học đều một chút mỗi ngày <span>你的中文，每天进步一点。</span></footer></main><div id="petbubble" aria-live="polite"></div><script src="app.js?v=11"></script><script src="config.js?v=11"></script><script src="features.js?v=11"></script><script src="extras.js?v=11"></script><script src="ai.js?v=11"></script><script src="copy.js?v=11"></script><script src="grammar.js?v=11"></script>
-<script src="guide.js?v=11"></script></body></html>
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a6cf0">
+<meta name="referrer" content="no-referrer"><!-- giọng Google đọc tiếng Trung từ chối yêu cầu có kèm địa chỉ trang -->
+<title>Trợ lý tiếng Trung</title>
+<link rel="icon" href="assets/tkup-logo.webp">
+<link rel="stylesheet" href="style.css?v=22">
+</head>
+<body>
+<aside class="side">
+  <a class="brand" href="#today"><img src="assets/tkup-logo.webp" alt=""><span><b>Trợ lý tiếng Trung</b><small>của Kiệt</small></span></a>
+  <nav id="nav">
+    <a href="#today" data-page="today"><i>🏠</i><span>Hôm nay</span></a>
+    <a href="#vocab" data-page="vocab"><i>📚</i><span>Từ vựng</span></a>
+    <a href="#talk" data-page="talk"><i>🎤</i><span>Luyện nói</span></a>
+    <a href="#write" data-page="write"><i>✍️</i><span>Chép chữ</span></a>
+    <a href="#grammar" data-page="grammar"><i>🧩</i><span>Ngữ pháp</span></a>
+    <a href="#sounds" data-page="sounds"><i>🔊</i><span>Phát âm</span></a>
+    <a href="#games" data-page="games"><i>🎮</i><span>Trò chơi</span></a>
+  </nav>
+  <div class="side-foot"><span class="streak" title="Chuỗi ngày học">🔥 <b id="streak">0</b></span><button class="icon" id="theme" title="Đổi sáng/tối">🌙</button><button class="icon" id="settings" title="Cài đặt">⚙️</button></div>
+</aside>
+<main id="view" tabindex="-1"></main>
+<script src="core.js?v=22"></script>
+<script src="session.js?v=22"></script>
+<script src="pages.js?v=22"></script>
+<script src="talk.js?v=22"></script>
+</body>
+</html>

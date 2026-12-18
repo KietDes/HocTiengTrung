@@ -1,39 +1,37 @@
-# Hướng dẫn tiếp tục Hán Học
+# Hướng dẫn kiến trúc
 
-## Cấu trúc
+Web tĩnh (GitHub Pages), không có máy chủ. Tiến độ lưu trong `localStorage` khóa `tlt2`.
 
-- `app/index.html`, `app/style.css`: khung và giao diện.
-- `app/app.js`: lõi ban đầu, state localStorage, các bài mẫu và bộ định tuyến trang.
-- `app/features.js`: cải tiến hiện tại: lọc HSK chính xác, từ điển, phân trang, trò chơi, 30 ngày, AI UI và phần bàn giao.
-- `app/config.js`: cấu hình API tùy chọn; không để secret ở đây.
-- `data/`: gói JSON dùng cho web, CSV nhập Google Sheets và nguồn/giấy phép.
-- `scripts/build_vocabulary.py`: tạo lại bộ từ từ nguồn công khai.
-- `api/chat.js`: proxy serverless cho Gemini, Claude hoặc OpenAI. Secret/model chỉ ở biến môi trường.
-- `scripts/send-study-reminder.mjs`: gửi email HTML bằng Resend.
-- `.github/workflows/pages.yml`: deploy trang tĩnh; `study-reminder.yml`: lịch mail.
-- `BRAIN.md`: trạng thái dự án và nhật ký phiên. Luôn cập nhật khi hoàn tất phiên làm việc.
+## Tệp
 
-## Luồng từ vựng
+| Tệp | Vai trò |
+|---|---|
+| `app/index.html` | Khung trang, thanh điều hướng 7 mục. Đổi `?v=` mỗi lần phát hành để xóa cache. |
+| `app/core.js` | `window.App`: lưu trữ, nạp dữ liệu, lộ trình ngày (`plan`), ôn ngắt quãng (`grade`, `due`), giọng đọc (`speak`), nhận giọng nói (`listen`, `compare`), trắc nghiệm (`mcq`), tách câu (`segment`), định tuyến. |
+| `app/session.js` | Buổi học 50 phút (6 phần, đồng hồ, tạm dừng, học tiếp), bảng đánh giá của giáo viên, trang Hôm nay, 13 bài phát âm (`App.PY`), viết chữ (`App.practiceChar`). |
+| `app/pages.js` | Từ vựng, Chép chữ, Ngữ pháp, Phát âm, Trò chơi, Cài đặt. |
+| `app/talk.js` | Luyện nói tự do: AI (Groq/OpenRouter/Gemini/Claude/OpenAI, gọi thẳng từ trình duyệt bằng khóa của người dùng) hoặc bộ câu hỏi có sẵn. |
+| `app/style.css` | Toàn bộ giao diện; màu TKUP ở `:root`. Dưới 760px chuyển sang thanh điều hướng dưới. |
+| `scripts/build_vocabulary.py` | Dựng `data/vocab.json` + CSV từ nguồn mở. |
 
-Google Sheet là nguồn chính. Trang đọc Sheet qua Google Visualization JSONP. Khi số từ trong Sheet dưới 3.000 hoặc không kết nối được, ứng dụng nạp gói JSON cục bộ. `app/features.js` chỉ lọc `word.hsk === S.level`, giới hạn DOM ở 40 từ/trang và lưu trạng thái người học trong `localStorage`. Nếu thay schema Sheet, cập nhật parser `loadSheetWords()` trong `app/app.js`.
+## Dữ liệu từ (`data/vocab.json`)
 
-Schema Sheet gồm: Hán tự, Pinyin, Nghĩa tiếng Việt, Chủ đề, HSK, Câu ví dụ, Pinyin câu ví dụ, Nghĩa câu ví dụ, Ghi chú.
+`{id, h: Hán, p: pinyin, m: nghĩa chính, mx: nghĩa khác, en, pos: từ loại, lv: cấp, t: chủ đề, cl: lượng từ, tone, e: câu ví dụ, ep, ev: dịch Việt, ee: dịch Anh}`
 
-## Mở rộng sang ngôn ngữ/môn học khác
+Cách chọn nghĩa: danh sách HSK cho biết nghĩa tiếng Anh được dạy ở cấp đó. Bộ dựng tìm các nghĩa CC-CEDICT khớp với nghĩa đó rồi lấy nghĩa tiếng Việt cùng vị trí trong CVDICT (CVDICT dịch CC-CEDICT theo đúng thứ tự). Nghĩa trong `meaning-overrides.json` luôn thắng, khóa:
+- `"Hán"`: chỉ áp cho lần xuất hiện đầu tiên (cấp thấp nhất);
+- `"Hán|pinyin"`: chữ đa âm;
+- `"Hán#cấp"`: cùng chữ nhưng cấp sau học nghĩa khác.
 
-Giữ schema nội dung trung tính: `id`, `language`, `headword`, `pronunciation`, `meaning`, `topic`, `level`, `example`, `source`. Mỗi ngôn ngữ nên có gói dữ liệu, quy tắc phát âm, nhóm cấp độ, bài luyện và giọng TTS riêng. Môn học ngoài ngôn ngữ có thể dùng cùng cơ chế `level/topic/session`, thay `pronunciation` bằng kỹ năng hoặc khái niệm. Tách lộ trình thành các lesson pack thay vì nhồi dữ liệu mới vào `features.js`.
+Dịch câu ví dụ: `data/example-vi.json`, khóa là câu tiếng Trung.
+
+## Lộ trình
+
+`App.plan(level)` chia từ của cấp thành các ngày (`PER_DAY`), xếp theo chủ đề từ gần gũi đến trừu tượng; HSK 1 bắt đầu bằng 40 từ chào hỏi/đại từ/số. `S.days[level]` là ngày hiện tại; chỉ tăng khi buổi học đạt từ 60 điểm.
 
 ## Quy tắc bảo trì
 
-1. Không commit API key, dữ liệu cá nhân hay secret.
-2. Từ vựng công khai vào Sheet và gói JSON; tiến độ cá nhân giữ riêng trong trình duyệt/bộ sao lưu.
-3. Mọi trang mang nhãn HSK phải lọc đúng một cấp, không dùng `<= level`.
-4. Phân trang và tải dữ liệu lười để không dựng hàng nghìn node cùng lúc.
-5. Cập nhật `BRAIN.md`, `README.md`, nguồn/giấy phép khi thay đổi chức năng hoặc data.
-6. Kiểm tra JS, CSV count, Sheet sync, các trang cấp HSK, chế độ tối và viewport điện thoại trước push.
-
-## Bật tích hợp ngoài
-
-- AI: deploy project lên Vercel; thêm `GEMINI_API_KEY/GEMINI_MODEL`, hoặc `ANTHROPIC_API_KEY/ANTHROPIC_MODEL`, hoặc `OPENAI_API_KEY/OPENAI_MODEL`. Điền URL API đầy đủ trong `app/config.js`. CORS đã giới hạn origin website GitHub Pages và localhost.
-- Email: xác minh sender trên Resend, tạo repo secret `RESEND_API_KEY` và `RESEND_FROM`. GitHub Actions chạy 05:00/14:00 UTC.
-- Website tĩnh vẫn trên GitHub Pages; không cần đổi URL công khai.
+1. Không commit khóa API hay dữ liệu cá nhân.
+2. Nội dung do người viết (dịch, ngữ pháp, câu hỏi nói) phải kiểm tra pinyin, thanh biến điệu 一/不 và nghĩa trước khi thêm.
+3. Mỗi lần sửa, chạy thử trong trình duyệt: một buổi học đủ 6 phần, các trang, chế độ tối, màn hình điện thoại.
+4. Cập nhật `BRAIN.md` sau mỗi phiên.

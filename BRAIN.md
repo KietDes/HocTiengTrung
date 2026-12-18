@@ -196,3 +196,22 @@ Cấu trúc: `app/` (web), `app/ai.js` (AI giao tiếp), `app/brand.css` (bộ n
 - Mọi lỗi AI (hết hạn mức/cần trả phí/mất mạng) → tự trả lời bằng `offline()` và báo lý do, cuộc nói chuyện KHÔNG bị dừng.
 - Nút lớn **🗣 Phòng nói chuyện Claude** → artifact `https://claude.ai/artifact/T7AXmTnvg9o3PZi9vXn2dw` (slug d369f0ee-…; dùng claude.use sample/tts/dictation, không cần khóa, chỉ mở được khi đăng nhập claude.ai của Kiệt). Đã đặt mặc định 中文 · HSK 1. Bản gốc: `C:\Users\Admin\Downloads\Luyen noi Anh Trung\` (ban-claude.html, ban-doc-lap.html).
 - `app/guide.js` (mới, nạp cuối): hộp "📘 Bài này học gì & học thế nào?" đầu MỌI trang (Bài này · Cách học · Vì sao học kiểu này). Mở sẵn; bấm "Đã hiểu" thì thu gọn, nhớ theo trang trong `hanhocGuide`. Có MutationObserver gắn lại khi trang Chép chữ/Ngữ pháp vẽ lại. Sửa nội dung trong object `G`.
+
+## Phiên 2026-12-18 — Làm lại toàn bộ: buổi học 50 phút, dữ liệu chuẩn, giao diện tối giản
+Người dùng báo: giọng khó nghe, từ vựng sai, chưa phân cấp lượng từ, nội dung ít, viết chán và lỗi, luyện nói nhiều thao tác, giao diện rối, trò chơi nhạt. Ưu tiên: từ vựng > nói > chép chữ > ngữ pháp > phát âm > lộ trình/chuỗi/đánh giá nghiêm khắc. Mỗi buổi đúng 50 phút.
+- **Viết lại app từ đầu** (bỏ app.js, features.js, extras.js, ai.js, copy.js, grammar.js, guide.js, brand.css, config.js, api/chat.js, copy-passages.json, learning-methods.md). Mới: `core.js`, `session.js`, `pages.js`, `talk.js`, `style.css`. 7 mục: Hôm nay, Từ vựng, Luyện nói, Chép chữ, Ngữ pháp, Phát âm, Trò chơi + ⚙️ Cài đặt. localStorage mới `tlt2` (mang sang cấp độ và khóa AI từ bản cũ).
+- **Buổi học 50 phút**: Phát âm 5′ → Ôn 8′ → Từ mới 12′ → Chép chữ 8′ → Ngữ pháp 7′ → Nói 10′. Đồng hồ từng phần, tự luyện thêm khi xong sớm, tạm dừng, học tiếp sau khi tải lại. Cuối buổi: điểm từng phần, lời giáo viên nghiêm khắc theo điểm, danh sách từ sai → từ khó. Dưới 60 điểm học lại ngày đó. ≥40 phút mới tính chuỗi.
+- **Lộ trình**: số từ/ngày HSK1–2: 10, HSK3: 12, HSK4: 15, HSK5: 20; xếp theo chủ đề, HSK1 bắt đầu bằng 40 từ chào hỏi/đại từ/số. Ôn tập Leitner (0,1,2,4,7,15,30,60 ngày).
+- **Từ vựng dựng lại** (`data/vocab.json`, 3.596 từ): nghĩa chọn bằng cách căn nghĩa HSK (tiếng Anh) với CC-CEDICT rồi lấy nghĩa CVDICT cùng vị trí ⇒ 饭 = cơm · bữa ăn (không còn "người hâm mộ"). Thêm từ loại, lượng từ. Sửa tay ~150 nghĩa (gồm toàn bộ chữ đa âm). Dịch tay 500 câu ví dụ HSK 1–2 (`example-vi.json`). Khóa "Hán" trong overrides chỉ áp lần xuất hiện đầu.
+- **Giọng đọc**: nguyên nhân giọng khó nghe = máy chỉ có giọng Windows cũ (Huihui/Kangkang) và giọng Google bị từ chối vì trình duyệt gửi Referer. Thêm `<meta name="referrer" content="no-referrer">`; chế độ "Tự động" dùng giọng Google online khi không có giọng neural (Edge Xiaoxiao/Chrome Google). Người dùng chọn giọng/tốc độ trong Cài đặt.
+- **Chép chữ**: Hanzi Writer (CDN jsDelivr) — xem nét → tô → tự viết; chế độ kiểm tra trí nhớ. Không tải được thì chép ra giấy.
+- **Ngữ pháp**: thêm 16 mẫu (HSK1: 14, HSK2: 14). Bài xếp câu tách cụm bằng bộ từ vựng.
+- **Luyện nói**: trong buổi học: nghe mẫu → nói → chấm từng chữ (LCS, đổi số Ả Rập sang chữ Hán). Trang tự do: chỉ Tự động/Bấm mới nói + Chậm/Nhanh. Micro bị chặn → tự chấm.
+- **Trò chơi**: Ghép đôi tốc độ, Mưa chữ, Tai thính (kỷ lục lưu `S.best`).
+- Đã kiểm tra trong trình duyệt: đủ 6 phần buổi học + báo cáo, học tiếp sau tải lại, ôn tập ngày 2, mọi trang, tra cứu, 3 trò chơi, nói (bộ câu hỏi), giọng Google phát được. Không kiểm tra được micro thật (khung xem trước chặn micro).
+
+### Việc tiếp theo
+1. Dịch câu ví dụ HSK 3 (500 câu) vào `data/example-vi.json`.
+2. Thêm ngữ pháp HSK 3–5 (hiện 6 mẫu/cấp).
+3. Kiểm tra tay nghĩa HSK 3–5.
+4. Thử micro và giọng trên điện thoại thật.

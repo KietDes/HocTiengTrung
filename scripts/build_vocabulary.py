@@ -1,179 +1,168 @@
+"""Dựng gói từ vựng HSK 1–5 cho app: python scripts/build_vocabulary.py
+
+Nguồn (tự tải vào data/sources/, đã gitignore):
+  - hsk3_words.json  (Yujay, CC BY 4.0): danh sách từ, cấp, pinyin, từ loại, nghĩa tiếng Anh ngắn, câu ví dụ.
+  - CC-CEDICT        (MDBG, CC BY-SA 4.0): nghĩa tiếng Anh theo từng mục, dùng để căn nghĩa.
+  - CVDICT           (Phong Phan, CC BY-SA 4.0): bản dịch tiếng Việt của CC-CEDICT, cùng thứ tự nghĩa.
+
+Cách chọn nghĩa: HSK cho biết nghĩa NÀO được học ở cấp này (tiếng Anh). Ta tìm các nghĩa CEDICT khớp
+với nghĩa đó, rồi lấy nghĩa tiếng Việt ở CÙNG vị trí trong CVDICT. Như vậy 饭 = "cơm; bữa ăn" chứ không
+phải "người hâm mộ". Nghĩa kiểm tra tay trong data/meaning-overrides.json luôn thắng.
+Dịch câu ví dụ kiểm tra tay: data/example-vi.json (khóa = câu ví dụ tiếng Trung).
+"""
 from __future__ import annotations
-import argparse, ast, csv, json, re, urllib.request
+import csv, gzip, json, re, urllib.request
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-HSK_URL = "https://raw.githubusercontent.com/itsyujay/hsk3-vocabulary/main/dist/hsk3_words.json"
-CVDICT_URL = "https://raw.githubusercontent.com/ph0ngp/CVDICT/main/CVDICT.u8"
-TAGS = {
-    "media":"Truyền thông", "business":"Kinh doanh", "work":"Công việc", "school":"Học tập",
-    "travel":"Du lịch", "sports":"Thể thao", "shopping":"Mua sắm", "food":"Ẩm thực",
-    "family":"Gia đình", "daily":"Đời sống", "place":"Địa điểm", "society":"Xã hội",
-    "health":"Sức khỏe", "nature":"Thiên nhiên", "weather":"Thời tiết", "culture":"Văn hóa",
-    "tech":"Công nghệ", "science":"Khoa học", "emotion":"Cảm xúc", "number":"Số lượng",
-    "time":"Thời gian", "grammar":"Ngữ pháp"
+SRC = ROOT / "data" / "sources"
+URLS = {
+    "hsk3_words.json": "https://raw.githubusercontent.com/itsyujay/hsk3-vocabulary/main/dist/hsk3_words.json",
+    "CVDICT.u8": "https://raw.githubusercontent.com/ph0ngp/CVDICT/main/CVDICT.u8",
+    "cedict.txt.gz": "https://www.mdbg.net/chinese/export/cedict/cedict_1_0_ts_utf-8_mdbg.txt.gz",
 }
-PRIORITY = list(TAGS)
-# Hand-checked meanings that the dictionary gets wrong. Add more here when you spot errors.
-OVERRIDES = {k:v for k,v in json.loads((ROOT/"data"/"meaning-overrides.json").read_text(encoding="utf-8")).items() if not k.startswith("_")}
+TAGS = {  # thứ tự = ưu tiên khi một từ có nhiều nhãn (nhãn cụ thể trước nhãn chung)
+    "number": "Số & lượng", "time": "Thời gian", "family": "Gia đình", "food": "Ăn uống", "weather": "Thời tiết",
+    "health": "Sức khỏe", "sports": "Thể thao", "shopping": "Mua sắm", "travel": "Du lịch", "school": "Học tập",
+    "media": "Truyền thông", "business": "Kinh doanh", "work": "Công việc", "tech": "Công nghệ", "emotion": "Cảm xúc",
+    "place": "Nơi chốn", "nature": "Thiên nhiên", "culture": "Văn hóa", "society": "Xã hội", "science": "Khoa học",
+    "daily": "Đời sống", "grammar": "Từ chức năng",
+}
+POS = {"名": "danh từ", "动": "động từ", "形": "tính từ", "副": "phó từ", "代": "đại từ", "量": "lượng từ", "连": "liên từ",
+       "数": "số từ", "介": "giới từ", "助": "trợ từ", "叹": "thán từ", "拟声": "từ tượng thanh", "前缀": "tiền tố", "后缀": "hậu tố"}
+STOP = set("to a an the of for be one sb sth something somebody in on at as and or with by (of".split())
+NOISY = re.compile(r"\((phương ngữ|từ mượn|thông tục|tiếng lóng[^)]*|cổ|văn|văn học|Đài Loan|Quảng Đông|Hồng Kông|xúc phạm|lỗi thời|internet|cũ|hiếm)\)|^(họ\b|họ \[|viết tắt|dạng (cổ|biến thể|phồn thể)|biến thể|xem \S|tên (người|riêng|của)|cũng viết là|phiên âm)", re.I)
+ENTRY = re.compile(r"^(\S+)\s+(\S+)\s+\[([^]]+)\]\s+/(.*)/\s*$")
 
-def download(url: str, target: Path) -> None:
-    target.parent.mkdir(parents=True, exist_ok=True)
-    req = urllib.request.Request(url, headers={"User-Agent":"HanHoc-vocabulary-builder/1.0"})
-    with urllib.request.urlopen(req, timeout=60) as response:
-        target.write_bytes(response.read())
 
-def pinyin_key(value: str) -> str:
-    return re.sub(r"[^a-z0-9]", "", value.lower().replace("u:", "v"))
+def fetch(name: str) -> Path:
+    p = SRC / name
+    if not p.exists():
+        SRC.mkdir(parents=True, exist_ok=True)
+        req = urllib.request.Request(URLS[name], headers={"User-Agent": "vocabulary-builder/2.0"})
+        with urllib.request.urlopen(req, timeout=120) as r:
+            p.write_bytes(r.read())
+    return p
 
-# Sense quality filters: CVDICT lists surnames / abbreviations / variants that are
-# useless (and misleading) as the main meaning of an HSK word, e.g. 水 "họ [Shui3]".
-BAD_SENSE = re.compile(r"^(họ\b|họ \[|viết tắt|dạng (cổ|biến thể|phồn thể)|biến thể|xem \S|tên (người|riêng|của)|cũng viết là|phiên âm|CL:)", re.I)
 
-NOISY = re.compile(r"\((phương ngữ|từ mượn|thông tục|tiếng lóng|cổ|văn|văn học|Đài Loan|Quảng Đông|Hồng Kông|xúc phạm|lỗi thời|internet|cũ|hiếm)\)|modem|^nghĩa bóng|^\(viết tắt\)", re.I)
+def pkey(s: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", s.lower().replace("u:", "v"))
 
-def clean_senses(gloss: str, strict: bool = True):
-    out=[]
-    for part in gloss.split("/"):
-        part=re.sub(r"\s*\(LT:[^)]*\)", "", part).strip()
-        part=re.sub(r"\s*\S+\|\S+\[[^]]+\]", "", part).strip()   # drop "書經|书经[Shu1 jing1]" refs
-        part=re.sub(r"\s*\S\[[a-zA-Z:]+\d\]", "", part).strip()          # drop "匹[pi3]"-style refs
-        part=re.sub(r"^(Lượng từ|lượng từ)\s*:?\s*$", "", part).strip()
-        if strict and NOISY.search(part):
-            continue
-        if not part or part.startswith("LT:") or (strict and BAD_SENSE.search(part)):
-            continue
-        if part not in out:
-            out.append(part)
+
+def load_dict(text: str):
+    """{simplified: [(pinyin_key, is_proper, [senses])]} in file order."""
+    out = {}
+    for line in text.splitlines():
+        m = ENTRY.match(line.strip())
+        if m:
+            _, simp, py, gloss = m.groups()
+            out.setdefault(simp, []).append((pkey(py), py[:1].isupper(), (m[1], py), gloss.split("/")))
     return out
 
-def cvdict_index(text: str):
-    """Return {(hanzi, pinyin_key): gloss} preferring common-noun (lowercase pinyin) entries."""
-    row = re.compile(r"^(\S+)\s+(\S+)\s+\[([^]]+)\]\s+/(.*)/$")
-    common, proper, by_word = {}, {}, {}
-    for line in text.splitlines():
-        m = row.match(line.strip())
-        if not m:
-            continue
-        _, simplified, pronunciation, gloss = m.groups()
-        senses = clean_senses(gloss) or clean_senses(gloss, strict=False)
-        if not senses:
-            continue
-        key=(simplified, pinyin_key(pronunciation))
-        target = proper if pronunciation[:1].isupper() else common
-        target.setdefault(key, []).extend(x for x in senses if x not in target.get(key, []))
-        if target is common:
-            by_word.setdefault(simplified, []).append(senses)
-    exact = {}
-    for key in set(common) | set(proper):
-        senses = common.get(key) or proper.get(key)
-        senses = [x for x in senses if not BAD_SENSE.search(x)] or senses
-        exact[key] = " · ".join(senses[:4])
-    pick = lambda v: [x for x in v[0] if not BAD_SENSE.search(x)] or v[0]
-    return exact, {k: [" · ".join(pick(v)[:4])] for k, v in by_word.items()}
 
-def load_custom_words(app_js: str):
-    m = re.search(r"const raw=(\[.*?\]);const words=", app_js, re.S)
-    if not m:
-        return []
-    return ast.literal_eval(m.group(1))
+def words_of(s: str):
+    s = re.sub(r"\([^)]*\)", " ", s.lower())
+    return {w for w in re.findall(r"[a-z']+", s) if w not in STOP and len(w) > 1}
 
-def choose_topic(tags, custom_topic=None):
-    if custom_topic:
-        return custom_topic
-    for tag in PRIORITY:
-        if tag in (tags or []):
-            return TAGS[tag]
-    return "Đời sống"
 
-def build(hsk_rows, cv_exact, cv_words, custom_rows):
-    words=[]
-    by_hanzi={}
-    for row in hsk_rows:
-        level=row.get("level")
-        if not isinstance(level, int) or not 1 <= level <= 5:
-            continue
-        han=row.get("hanzi", "").strip()
-        pin=row.get("pinyin", "").strip()
-        vi=cv_exact.get((han,pinyin_key(row.get("pinyin_numbered", ""))))
-        if not vi:
-            senses=cv_words.get(han, [])
-            vi=senses[0] if senses else ""
-        if vi and re.match(r"(biến thể|viết tắt|xem )", vi):   # 一点儿 → use 一点; 体检 → keep but try base form
-            base=cv_words.get(han[:-1] if han.endswith("儿") else "", [])
-            if base: vi=base[0]
-        vi=OVERRIDES.get(f"{han}|{pin}", OVERRIDES.get(han, vi))
-        if not vi:
-            continue
-        obj={
-            "han":han, "pin":pin, "vi":vi,
-            "topic":choose_topic(row.get("topic_tags", [])),
-            "hsk":level, "example":row.get("example_zh") or "",
-            "example_pinyin":row.get("example_pinyin") or "",
-            "example_vi":"", "source":"HSK 3.0 2025 + CVDICT 1.0.1",
-            "sourceId":row.get("id", ""), "note":"Nghĩa tham khảo CVDICT; cần xem ngữ cảnh khi gặp đa nghĩa."
-        }
-        words.append(obj)
-        by_hanzi.setdefault(han, obj)
-    examples = {
-        "打羽毛球": ("周末我常常和朋友打羽毛球。", "Zhōumò wǒ chángcháng hé péngyou dǎ yǔmáoqiú.", "Cuối tuần tôi thường chơi cầu lông với bạn."),
-        "创意": ("这个广告有一个很好的创意。", "Zhège guǎnggào yǒu yí ge hěn hǎo de chuàngyì.", "Quảng cáo này có một ý tưởng rất hay."),
-        "受众": ("这个节目有很多年轻受众。", "Zhège jiémù yǒu hěn duō niánqīng shòuzhòng.", "Chương trình này có nhiều khán giả trẻ."),
-    }
-    for word in words:
-        if not word["example"] and word["han"] in examples:
-            word["example"], word["example_pinyin"], word["example_vi"] = examples[word["han"]]
-    for custom in custom_rows:
-        han,pin,vi,topic,hsk=custom
-        if han in by_hanzi:
-            if topic and topic not in by_hanzi[han]["topic"]:
-                by_hanzi[han]["topic"] = topic
-            continue
-        words.append({"han":han,"pin":pin,"vi":vi,"topic":topic or "Đời sống","hsk":int(hsk),
-                      "example":"","example_pinyin":"","example_vi":"","source":"Hán Học - từ chủ đề cá nhân",
-                      "sourceId":"hanhoc-custom","note":"Từ chủ đề cá nhân; xem lại theo ngữ cảnh thực tế."})
-        by_hanzi[han]=words[-1]
-    for word in words:
-        if not word["example"] and word["han"] in examples:
-            word["example"], word["example_pinyin"], word["example_vi"] = examples[word["han"]]
-    words.sort(key=lambda w:(w["hsk"], w.get("sourceId", ""), w["han"]))
-    unique=[]
-    seen=set()
-    for item in words:
-        key=(item["han"], item["pin"], item["hsk"])
-        if key in seen:
-            continue
-        seen.add(key)
-        unique.append(item)
-    return unique
+def clean_vi(s: str) -> str:
+    s = re.sub(r"\s*\(LT:[^)]*\)", "", s)
+    s = re.sub(r"\s*\S+\|\S+\[[^]]+\]", "", s)
+    s = re.sub(r"\s*\S\[[a-zA-Z:]+\d\]", "", s)
+    s = re.sub(r"\((biến thể của|dạng kết hợp|hình thức kết hợp)[^)]*\)\s*", "", s)
+    s = re.sub(r"\s*\((viết tắt của|đặc biệt là viết tắt của|Lượng từ|Ví dụ)[^)]*\)", "", s)
+    s = re.sub(r"\s*Lượng từ:?\s*$", "", s)
+    s = re.sub(r"\s*\([^)]{28,}\)", "", s)   # bỏ chú thích dài trong ngoặc
+    return s.strip(" ;,")
+
+
+def pick_senses(han, pin_num, en, ce, cv):
+    """Return (main_vi, extra_vi, classifier) aligned to the HSK English sense."""
+    want = [words_of(x) for x in re.split(r"[;,]", en or "") if words_of(x)]
+    toneless = lambda k: re.sub(r"\d", "", k)
+    target = pkey(pin_num)
+    ce_by_id = {i: s for k, p, i, s in ce.get(han, [])}
+    cands = []  # (rank, ce_senses or None, vi_senses)
+    for k, proper, ident, vi_s in cv.get(han, []):
+        rank = (0 if k == target else 1 if toneless(k) == toneless(target) else 3) + (2 if proper else 0)
+        ce_s = ce_by_id.get(ident)
+        cands.append((rank, ce_s if ce_s and len(ce_s) == len(vi_s) else None, vi_s))
+    cands.sort(key=lambda c: c[0])
+    ok = lambda v: not v.startswith(("LT:", "CL:")) and not NOISY.search(v) and clean_vi(v)
+    best = None  # (score, ce_s, vi_s, picked)
+    for rank, ce_s, vi_s in cands:
+        if rank >= 3 and best:
+            break
+        picked, score = [], -rank
+        if ce_s:
+            scored = []
+            for i, e in enumerate(ce_s):
+                if e.startswith("CL:") or not ok(vi_s[i]):
+                    continue
+                ew = words_of(e)
+                scored.append((max((len(ew & w) / max(1, len(w)) for w in want), default=0), i))
+            picked = sorted(i for sc, i in scored if sc >= 0.5)[:3]
+            score += 10 * sum(sc for sc, _ in scored if sc >= 0.5)
+        if not picked:
+            picked = [i for i, v in enumerate(vi_s) if ok(v)][:2]
+        if picked and (best is None or score > best[0]):
+            best = (score, ce_s, vi_s, picked)
+    if not best:
+        return "", "", ""
+    _, ce_s, vi_s, picked = best
+    main = [clean_vi(vi_s[i]) for i in picked]
+    while len(main) > 1 and len(" · ".join(main)) > 48:
+        main.pop()
+    extra = [clean_vi(v) for i, v in enumerate(vi_s) if i not in picked and ok(v)]
+    cl = ""
+    for x in (ce_s or vi_s):
+        m = re.match(r"(?:CL|LT):\s*(.*)", x)
+        if m:
+            cl = "、".join(re.findall(r"(?:\S+\|)?(\S)\[", m[1]))[:7]
+            break
+    return " · ".join(dict.fromkeys(main)), " · ".join(list(dict.fromkeys(extra))[:3]), cl
+
 
 def main():
-    ap=argparse.ArgumentParser(description="Build the Hán Học HSK 1–5 vocabulary pack.")
-    ap.add_argument("--hsk-json", type=Path)
-    ap.add_argument("--cvdict", type=Path)
-    ap.add_argument("--app-js", type=Path, default=ROOT/"app"/"app.js")
-    ap.add_argument("--out-json", type=Path, default=ROOT/"data"/"hsk1-5-vocabulary.json")
-    ap.add_argument("--out-csv", type=Path, default=ROOT/"data"/"hsk1-5-google-sheet-import.csv")
-    args=ap.parse_args()
-    hsk_path=args.hsk_json or ROOT/"data"/"sources"/"hsk3_words.json"
-    cv_path=args.cvdict or ROOT/"data"/"sources"/"CVDICT.u8"
-    if not hsk_path.exists(): download(HSK_URL,hsk_path)
-    if not cv_path.exists(): download(CVDICT_URL,cv_path)
-    hsk_rows=json.loads(hsk_path.read_text(encoding="utf-8"))
-    exact,by_word=cvdict_index(cv_path.read_text(encoding="utf-8"))
-    custom=load_custom_words(args.app_js.read_text(encoding="utf-8-sig"))
-    words=build(hsk_rows,exact,by_word,custom)
-    if len(words)<3000 or len({w["han"] for w in words})<3000:
-        raise SystemExit(f"Expected >=3000 unique words; got {len(words)} rows / {len({w['han'] for w in words})} unique.")
-    args.out_json.parent.mkdir(parents=True,exist_ok=True)
-    args.out_json.write_text(json.dumps(words,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
-    args.out_csv.parent.mkdir(parents=True,exist_ok=True)
-    with args.out_csv.open("w",encoding="utf-8-sig",newline="") as f:
-        writer=csv.writer(f)
-        writer.writerow(["Hán tự","Pinyin","Nghĩa tiếng Việt","Chủ đề","HSK","Câu ví dụ","Pinyin câu ví dụ","Nghĩa câu ví dụ","Ghi chú"])
-        for w in words:
-            writer.writerow([w["han"],w["pin"],w["vi"],w["topic"],w["hsk"],w["example"],w["example_pinyin"],w["example_vi"],w["note"]])
-    from collections import Counter
-    print(json.dumps({"total":len(words),"unique_hanzi":len({w['han'] for w in words}),"per_hsk":dict(Counter(str(w['hsk']) for w in words)),"json_bytes":args.out_json.stat().st_size,"csv_bytes":args.out_csv.stat().st_size},ensure_ascii=False))
+    hsk = json.loads(fetch("hsk3_words.json").read_text(encoding="utf-8"))
+    ce = load_dict(gzip.open(fetch("cedict.txt.gz"), "rt", encoding="utf-8").read())
+    cv = load_dict(fetch("CVDICT.u8").read_text(encoding="utf-8"))
+    over = {k: v for k, v in json.loads((ROOT / "data" / "meaning-overrides.json").read_text(encoding="utf-8")).items() if not k.startswith("_")}
+    exvi = json.loads((ROOT / "data" / "example-vi.json").read_text(encoding="utf-8")) if (ROOT / "data" / "example-vi.json").exists() else {}
+    out, seen, missing, used_han = [], set(), [], set()  # nghĩa theo khóa "Hán" chỉ áp cho lần xuất hiện đầu (cấp thấp nhất)
+    for r in hsk:
+        lv = r.get("level")
+        if not isinstance(lv, int) or not 1 <= lv <= 5:
+            continue
+        han, pin = r["hanzi"].strip(), r["pinyin"].strip()
+        if (han, pin, lv) in seen:
+            continue
+        seen.add((han, pin, lv))
+        m, mx, cl = pick_senses(han, r.get("pinyin_numbered", ""), r.get("en", ""), ce, cv)
+        m = over.get(f"{han}#{lv}") or over.get(f"{han}|{pin}") or (over.get(han) if han not in used_han else None) or m
+        used_han.add(han)
+        if not m:
+            missing.append(han)
+            continue
+        tags = r.get("topic_tags") or []
+        topic = next((TAGS[t] for t in TAGS if t in tags), "Đời sống")
+        pos = "、".join(POS.get(x, x) for x in (r.get("pos") or "").split("、") if x)
+        out.append({
+            "id": len(out) + 1, "h": han, "p": pin, "m": m, "mx": mx if mx != m else "", "en": r.get("en") or "",
+            "pos": pos, "lv": lv, "t": topic, "cl": cl, "tone": r.get("tone_pattern") or "",
+            "e": r.get("example_zh") or "", "ep": r.get("example_pinyin") or "",
+            "ev": exvi.get(r.get("example_zh") or "", ""), "ee": r.get("example_en") or "",
+        })
+    (ROOT / "data" / "vocab.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    with (ROOT / "data" / "hsk1-5-google-sheet-import.csv").open("w", encoding="utf-8-sig", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["Hán tự", "Pinyin", "Nghĩa chính", "Nghĩa khác", "Từ loại", "Chủ đề", "HSK", "Câu ví dụ", "Pinyin câu", "Nghĩa câu"])
+        for x in out:
+            w.writerow([x["h"], x["p"], x["m"], x["mx"], x["pos"], x["t"], x["lv"], x["e"], x["ep"], x["ev"]])
+    print(json.dumps({"total": len(out), "per_level": dict(Counter(x["lv"] for x in out)),
+                      "example_vi": sum(1 for x in out if x["ev"]), "missing_meaning": missing}, ensure_ascii=False))
 
-if __name__=="__main__": main()
+
+if __name__ == "__main__":
+    main()
