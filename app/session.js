@@ -456,6 +456,24 @@
     if (o >= 75 && !rep.skip.length) lines.push('Việc tiếp theo: mai đúng giờ học tiếp. Đừng để đứt chuỗi.');
     return lines;
   }
+  /* Gửi tiến độ cho mail nhắc học (Google Apps Script của chính người dùng). Không có link thì bỏ qua. */
+  let lastSync = 0;
+  A.syncMail = function (force) {
+    if (!S.mailHook || (!force && Date.now() - lastSync < 5 * 60e3)) return;
+    lastSync = Date.now();
+    const L = S.level, days = A.plan(L), d = Math.min(S.days[L] || 1, days.length), ws = days[d - 1] || [];
+    const W = id => { const w = D.byId[id]; return w ? [w.h, w.p, short(w.m)] : null; };
+    const last = S.history.at(-1);
+    const week = [...Array(7)].map((_, i) => { const x = new Date(); x.setDate(x.getDate() - 6 + i); const k = A.dateKey(x); const r = S.history.filter(h => h.date === k); return [k, r.length ? Math.max(...r.map(h => h.overall)) : null]; });
+    const data = {
+      v: 1, at: Date.now(), level: L, day: d, days: days.length, theme: A.dayTheme(ws), streak: A.streakAlive(), streakLast: S.streak.last,
+      learned: A.learned().length, due: A.due().length, hard: S.hard.length,
+      next: ws.map(w => [w.h, w.p, short(w.m)]),
+      last: last && { date: last.date, score: last.overall, passed: last.passed, minutes: last.minutes, day: last.day, note: (last.notes || [])[0] || '', miss: (last.miss || []).slice(0, 8).map(W).filter(Boolean) },
+      week, talkDue: (S.talkReview || []).filter(x => x.due <= Date.now()).length,
+    };
+    fetch(S.mailHook, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(data) }).catch(() => { });
+  };
   function finish() {
     if (ctx) ctx.dead = true;
     clearInterval(timer); A.session.running = false;
@@ -471,6 +489,7 @@
     S.active = null; ses = null; save();
     $('#streak').textContent = A.streakAlive();
     showReport(rep, true);
+    A.syncMail(true);
   }
   function showReport(rep, fresh) {
     const view = $('#view');
@@ -500,6 +519,7 @@
     },
   };
   function home(view, resumable) {
+    A.syncMail();
     const L = S.level, days = A.plan(L), d = Math.min(S.days[L] || 1, days.length), finished = (S.days[L] || 1) > days.length;
     const ws = days[d - 1] || [];
     const todayReps = S.history.filter(h => h.date === A.dateKey());

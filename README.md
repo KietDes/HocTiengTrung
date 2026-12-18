@@ -47,7 +47,14 @@ Rồi mở http://localhost:8000/app/. Không mở thẳng file HTML (trình duy
 
 ## Mail nhắc học 12:00 & 21:00
 
-Mở https://script.new → dán `scripts/reminder.gs` → Lưu → chạy hàm `setup` → cấp quyền. Tắt: chạy `stop`.
+Gửi đúng giờ từ Gmail của bạn (Google Apps Script, miễn phí). Mail báo chuỗi ngày, điểm buổi trước, số từ sắp quên, 10 từ của hôm nay và các từ vừa sai; giọng điệu đổi theo việc bạn có học hay không.
+
+1. Mở https://script.google.com → dự án mail cũ (hoặc https://script.new) → dán toàn bộ `scripts/reminder.gs` → Lưu.
+2. Chọn hàm `setup` → ▶ Chạy → cấp quyền. Thư thử tới ngay.
+3. Deploy → New deployment → Web app · Execute as: Me · Who has access: Anyone → Deploy → sao chép link `/exec`.
+4. Web học → ⚙️ Cài đặt → Mail nhắc học → dán link → Gửi thử.
+
+Tắt: chạy `stop`.
 
 ## Tài liệu
 

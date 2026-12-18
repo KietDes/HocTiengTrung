@@ -325,12 +325,16 @@
       <div class="grid2"><label class="field">Nhà cung cấp<select id="st-prov">${Object.entries(A.PROVIDERS || {}).map(([k, v]) => `<option value="${k}" ${k === S.ai.provider ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
       <label class="field">Khóa API<input id="st-key" type="password" value="${esc(S.ai.key)}" placeholder="dán khóa vào đây" autocomplete="off"></label></div>
       <div class="row"><button class="btn ghost" id="st-ai-test">Kiểm tra kết nối</button><span id="st-ai-msg" class="small"></span></div>
+      <h3>Mail nhắc học</h3><p class="muted small">Dán link Web app của Google Apps Script (xem hướng dẫn trong file <code>scripts/reminder.gs</code>) để mail 12:00 và 21:00 báo đúng điểm, chuỗi ngày và từ cần học của bạn.</p>
+      <div class="row"><input class="input" id="st-hook" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(S.mailHook || '')}" style="flex:1"><button class="btn ghost" id="st-hook-test">Gửi thử</button></div><p class="small" id="st-hook-msg"></p>
       <h3>Dữ liệu</h3><p class="muted small">Tiến độ lưu trong trình duyệt này. Xuất ra file để chuyển sang máy khác.</p>
       <div class="row"><button class="btn ghost" id="st-export">⬇ Xuất tiến độ</button><label class="btn ghost">⬆ Nhập tiến độ<input type="file" id="st-import" accept=".json" hidden></label><button class="btn danger" id="st-reset">Xóa toàn bộ tiến độ</button></div>`);
     box.querySelector('#st-level').onchange = e => { S.level = +e.target.value; save(); A.go(A.page); };
     box.querySelector('#st-voice').onchange = e => { S.voice = e.target.value; save(); A.speak('你好，很高兴认识你。'); };
     box.querySelector('#st-rate').oninput = e => { S.rate = +e.target.value; box.querySelector('#st-rate-v').textContent = S.rate; save(); };
     box.querySelector('#st-test').onclick = () => A.speak('你好，很高兴认识你。');
+    box.querySelector('#st-hook').onchange = e => { const v = e.target.value.trim(); S.mailHook = /^https:\/\/script\.google(usercontent)?\.com\//.test(v) ? v : ''; if (v && !S.mailHook) box.querySelector('#st-hook-msg').innerHTML = '<span class="bad">Link phải bắt đầu bằng https://script.google.com/</span>'; save(); };
+    box.querySelector('#st-hook-test').onclick = () => { box.querySelector('#st-hook').dispatchEvent(new Event('change')); if (!S.mailHook) return; A.syncMail(true); box.querySelector('#st-hook-msg').innerHTML = '<span class="good">Đã gửi tiến độ. Trong Apps Script chạy hàm <b>sendReminder</b> để xem mail mẫu.</span>'; };
     box.querySelector('#st-prov').onchange = e => { S.ai.provider = e.target.value; S.ai.model = ''; S.ai.models = []; save(); };
     box.querySelector('#st-key').onchange = e => { S.ai.key = e.target.value.trim(); S.ai.model = ''; S.ai.models = []; save(); };
     box.querySelector('#st-ai-test').onclick = async () => {
