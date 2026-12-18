@@ -215,3 +215,13 @@ Người dùng báo: giọng khó nghe, từ vựng sai, chưa phân cấp lư�
 2. Thêm ngữ pháp HSK 3–5 (hiện 6 mẫu/cấp).
 3. Kiểm tra tay nghĩa HSK 3–5.
 4. Thử micro và giọng trên điện thoại thật.
+
+## Phiên 2026-12-18 (2) — Luyện nói nhanh, một nút
+Người dùng (iPhone) báo phần nói chậm, giật, nút lộn xộn.
+- Lỗi gốc: thuộc tính `hidden` bị CSS `.btn{display}` đè → nút "Bắt đầu" không ẩn, bấm lại mở hội thoại mới. Thêm `[hidden]{display:none!important}` toàn app.
+- Trang nói làm lại: một nút tròn lớn (Bắt đầu → Nghe → Cô nói). Chạm khi cô đang nói = ngắt lời trả lời luôn. "Bấm để nói": nói xong tự gửi, không còn bước sửa rồi Gửi. Ô gõ ẩn sau nút ⌨️.
+- AI: nhận trả lời dạng stream (Groq/OpenRouter/OpenAI), đọc câu tiếng Trung ngay khi dòng ZH xong; hết 15 giây thì chuyển sang câu hỏi có sẵn. Ưu tiên model không "suy nghĩ" (llama-3.3-70b) cho nhanh. Ô dán khóa Groq ngay trên trang nói.
+- Không có AI miễn phí không cần khóa dùng được (Pollinations giới hạn 1 câu/45 giây) → vẫn cần khóa Groq miễn phí.
+- Micro: tự dừng sau 1,4 giây im lặng (iPhone trước đó chờ rất lâu). Giữ kết quả tạm nếu trình duyệt dừng trước khi chốt.
+- Giọng: giọng Apple (Tingting, Lilian…) không còn bị coi là giọng xấu → iPhone không phải chờ giọng Google qua mạng. Giọng Google tải trước các đoạn để không ngắt quãng. Mở khóa âm thanh iPhone ở lần chạm đầu.
+- Điện thoại: trang nói vừa khít một màn hình.

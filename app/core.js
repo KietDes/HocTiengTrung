@@ -80,7 +80,7 @@
 
   /* ---------- Giọng đọc ---------- */
   let voices = [];
-  const rankVoice = v => /xiaoxiao|xiaoyi|yunxi|yunjian|yunyang|xiaochen|xiaohan/i.test(v.name) ? 5 : /natural|online|neural/i.test(v.name) ? 4 : /google/i.test(v.name) ? 3 : /huihui|yaoyao|kangkang|tingting|meijia/i.test(v.name) ? 1 : 2;
+  const rankVoice = v => /xiaoxiao|xiaoyi|yunxi|yunjian|yunyang|xiaochen|xiaohan/i.test(v.name) ? 5 : /natural|online|neural/i.test(v.name) ? 4 : /google|premium|enhanced|增强/i.test(v.name) ? 3 : /huihui|yaoyao|kangkang/i.test(v.name) ? 1 : 2;
   function loadVoices() {
     voices = (speechSynthesis?.getVoices() || []).filter(v => /^(zh|cmn)/i.test(v.lang) && !/HK|TW|yue/i.test(v.lang + v.name));
     voices.sort((a, b) => rankVoice(b) - rankVoice(a));
@@ -101,10 +101,11 @@
       const res = v => { audioStop = null; res0(v); };
       audioStop = () => res(true);
       const parts = String(text).match(/[^，。！？；,.!?;]{1,180}[，。！？；,.!?;]?/g) || [text];
+      const els = parts.map(q => { const a = new Audio(GTTS(q)); a.preload = 'auto'; return a; });
       let i = 0;
       const next = () => {
         if (token !== speakToken || i >= parts.length) return res(true);
-        audioEl = new Audio(GTTS(parts[i++]));
+        audioEl = els[i++];
         audioEl.preservesPitch = true;
         audioEl.playbackRate = Math.max(0.5, Math.min(1.5, rate / 0.9));
         audioEl.onended = next;
@@ -142,6 +143,12 @@
     done();
   }
 
+  // iPhone chỉ cho phát tiếng sau lần chạm đầu tiên: mở khóa sẵn.
+  document.addEventListener('pointerdown', function unlock() {
+    document.removeEventListener('pointerdown', unlock, true);
+    try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch { }
+  }, true);
+
   /* ---------- Nhận giọng nói ---------- */
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   let rec = null;
@@ -153,25 +160,27 @@
       stopSpeak(); stopListen();
       const r = rec = new SR();
       r.lang = 'zh-CN'; r.interimResults = true; r.maxAlternatives = 3; r.continuous = false;
-      let finalText = '', best = '', settled = false;
-      const end = v => { if (settled) return; settled = true; document.body.classList.remove('listening'); if (rec === r) rec = null; res(v); };
+      let finalText = '', best = '', settled = false, quiet = null, idle = null, lastInterim = '';
+      const end = v => { if (settled) return; settled = true; clearTimeout(quiet); clearTimeout(idle); document.body.classList.remove('listening'); if (rec === r) rec = null; res(v); };
+      idle = setTimeout(() => { if (!finalText && rec === r) try { r.stop(); } catch { } }, 9000);
       r.onresult = e => {
+        clearTimeout(quiet); quiet = setTimeout(() => { if (rec === r) try { r.stop(); } catch { } }, 1400);
         let interim = '';
         for (let i = e.resultIndex; i < e.results.length; i++) {
           const x = e.results[i];
           if (x.isFinal) { finalText += x[0].transcript; best = [...x].map(a => a.transcript); } else interim += x[0].transcript;
         }
-        onPartial?.(finalText + interim);
+        lastInterim = finalText + interim; onPartial?.(lastInterim);
       };
       r.onerror = e => end({ error: e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'blocked' : e.error === 'no-speech' ? 'silent' : e.error });
-      r.onend = () => end(finalText ? { text: finalText, alts: best } : { error: 'silent' });
+      r.onend = () => end(finalText ? { text: finalText, alts: best } : lastInterim ? { text: lastInterim, alts: [lastInterim] } : { error: 'silent' });
       try { r.start(); document.body.classList.add('listening'); } catch (e) { end({ error: 'busy' }); }
     });
   }
   const micHelp = err => ({
     unsupported: 'Trình duyệt này không nhận giọng nói. Hãy mở web bằng Chrome hoặc Edge trên máy tính/Android.',
     blocked: 'Micro đang bị chặn. Bấm biểu tượng 🔒 cạnh thanh địa chỉ → Micro → Cho phép, rồi tải lại trang. (Khung xem trước trong app Claude không cho dùng micro: hãy mở bằng Chrome/Edge.)',
-    silent: 'Không nghe thấy gì. Nói to, rõ hơn và gần micro.',
+    silent: 'Chưa nghe thấy gì. Nói to, rõ hơn và gần micro.',
     network: 'Nhận giọng nói cần Internet. Kiểm tra mạng rồi thử lại.',
   }[err] || 'Micro lỗi (' + err + '). Thử lại.');
 
