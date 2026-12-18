@@ -9,24 +9,35 @@
   const OAI = { openai: 'https://api.openai.com/v1', groq: 'https://api.groq.com/openai/v1', openrouter: 'https://openrouter.ai/api/v1' };
 
   function system() {
-    const known = A.learned().slice(-40).map(id => A.D.byId[id]?.h).filter(Boolean).join('、');
-    return `Bạn là 王老师 (cô Vương), giáo viên tiếng Trung ở Bắc Kinh, đang luyện nói với Kiệt — người Việt Nam làm truyền thông/marketing, đang học HSK ${S.level}.
-Quy tắc: chỉ dùng từ vựng và ngữ pháp trong phạm vi HSK ${S.level}. Mỗi lượt 1–2 câu ngắn, tự nhiên như nói chuyện thật, câu đầu phản hồi đúng điều Kiệt vừa nói, câu sau hỏi tiếp một câu liên quan (LUÔN kết thúc bằng câu hỏi). Không hỏi lại điều Kiệt đã kể. Gọi tên là Kiệt, không dịch tên sang chữ Hán. Câu phải tự nhiên như người Bắc Kinh nói thật (vd 绿茶, không nói 绿色的茶). Chủ đề đời sống, công việc, sở thích, du lịch.${known ? ` Ưu tiên dùng các từ Kiệt vừa học: ${known}.` : ''}
-Nếu Kiệt nói tiếng Việt hoặc nói sai, hãy sửa ở dòng FIX (câu đúng bằng tiếng Trung + giải thích rất ngắn bằng tiếng Việt).
-ĐỊNH DẠNG BẮT BUỘC, không markdown:
-ZH: <câu tiếng Trung giản thể>
+    const known = A.learned().slice(-30).map(id => A.D.byId[id]?.h).filter(Boolean).join('、');
+    return `Bạn là 王老师 (cô Vương), giáo viên tiếng Trung ở Bắc Kinh, luyện nói với Kiệt — người Việt Nam làm truyền thông/marketing, đang học HSK ${S.level}.
+Cách trò chuyện:
+- ĐI THEO CHỦ ĐỀ CỦA KIỆT: câu đầu phản hồi đúng ý Kiệt vừa nói, câu sau hỏi sâu thêm về CHÍNH chủ đề đó. Chỉ đổi chủ đề khi Kiệt đổi hoặc chủ đề đã hết chuyện.
+- Tối đa 2 câu ngắn mỗi lượt, luôn kết thúc bằng câu hỏi. Chỉ dùng từ và ngữ pháp HSK ${S.level}, câu tự nhiên như người Bắc Kinh nói. Gọi tên Kiệt, không dịch tên.${known ? ` Ưu tiên từ Kiệt vừa học: ${known}.` : ''}
+- Kiệt nói sai thì thêm dòng FIX.
+Định dạng thường (không markdown):
+ZH: <tiếng Trung giản thể>
 PY: <pinyin có dấu>
 VI: <nghĩa tiếng Việt>
-FIX: <chỉ khi cần sửa câu trước của Kiệt: câu đúng bằng tiếng Trung — giải thích bằng TIẾNG VIỆT>`;
+FIX: <chỉ khi Kiệt nói sai: câu đúng — giải thích ngắn bằng tiếng Việt>
+Khi tin nhắn bắt đầu bằng (TRỢ GIÚP), Kiệt đang bí. Trả lời CHỈ bằng định dạng này:
+HELP: <1–2 câu CHỈ tiếng Việt, ấm áp, giải thích ngắn cách nói (không chép chữ Hán vào đây), ví dụ "Ý đó mình dùng mẫu câu 我用… nghĩa là tôi dùng… Em đọc theo cô nhé.">
+SAY: <một câu tiếng Trung ngắn, chuẩn ngữ pháp và trật tự từ tiếng Trung (thời gian, nơi chốn đứng TRƯỚC động từ: 我下个月想去北京旅游), đúng HSK ${S.level}>
+SAYPY: <pinyin>
+SAYVI: <nghĩa>
+Q: <câu hỏi tiếng Trung mà câu trả lời tự nhiên chính là SAY>
+QPY: <pinyin>
+QVI: <nghĩa>`;
   }
+  const KEYS = 'SAYPY|SAYVI|SAY|QPY|QVI|Q|HELP|FIX|ZH|PY|VI';
   function parse(text) {
-    const o = { zh: '', py: '', vi: '', fix: '' };
+    const o = { zh: '', py: '', vi: '', fix: '' }; let last = '';
     String(text).split('\n').forEach(l => {
-      const m = l.match(/^\s*\**\s*(ZH|PY|VI|FIX)\s*\**\s*[:：]\s*(.*)$/i);
-      if (m) { const k = m[1].toLowerCase(); o[k] += (o[k] ? ' ' : '') + m[2].replace(/\*\*/g, '').trim(); }
-      else if (o.zh && /[\u4e00-\u9fff]/.test(l)) o.zh += l.replace(/[(（][^)）]*[)）]/g, '').trim();
+      const m = l.match(new RegExp(`^\\s*\\**\\s*(${KEYS})\\s*\\**\\s*[:：]\\s*(.*)$`, 'i'));
+      if (m) { last = m[1].toLowerCase(); o[last] = ((o[last] || '') + ' ' + m[2].replace(/\*\*/g, '')).trim(); }
+      else if (last === 'vi' && /[\u4e00-\u9fff]/.test(l)) o.zh += l.replace(/[(（][^)）]*[)）]/g, '').trim();
     });
-    if (!o.zh) o.zh = String(text).trim();
+    if (!o.zh && !o.say) o.zh = String(text).trim();
     return o;
   }
 
@@ -81,56 +92,80 @@ FIX: <chỉ khi cần sửa câu trước của Kiệt: câu đúng bằng tiế
     return { zh: praise + curQ[1], py: (pv[praise] || '') + curQ[2], vi: curQ[3], fix, hint: curQ };
   }
 
-  async function gfetch(url, opt = {}) {
-    let r = await fetch(url, { ...opt, headers: { ...(opt.headers || {}), 'x-goog-api-key': S.ai.key } });
-    if ([400, 401, 403].includes(r.status)) { const r2 = await fetch(url + (url.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(S.ai.key), opt); if (r2.ok || r2.status !== r.status) return r2; }
+  async function gfetch(url, opt, key) {
+    let r = await fetch(url, { ...opt, headers: { ...(opt.headers || {}), 'x-goog-api-key': key } });
+    if ([400, 401, 403].includes(r.status)) { const r2 = await fetch(url + (url.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(key), opt); if (r2.ok || r2.status !== r.status) return r2; }
     return r;
   }
   const score = (id, pref) => { const v = (id.match(/\d+(\.\d+)?/g) || ['0']).map(parseFloat); return (pref.test(id) ? 1000 : 0) + Math.max(...v) * 10 - (/preview/.test(id) ? 5 : 0); };
-  A.aiModels = async function () {
-    const P = S.ai.provider; let ids = [];
+  const guess = k => /^sk-or-/.test(k) ? 'openrouter' : /^sk-ant-/.test(k) ? 'anthropic' : /^AIza/.test(k) ? 'gemini' : /^sk-/.test(k) ? 'openai' : 'groq';
+  /** Danh sách model trò chuyện, tốt nhất trước. cfg = {provider, key}. */
+  async function listModels(cfg) {
+    const P = cfg.provider, K = cfg.key; let ids = [];
     if (P === 'gemini') {
-      const d = await (await gfetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200')).json(); if (d.error) throw Error(d.error.message);
-      ids = (d.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace('models/', '')).filter(n => /gemini/.test(n) && !/(image|tts|embed|live|audio|vision|thinking|exp|learnlm|robotics|computer)/.test(n));
-      ids.sort((a, b) => score(b, /flash(?!-lite)/) - score(a, /flash(?!-lite)/));
+      const d = await (await gfetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', {}, K)).json(); if (d.error) throw Error(d.error.message);
+      ids = (d.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace('models/', '')).filter(n => /gemini/.test(n) && !/(image|tts|embed|live|audio|vision|thinking|exp|learnlm|robotics|computer|pro)/.test(n));
+      ids.sort((a, b) => score(b, /flash/) - score(a, /flash/));
     } else if (P === 'anthropic') {
-      const d = await (await fetch('https://api.anthropic.com/v1/models?limit=100', { headers: { 'x-api-key': S.ai.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' } })).json(); if (d.error) throw Error(d.error.message);
+      const d = await (await fetch('https://api.anthropic.com/v1/models?limit=100', { headers: { 'x-api-key': K, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' } })).json(); if (d.error) throw Error(d.error.message);
       ids = (d.data || []).map(m => m.id); ids.sort((a, b) => score(b, /haiku/) - score(a, /haiku/));
     } else {
-      const d = await (await fetch(OAI[P] + '/models', { headers: { Authorization: 'Bearer ' + S.ai.key } })).json(); if (d.error) throw Error(d.error.message || d.error);
+      const d = await (await fetch(OAI[P] + '/models', { headers: { Authorization: 'Bearer ' + K } })).json(); if (d.error) throw Error(d.error.message || d.error);
       ids = (d.data || []).map(m => m.id);
       if (P === 'openai') { ids = ids.filter(n => /^(gpt|o\d|chatgpt)/.test(n) && !/(audio|realtime|tts|transcribe|image|search|instruct|codex)/.test(n)); ids.sort((a, b) => score(b, /mini/) - score(a, /mini/)); }
-      else if (P === 'groq') { ids = ids.filter(n => !/(whisper|tts|guard|playai|orpheus|prompt)/i.test(n)); ids = ids.filter(n => !/(allam|safeguard|compound)/i.test(n)); const pref = n => /gpt-oss-120b/.test(n) ? 3 : /qwen/i.test(n) ? 2 : /llama|kimi/i.test(n) ? 1 : 0; ids.sort((a, b) => pref(b) - pref(a) || score(b, /$^/) - score(a, /$^/)); }
+      else if (P === 'groq') { ids = ids.filter(n => !/(whisper|tts|guard|playai|orpheus|prompt|allam|safeguard|compound)/i.test(n)); const pref = n => /gpt-oss-120b/.test(n) ? 4 : /qwen/i.test(n) ? 3 : /gpt-oss/.test(n) ? 2 : /llama|kimi/i.test(n) ? 1 : 0; ids.sort((a, b) => pref(b) - pref(a)); }
       else { ids = ids.filter(n => /:free$/.test(n)); ids.sort((a, b) => score(b, /(qwen|deepseek|gemini|llama)/) - score(a, /(qwen|deepseek|gemini|llama)/)); }
     }
     if (!ids.length) throw Error('Khóa hợp lệ nhưng không có model trò chuyện.');
-    if (!ids.includes(S.ai.model)) S.ai.model = ids[0];
-    save(); return ids;
-  };
-  /** Gọi AI. onZh(câu) được gọi ngay khi dòng ZH vừa xong (đọc to trước khi AI viết hết). */
-  async function callAI(messages, onZh, retry) {
-    const P = S.ai.provider, sys = system();
-    if (!S.ai.model) await A.aiModels();
-    const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 15000);
+    return ids.slice(0, 4);
+  }
+  // Giữ tương thích với Cài đặt: kiểm tra khóa chính.
+  A.aiModels = async function () { const ids = await listModels(S.ai); S.ai.models = ids; if (!ids.includes(S.ai.model)) S.ai.model = ids[0]; save(); return ids; };
+
+  /* Xoay vòng: Groq miễn phí cho mỗi model ~100 lượt/ngày và 8.000 token/phút.
+     Hết lượt model này → sang model khác cùng khóa → sang khóa dự phòng → câu hỏi có sẵn. */
+  const cool = () => (S.ai.cool ||= {});
+  function waitFrom(msg) { const m = String(msg).match(/try again in\s*(?:(\d+)h)?\s*(?:(\d+)m)?\s*(?:([\d.]+)s)?/i); return m ? ((+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0)) * 1000 + 1000 : 60000; }
+  async function ensureModels(cfg) { if (!cfg.models?.length) { cfg.models = await listModels(cfg); save(); } return cfg.models; }
+  async function ask(messages, onZh, opt = {}) {
+    const cfgs = [S.ai, S.ai.backup].filter(c => c?.key);
+    let lastErr = null;
+    for (const cfg of cfgs) {
+      let models; try { models = await ensureModels(cfg); } catch (e) { lastErr = e; continue; }
+      for (const model of models) {
+        const id = cfg.key.slice(-6) + model;
+        if ((cool()[id] || 0) > Date.now()) continue;
+        try { return await callAI(cfg, model, messages, onZh, opt); }
+        catch (e) {
+          lastErr = e;
+          if (e.status === 429 || /rate limit|quota|exceeded|RESOURCE_EXHAUSTED/i.test(e.message)) { cool()[id] = Date.now() + waitFrom(e.message); save(); continue; }
+          if (e.status === 404 || e.status === 400 && /model/i.test(e.message)) { cfg.models = []; save(); continue; }
+          if (e.status === 401 || e.status === 403) break; // khóa hỏng → khóa sau
+          throw e;
+        }
+      }
+    }
+    throw lastErr || Error('Hết lượt AI hôm nay');
+  }
+  const fail = async (r) => { const d = await r.json().catch(() => ({})); const e = Error(d.error?.message || 'HTTP ' + r.status); e.status = r.status; return e; };
+  async function callAI(cfg, model, messages, onZh, opt = {}) {
+    const P = cfg.provider, K = cfg.key, sys = opt.sys || system(), MAX = opt.max || 400;
+    const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), opt.timeout || 15000);
     try {
       let r, d;
       if (P === 'gemini') {
-        r = await gfetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(S.ai.model)}:generateContent`, { signal: ctl.signal, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })), generationConfig: { temperature: 0.8, maxOutputTokens: 300, thinkingConfig: { thinkingBudget: 0 } } }) });
-        d = await r.json().catch(() => ({})); if (!r.ok) throw Error(d.error?.message || 'HTTP ' + r.status);
+        r = await gfetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { signal: ctl.signal, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })), generationConfig: { temperature: 0.8, maxOutputTokens: MAX, thinkingConfig: { thinkingBudget: 0 } } }) }, K);
+        if (!r.ok) throw await fail(r); d = await r.json();
         return (d.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
       }
       if (P === 'anthropic') {
-        r = await fetch('https://api.anthropic.com/v1/messages', { signal: ctl.signal, method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': S.ai.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify({ model: S.ai.model, max_tokens: 300, system: sys, messages }) });
-        d = await r.json().catch(() => ({})); if (!r.ok) throw Error(d.error?.message || 'HTTP ' + r.status);
+        r = await fetch('https://api.anthropic.com/v1/messages', { signal: ctl.signal, method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': K, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify({ model, max_tokens: MAX, system: sys, messages }) });
+        if (!r.ok) throw await fail(r); d = await r.json();
         return (d.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n').trim();
       }
       // OpenAI/Groq/OpenRouter: nhận từng phần để đọc câu tiếng Trung ngay khi có.
-      r = await fetch(OAI[P] + '/chat/completions', { signal: ctl.signal, method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + S.ai.key }, body: JSON.stringify({ model: S.ai.model, messages: [{ role: 'system', content: sys }, ...messages], temperature: 0.8, max_tokens: 400, stream: true, ...(P === 'groq' && /qwen/i.test(S.ai.model) ? { reasoning_effort: 'none' } : /gpt-oss/.test(S.ai.model) ? { reasoning_effort: 'low' } : {}) }) });
-      if (!r.ok) {
-        d = await r.json().catch(() => ({}));
-        if (!retry && (r.status === 404 || /model/i.test(d.error?.message || '') && r.status === 400)) { S.ai.model = ''; save(); return callAI(messages, onZh, true); }
-        throw Error(d.error?.message || 'HTTP ' + r.status);
-      }
+      r = await fetch(OAI[P] + '/chat/completions', { signal: ctl.signal, method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + K }, body: JSON.stringify({ model, messages: [{ role: 'system', content: sys }, ...messages], temperature: 0.8, max_tokens: MAX, stream: true, ...(P === 'groq' && /qwen/i.test(model) ? { reasoning_effort: 'none' } : /gpt-oss/.test(model) ? { reasoning_effort: 'low' } : {}) }) });
+      if (!r.ok) throw await fail(r);
       const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '', out = '', fired = false;
       for (;;) {
         const { value, done } = await rd.read(); if (done) break;
@@ -140,46 +175,64 @@ FIX: <chỉ khi cần sửa câu trước của Kiệt: câu đúng bằng tiế
           if (!l.startsWith('data:')) continue; const j = l.slice(5).trim(); if (j === '[DONE]') continue;
           try { out += JSON.parse(j).choices?.[0]?.delta?.content || ''; } catch { }
         }
-        if (!fired && onZh) { const m = clean(out).match(/ZH\s*[:：]\s*([^\n]+)\n/i); if (m) { fired = true; onZh(m[1].trim()); } }
+        if (!fired && onZh) { const m = clean(out).match(/(?:^|\n)\s*ZH\s*[:：]\s*([^\n]+)\n/i); if (m) { fired = true; onZh(m[1].trim()); } }
       }
       return clean(out).trim();
-    } catch (e) { throw ctl.signal.aborted ? Error('AI trả lời quá lâu') : e; }
+    } catch (e) { if (ctl.signal.aborted) throw Error('AI trả lời quá lâu'); throw e; }
     finally { clearTimeout(to); }
   }
+  A.ask = (messages, opt) => ask(messages, null, opt);
   const clean = t => String(t).replace(/<think>[\s\S]*?(<\/think>|$)/g, '');
 
+  /* ---------- Câu chưa biết: lưu lại, hôm sau hỏi lại ---------- */
+  const DAY = 864e5, today0 = () => new Date(new Date().toDateString()).getTime();
+  const GAPS = [1, 2, 4, 7, 15, 30];
+  function remember(it) {
+    const L = (S.talkReview ||= []);
+    const old = L.find(x => x.zh === it.zh);
+    if (old) { old.box = 0; old.due = today0() + DAY; }
+    else L.push({ ...it, box: 0, due: today0() + DAY, added: Date.now() });
+    if (L.length > 300) L.splice(0, L.length - 300);
+    save();
+  }
+  const dueReview = () => (S.talkReview || []).filter(x => x.due <= Date.now()).slice(0, 5);
+
   /* ---------- Trang ---------- */
-  // Một nút lớn duy nhất. Tự động: cô nói xong micro tự bật. Bấm mới nói: chạm nút → nói → tự gửi.
-  // Chạm nút khi cô đang nói = ngắt lời để trả lời ngay.
-  let hist = [], running = false, token = 0, lastHint = null, phase = 'idle';
+  // Một nút lớn. Tự động: cô nói xong micro tự bật. Bấm để nói: chạm → nói → tự gửi. Chạm khi cô đang nói = ngắt lời.
+  // Bí: im lặng lâu, hoặc bấm 🇻🇳 rồi nói tiếng Việt điều muốn nói → cô giảng bằng tiếng Việt, cho đọc theo, rồi hỏi lại.
+  let hist = [], running = false, token = 0, phase = 'idle', silent = 0;
   const rate = () => S.talk.slow ? 0.7 : Math.max(0.95, S.rate);
-  const PH = { idle: ['▶', 'Bắt đầu'], think: ['…', 'Cô đang nghĩ'], speak: ['🔊', 'Chạm để trả lời luôn'], listen: ['👂', 'Đang nghe… nói đi'], wait: ['🎤', 'Chạm để nói'] };
+  const PH = { idle: ['▶', 'Bắt đầu'], think: ['…', 'Cô đang nghĩ'], speak: ['🔊', 'Chạm để trả lời luôn'], listen: ['👂', 'Đang nghe… nói đi'], wait: ['🎤', 'Chạm để nói'], vi: ['🇻🇳', 'Nói tiếng Việt điều bạn muốn nói'] };
   function setPhase(p, msg) {
     phase = p; const b = $('#t-big'); if (!b) return;
     b.className = 'talk-big ' + p; b.innerHTML = `<span>${PH[p][0]}</span>`;
     $('#t-label').textContent = msg || PH[p][1];
-    ['#t-hint', '#t-type', '#t-stop'].forEach(x => $(x).style.visibility = p === 'idle' ? 'hidden' : 'visible');
+    ['#t-help', '#t-type', '#t-stop'].forEach(x => $(x).style.visibility = p === 'idle' ? 'hidden' : 'visible');
   }
   A.pages.talk = {
     title: 'Luyện nói',
     render(view) {
       running = false; token++;
-      const noKey = !S.ai.key;
+      const noKey = !S.ai.key, nRev = dueReview().length;
+      const keyForm = (id, ph) => `<div class="row"><input class="input" id="${id}" type="password" placeholder="${ph}" autocomplete="off"><button class="btn" data-save="${id}">Lưu</button></div>`;
       view.innerHTML = `<div class="talk card">
           <div class="talk-bar">
             <div class="seg sm" id="t-mode"><button data-v="1" class="${S.talk.auto ? 'on' : ''}">🔁 Tự động</button><button data-v="0" class="${!S.talk.auto ? 'on' : ''}">✋ Bấm để nói</button></div>
             <div class="seg sm" id="t-speed"><button data-v="1" class="${S.talk.slow ? 'on' : ''}">🐢 Chậm</button><button data-v="0" class="${!S.talk.slow ? 'on' : ''}">🐇 Nhanh</button></div>
           </div>
-          ${noKey ? `<details class="talk-key"><summary>⚡ Đang dùng câu hỏi có sẵn. <b>Bật AI nói chuyện tự do (miễn phí, 1 phút)</b></summary>
-            <ol class="small"><li>Mở <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>, đăng nhập bằng Google.</li><li>Bấm <b>Create API Key</b>, đặt tên bất kỳ, sao chép khóa.</li><li>Dán vào ô dưới rồi bấm Lưu.</li></ol>
-            <div class="row"><input class="input" id="t-key" type="password" placeholder="gsk_…" autocomplete="off"><button class="btn" id="t-keysave">Lưu</button></div><p class="small" id="t-keymsg"></p></details>` : ''}
-          <div class="talk-log" id="t-log"><div class="talk-empty"><div class="ava">👩‍🏫</div><p>Cô Vương sẽ hỏi bằng tiếng Trung, bạn trả lời bằng giọng nói.<br><span class="muted small">${S.talk.auto ? 'Tự động: cô nói xong là micro tự bật, rảnh tay.' : 'Bấm mới nói: chạm nút 🎤, nói xong tự gửi.'} Chạm vào câu của cô để nghe lại.</span></p></div></div>
+          ${noKey ? `<details class="talk-key"><summary>⚡ Đang dùng câu hỏi có sẵn. <b>Bật AI nói chuyện tự do (miễn phí)</b></summary>
+            <ol class="small"><li>Mở <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a> bằng Safari/Chrome, đăng nhập Google.</li><li>Bấm <b>Create API Key</b>, sao chép khóa.</li><li>Dán vào ô dưới rồi bấm Lưu.</li></ol>
+            ${keyForm('t-key', 'gsk_…')}<p class="small" id="t-keymsg"></p></details>`
+          : `<details class="talk-key"><summary>🤖 AI đang bật${S.ai.backup?.key ? ' · có khóa dự phòng' : ''}. <span class="muted">Hết lượt miễn phí? Thêm khóa dự phòng</span></summary>
+            <p class="small">Groq miễn phí cho mỗi model khoảng 100 lượt/ngày; app tự đổi qua ${S.ai.models?.length || 3} model. Thêm khóa dự phòng để nói lâu hơn: khóa Gemini miễn phí tại <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>, hoặc một khóa Groq khác.</p>
+            ${keyForm('t-key2', 'AIza… hoặc gsk_…')}<p class="small" id="t-keymsg"></p></details>`}
+          <div class="talk-log" id="t-log"><div class="talk-empty"><div class="ava">👩‍🏫</div><p>Cô Vương nói chuyện với bạn bằng tiếng Trung, theo chủ đề bạn chọn.<br><span class="muted small">Bí thì cứ im lặng hoặc bấm 🇻🇳 rồi nói tiếng Việt: cô sẽ dạy câu đó, cho bạn đọc theo rồi hỏi lại. Câu chưa biết được lưu, hôm sau cô hỏi lại.${nRev ? `<br><b>Hôm nay có ${nRev} câu cần ôn lại.</b>` : ''}</span></p></div></div>
           <div class="talk-dock">
-            <button class="btn ghost sm" id="t-hint">💡 Gợi ý</button>
+            <button class="btn ghost sm" id="t-help" title="Không biết nói: nói tiếng Việt">🇻🇳 Bí rồi</button>
             <div class="talk-mid"><button class="talk-big idle" id="t-big"><span>▶</span></button><div class="small muted" id="t-label">Bắt đầu</div></div>
             <div class="talk-side"><button class="btn ghost sm" id="t-type">⌨️</button><button class="btn ghost sm" id="t-stop">⏹</button></div>
           </div>
-          <div class="row" id="t-typerow" hidden><input class="input" id="t-text" placeholder="Gõ câu trả lời…"><button class="btn" id="t-send">Gửi</button></div>
+          <div class="row" id="t-typerow" hidden><input class="input" id="t-text" placeholder="Gõ tiếng Trung, hoặc tiếng Việt nếu bí…"><button class="btn" id="t-send">Gửi</button></div>
           <p class="small center" id="t-status"></p>
         </div>`;
       const seg = (id, fn) => $(id).onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; $(id).querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); fn(b.dataset.v === '1'); save(); };
@@ -187,42 +240,96 @@ FIX: <chỉ khi cần sửa câu trước của Kiệt: câu đúng bằng tiế
       seg('#t-speed', v => S.talk.slow = v);
       $('#t-big').onclick = big;
       $('#t-stop').onclick = stop;
-      $('#t-hint').onclick = hint;
-      $('#t-type').onclick = () => { const r = $('#t-typerow'); r.hidden = !r.hidden; if (!r.hidden) { A.stopListen(); if (phase === 'listen') setPhase('wait'); $('#t-text').focus(); } };
-      $('#t-send').onclick = () => { const t = $('#t-text').value.trim(); if (t) { $('#t-text').value = ''; userSays(t); } };
+      $('#t-help').onclick = () => { if (running) askVi(); };
+      $('#t-type').onclick = () => { const r = $('#t-typerow'); r.hidden = !r.hidden; if (!r.hidden) { A.stopListen(); token++; if (['listen', 'vi'].includes(phase)) setPhase('wait'); $('#t-text').focus(); } };
+      $('#t-send').onclick = () => { const t = $('#t-text').value.trim(); if (!t) return; $('#t-text').value = ''; if (!running) { running = true; hist = []; } if (A.hanOnly(t).length) userSays(t); else help(t); };
       $('#t-text').onkeydown = e => { if (e.key === 'Enter') $('#t-send').click(); };
-      if (noKey) $('#t-keysave').onclick = async () => {
-        const k = $('#t-key').value.trim(), m = $('#t-keymsg'); if (!k) return;
-        m.textContent = 'Đang kiểm tra…'; S.ai.provider = /^sk-or-/.test(k) ? 'openrouter' : /^sk-ant-/.test(k) ? 'anthropic' : /^AIza/.test(k) ? 'gemini' : /^sk-/.test(k) ? 'openai' : 'groq'; S.ai.key = k; S.ai.model = '';
-        try { await A.aiModels(); save(); A.toast('✅ Đã bật AI. Nói gì cũng được!'); A.go('talk'); }
-        catch (e) { S.ai.key = ''; save(); m.innerHTML = `<span class="bad">Khóa không dùng được: ${esc(e.message.slice(0, 120))}</span>`; }
-      };
+      view.querySelectorAll('[data-save]').forEach(b => b.onclick = async () => {
+        const inp = $('#' + b.dataset.save), k = inp.value.trim(), m = $('#t-keymsg'); if (!k) return;
+        const cfg = { provider: guess(k), key: k, models: [] };
+        m.textContent = 'Đang kiểm tra…';
+        try {
+          cfg.models = await listModels(cfg);
+          if (b.dataset.save === 't-key') Object.assign(S.ai, cfg, { model: cfg.models[0] }); else S.ai.backup = cfg;
+          save(); A.toast('✅ Đã lưu khóa.'); A.go('talk');
+        } catch (e) { m.innerHTML = `<span class="bad">Khóa không dùng được: ${esc(e.message.slice(0, 120))}</span>`; }
+      });
       setPhase('idle');
     },
   };
   const status = t => { const s = $('#t-status'); if (s) s.innerHTML = t; };
+  const alive = t => t === token && running;
   function big() {
     if (!running) return start();
     if (phase === 'speak') { A.stopSpeak(); token++; return listenOnce(); } // ngắt lời
-    if (phase === 'listen') { A.stopListen(); return; }                   // chạm lần nữa = nói xong
+    if (phase === 'listen' || phase === 'vi') { A.stopListen(); return; } // chạm lần nữa = nói xong
     if (phase === 'wait') return listenOnce();
   }
   function addMsg(role, o) {
     const log = $('#t-log'); if (!log) return;
     log.querySelector('.talk-empty')?.remove();
     const d = document.createElement('div'); d.className = 'msg ' + role;
-    d.innerHTML = role === 'me' ? `<div class="han">${esc(o.zh)}</div>` : `<div class="han zh">${esc(o.zh)}</div>${o.py ? `<div class="py">${esc(o.py)}</div>` : ''}${o.vi ? `<div class="vi muted">${esc(o.vi)}</div>` : ''}${o.fix ? `<div class="fix">✏️ ${esc(o.fix)}</div>` : ''}${o.note ? `<div class="small muted">${o.note}</div>` : ''}`;
+    d.innerHTML = role === 'me' ? `<div class="han">${esc(o.zh)}</div>` : `${o.help ? `<div class="help">🇻🇳 ${esc(o.help)}</div>` : ''}<div class="han zh">${esc(o.zh)}</div>${o.py ? `<div class="py">${esc(o.py)}</div>` : ''}${o.vi ? `<div class="vi muted">${esc(o.vi)}</div>` : ''}${o.fix ? `<div class="fix">✏️ ${esc(o.fix)}</div>` : ''}${o.note ? `<div class="small muted">${o.note}</div>` : ''}`;
     if (role !== 'me') d.onclick = () => A.speak(o.zh, rate());
     log.appendChild(d); log.scrollTop = log.scrollHeight;
     return d;
   }
   function typing() { const d = addMsg('ai', { zh: '' }); d.classList.add('typing'); d.innerHTML = '<i></i><i></i><i></i>'; d.onclick = null; return d; }
   async function start() {
-    running = true; hist = []; status('');
+    running = true; hist = []; silent = 0; status('');
     const t = ++token;
-    await aiTurn('(Bắt đầu cuộc trò chuyện: chào Kiệt và hỏi một câu đơn giản.)', t, true);
+    if (await review(t) === false) return;
+    if (!alive(t)) return;
+    await aiTurn('(Bắt đầu: chào Kiệt bằng một câu và hỏi Kiệt hôm nay muốn nói về chuyện gì, hoặc hỏi một câu về đời sống.)', t, true);
   }
   function stop() { running = false; token++; A.stopListen(); A.stopSpeak(); $('#t-typerow').hidden = true; setPhase('idle', 'Bắt đầu lại'); status(''); }
+
+  /** Nghe tiếng Trung. Trả về text hoặc null (im lặng/lỗi). */
+  async function hear(t, label) {
+    if (!A.hasMic) { $('#t-typerow').hidden = false; setPhase('wait', 'Gõ câu trả lời bên dưới'); status(`<span class="bad">${A.micHelp('unsupported')}</span>`); return null; }
+    setPhase('listen', label); status('');
+    const r = await A.listen(p => status(`<span class="han">${esc(p)}</span>`));
+    if (!alive(t)) return null;
+    if (r.error && r.error !== 'silent') status(`<span class="bad">${A.micHelp(r.error)}</span>`);
+    return r.error ? null : r.text;
+  }
+  /** Cho đọc theo một câu tới khi đúng (tối đa 3 lần). */
+  async function repeat(t, o) {
+    for (let i = 0; i < 3; i++) {
+      if (!alive(t)) return false;
+      const said = await hear(t, i ? 'Đọc lại câu mẫu' : 'Đọc theo câu mẫu');
+      if (!alive(t)) return false;
+      if (said == null) { setPhase('speak'); await A.speak(o.zh, 0.7); continue; }
+      const c = A.compare(o.zh, said);
+      const d = addMsg('me', { zh: said }); d.innerHTML = `<div class="han">${c.html}</div><div class="small">${c.score}%</div>`;
+      if (c.score >= 70) { A.beep(true); return true; }
+      setPhase('speak'); await A.speak(i < 2 ? 'Chưa đúng, nghe lại nhé.' : 'Không sao, mình học tiếp.', 1, 'vi'); if (i < 2) await A.speak(o.zh, 0.7);
+    }
+    return false;
+  }
+  /** Ôn câu hôm trước chưa biết: cô hỏi, Kiệt trả lời. */
+  async function review(t) {
+    const L = dueReview(); if (!L.length) return true;
+    setPhase('speak'); addMsg('ai', { zh: '复习一下！', py: 'Fùxí yíxià!', vi: `Ôn lại ${L.length} câu hôm trước bạn chưa biết.` });
+    await A.speak('Trước tiên mình ôn lại mấy câu hôm trước em chưa biết nhé.', 1, 'vi');
+    for (const it of L) {
+      if (!alive(t)) return false;
+      addMsg('ai', { zh: it.q, py: it.qpy, vi: it.qvi }); setPhase('speak'); await A.speak(it.q, rate());
+      const said = await hear(t, 'Trả lời câu hỏi');
+      if (!alive(t)) return false;
+      const c = said ? A.compare(it.zh, said) : { score: 0 };
+      if (said) addMsg('me', { zh: said });
+      if (c.score >= 60) { it.box = Math.min(it.box + 1, GAPS.length - 1); it.due = today0() + GAPS[it.box] * DAY; A.beep(true); }
+      else {
+        it.box = 0; it.due = today0() + DAY;
+        addMsg('ai', { help: 'Câu trả lời là:', zh: it.zh, py: it.py, vi: it.vi });
+        setPhase('speak'); await A.speak(it.zh, 0.7);
+        await repeat(t, it);
+      }
+      save();
+    }
+    return true;
+  }
   async function aiTurn(userText, t, opening = false) {
     setPhase('think'); status('');
     const dots = typing();
@@ -230,41 +337,82 @@ FIX: <chỉ khi cần sửa câu trước của Kiệt: câu đúng bằng tiế
     if (S.ai.key) {
       try {
         hist.push({ role: 'user', content: userText });
-        const reply = await callAI(hist.slice(-12), zh => { if (t === token) { setPhase('speak'); early = A.speak(zh, rate()); } });
+        const reply = await ask(hist.slice(-10), zh => { if (t === token) { setPhase('speak'); early = A.speak(zh, rate()); } });
         hist.push({ role: 'assistant', content: reply });
-        o = parse(reply); lastHint = null;
+        o = parse(reply);
       } catch (e) {
         hist.pop();
-        o = offline(opening ? '' : userText); lastHint = o.hint;
-        note = `AI lỗi (${esc(e.message.slice(0, 100))}) → tạm dùng câu hỏi có sẵn.`;
+        o = offline(opening ? '' : userText);
+        note = /hết lượt|rate|quota|limit/i.test(e.message) ? 'AI hết lượt miễn phí hôm nay → tạm dùng câu hỏi có sẵn. Thêm khóa dự phòng ở mục 🤖 phía trên.' : `AI lỗi (${esc(e.message.slice(0, 100))}) → tạm dùng câu hỏi có sẵn.`;
       }
-    } else { o = offline(opening ? '' : userText); lastHint = o.hint; }
+    } else o = offline(opening ? '' : userText);
     dots.remove();
     if (t !== token) return;
+    if (o.say) return runHelp(o, t);
     o.note = note; addMsg('ai', o);
     setPhase('speak');
     await (early || A.speak(o.zh, rate()));
-    if (t !== token || !running) return;
+    if (!alive(t)) return;
     if (S.talk.auto && $('#t-typerow')?.hidden) listenOnce(); else setPhase('wait');
   }
   async function listenOnce() {
     const t = ++token;
-    if (!A.hasMic) { status(`<span class="bad">${A.micHelp('unsupported')}</span>`); $('#t-typerow').hidden = false; setPhase('wait', 'Gõ câu trả lời bên dưới'); return; }
-    setPhase('listen'); status('');
-    const r = await A.listen(p => status(`<span class="han">${esc(p)}</span>`));
-    if (t !== token || !running) return;
-    if (r.error) {
-      status(r.error === 'silent' ? '' : `<span class="bad">${A.micHelp(r.error)}</span>`);
-      setPhase('wait', r.error === 'silent' ? 'Chưa nghe rõ — chạm để nói lại' : 'Chạm để thử lại');
-      return;
+    const said = await hear(t);
+    if (!alive(t)) return;
+    if (said == null) {
+      silent++;
+      if (silent >= 2) { silent = 0; return help(''); } // im lặng lâu → cô chủ động giúp
+      if (S.talk.auto) return listenOnce();
+      return setPhase('wait', 'Chưa nghe rõ — chạm để nói lại');
     }
-    status(''); userSays(r.text);
+    silent = 0; userSays(said);
   }
   function userSays(text) { token++; const t = token; addMsg('me', { zh: text }); aiTurn(text, t); }
-  async function hint() {
-    A.stopListen();
-    if (lastHint) { addMsg('ai', { zh: lastHint[4], py: lastHint[5], vi: 'Gợi ý: ' + lastHint[6] }); setPhase('speak'); const t = token; await A.speak(lastHint[4], rate()); if (t === token && running) setPhase('wait', 'Đọc theo câu gợi ý — chạm để nói'); return; }
-    if (!S.ai.key) return;
-    token++; await aiTurn('(Kiệt chưa biết trả lời thế nào. Hãy đưa ra MỘT câu trả lời mẫu ngắn cho câu hỏi vừa rồi để Kiệt đọc theo, rồi hỏi lại.)', token);
+  /** Bí: nghe tiếng Việt điều Kiệt muốn nói. */
+  async function askVi() {
+    const t = ++token; A.stopSpeak(); A.stopListen();
+    if (!A.hasMic) { $('#t-typerow').hidden = false; $('#t-text').focus(); return setPhase('wait', 'Gõ tiếng Việt điều bạn muốn nói'); }
+    setPhase('vi');
+    const r = await A.listen(p => status(esc(p)), 'vi-VN');
+    if (!alive(t)) return;
+    status('');
+    help(r.error ? '' : r.text);
+  }
+  /** Cô giúp: viText = điều Kiệt muốn nói (tiếng Việt), rỗng = Kiệt im lặng. */
+  async function help(viText) {
+    token++; const t = token;
+    if (viText) addMsg('me', { zh: '🇻🇳 ' + viText });
+    if (!S.ai.key || !hist.length) {
+      if (!curQ) return setPhase('wait');
+      return runHelp({ help: viText ? 'Cần bật AI để dịch câu bạn muốn nói. Giờ thử trả lời câu hỏi vừa rồi thế này nhé:' : 'Không sao, em có thể trả lời thế này. Đọc theo cô nhé.', say: curQ[4], saypy: curQ[5], sayvi: curQ[6], q: curQ[1], qpy: curQ[2], qvi: curQ[3] }, t);
+    }
+    await aiTurn(`(TRỢ GIÚP) ${viText ? `Kiệt muốn nói bằng tiếng Trung ý này: "${viText}". Dạy Kiệt câu đó.` : 'Kiệt im lặng lâu, không biết trả lời câu hỏi vừa rồi. Dạy Kiệt một câu trả lời mẫu.'}`, t);
+  }
+  /** Dạy câu: giảng tiếng Việt → đọc mẫu → Kiệt đọc theo → cô hỏi lại để Kiệt dùng câu đó → lưu để hôm sau ôn. */
+  async function runHelp(o, t) {
+    const item = { zh: o.say, py: o.saypy || '', vi: o.sayvi || '', q: o.q || '', qpy: o.qpy || '', qvi: o.qvi || '' };
+    addMsg('ai', { help: o.help || 'Câu này nói thế này, đọc theo cô nhé.', zh: item.zh, py: item.py, vi: item.vi });
+    setPhase('speak');
+    // Chỉ đọc các câu thuần tiếng Việt của lời giảng (giọng Việt đọc chữ Hán nghe rất kỳ).
+    const viOnly = (String(o.help || '').match(/[^.!?。！？]+[.!?。！？]?/g) || []).filter(x => !/[\u4e00-\u9fff]/.test(x)).join(' ').replace(/[“”"]\s*[“”"]/g, '').replace(/\s{2,}/g, ' ').trim();
+    await A.speak((viOnly.length > 8 ? viOnly : 'Câu này nói thế này') + '. Nghe cô đọc rồi đọc theo nhé.', 1, 'vi');
+    if (!alive(t)) return;
+    await A.speak(item.zh, 0.7);
+    if (!alive(t)) return;
+    await repeat(t, item);
+    if (!alive(t)) return;
+    if (item.q) remember(item);
+    if (!item.q) return S.talk.auto ? listenOnce() : setPhase('wait');
+    // Hỏi lại để Kiệt tự nói câu vừa học
+    addMsg('ai', { zh: item.q, py: item.qpy, vi: item.qvi });
+    setPhase('speak'); await A.speak('Giờ cô hỏi, em trả lời bằng câu vừa học nhé.', 1, 'vi'); await A.speak(item.q, rate());
+    if (!alive(t)) return;
+    const said = await hear(t, 'Trả lời bằng câu vừa học');
+    if (!alive(t)) return;
+    if (said == null) { addMsg('ai', { zh: item.zh, py: item.py, vi: 'Câu trả lời: ' + item.vi }); setPhase('speak'); await A.speak(item.zh, 0.7); if (!alive(t)) return; return S.talk.auto ? listenOnce() : setPhase('wait'); }
+    const c = A.compare(item.zh, said);
+    if (S.ai.key && hist.length) { hist.push({ role: 'assistant', content: `ZH: ${item.q}` }); }
+    if (c.score >= 60) A.beep(true);
+    userSays(said); // tiếp tục câu chuyện từ câu trả lời của Kiệt
   }
 })();

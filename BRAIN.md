@@ -226,3 +226,8 @@ Người dùng (iPhone) báo phần nói chậm, giật, nút lộn xộn.
 - Giọng: giọng Apple (Tingting, Lilian…) không còn bị coi là giọng xấu → iPhone không phải chờ giọng Google qua mạng. Giọng Google tải trước các đoạn để không ngắt quãng. Mở khóa âm thanh iPhone ở lần chạm đầu.
 - Điện thoại: trang nói vừa khít một màn hình.
 - Groq (12/2026) đã bỏ llama-3.3; model chat còn: gpt-oss-120b/20b, qwen3.8-27b. Chọn gpt-oss-120b (reasoning_effort low): đúng ý, có sửa lỗi, 0,6–0,9 giây. Qwen nhanh hơn (0,3 giây) nhưng dịch tên, sai tiếng Việt. Model bị gỡ → app tự chọn lại.
+
+## Phiên 2026-12-18 (3) — Cô giáo AI biết giúp khi bí; chép đoạn văn
+- Luyện nói: cô bám chủ đề người học chọn. Im lặng 2 lần liền (~15 giây) hoặc bấm 🇻🇳 Bí rồi (nghe tiếng Việt) → AI trả định dạng HELP/SAY/Q: cô giảng bằng giọng tiếng Việt, đọc câu mẫu chậm, cho đọc theo (chấm điểm, tối đa 3 lần), rồi hỏi câu Q để người học dùng lại câu vừa học, sau đó nói chuyện tiếp. Câu chưa biết lưu `S.talkReview`, ôn lại hôm sau ở đầu buổi nói (khoảng 1, 2, 4, 7, 15, 30 ngày).
+- Giới hạn Groq miễn phí: mỗi model 100 lượt/ngày, 8.000 token/phút. `ask()` xoay vòng gpt-oss-120b → qwen3.8-27b → gpt-oss-20b, rồi sang khóa dự phòng (`S.ai.backup`, ô nhập ở mục 🤖 trang nói, nhận Gemini hoặc Groq khác), cuối cùng là bộ câu hỏi có sẵn. Model hết lượt bị tạm khóa theo thời gian Groq báo.
+- Chép chữ có thêm thẻ "📄 Chép đoạn văn" (`app/copy.js`): chọn chủ đề (9 sẵn hoặc tự gõ) + số chữ (30–200) → AI viết bài JSON từng từ [chữ, pinyin, nghĩa]; không có AI thì dùng 36 bài mẫu `data/copy-passages.json` (khôi phục từ bản cũ). Chạm pinyin để nghe, chạm chữ để chép từ chữ đó; tô theo nét mờ, có Ẩn mẫu. Lưu tối đa 3 bài (`S.copies`, nhớ vị trí chép); bài thứ 4 phải chọn bài để xóa.

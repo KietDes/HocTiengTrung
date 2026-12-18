@@ -89,19 +89,19 @@
   const voiceReady = new Promise(res => { let n = 0; const t = setInterval(() => { loadVoices(); if (voices.length || ++n > 20) { clearInterval(t); res(); } }, 100); });
   const currentVoice = () => S.voice === 'google' ? null : voices.find(v => v.voiceURI === S.voice) || voices[0] || null;
   let audioEl = null, speakToken = 0, audioStop = null;
-  const GTTS = q => `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=zh-CN&q=${encodeURIComponent(q)}`;
+  const GTTS = (q, tl = 'zh-CN') => `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${tl}&q=${encodeURIComponent(q)}`;
   const googleOK = new Promise(res => {
     const a = new Audio(); a.preload = 'auto';
     a.oncanplaythrough = () => res(true); a.onerror = () => res(false); setTimeout(() => res(false), 4000);
     a.src = GTTS('好'); a.load();
   });
   function stopSpeak() { speakToken++; try { speechSynthesis.cancel(); } catch { } if (audioEl) { audioEl.pause(); audioEl = null; } audioStop?.(); document.body.classList.remove('speaking'); }
-  function playGoogle(text, rate, token) {
+  function playGoogle(text, rate, token, tl) {
     return new Promise(res0 => {
       const res = v => { audioStop = null; res0(v); };
       audioStop = () => res(true);
       const parts = String(text).match(/[^，。！？；,.!?;]{1,180}[，。！？；,.!?;]?/g) || [text];
-      const els = parts.map(q => { const a = new Audio(GTTS(q)); a.preload = 'auto'; return a; });
+      const els = parts.map(q => { const a = new Audio(GTTS(q, tl)); a.preload = 'auto'; return a; });
       let i = 0;
       const next = () => {
         if (token !== speakToken || i >= parts.length) return res(true);
@@ -116,13 +116,32 @@
     });
   }
   /** Đọc tiếng Trung. Trả về Promise khi đọc xong. rate mặc định theo cài đặt. */
-  async function speak(text, rate) {
+  // Giọng tiếng Việt (cô giáo giảng bằng tiếng Việt khi học viên bí).
+  const viVoice = () => {
+    const vs = (speechSynthesis?.getVoices() || []).filter(v => /^vi/i.test(v.lang));
+    const r = v => /natural|online|neural|hoaimy|namminh/i.test(v.name) ? 3 : /google|linh|premium|enhanced/i.test(v.name) ? 2 : 1;
+    return vs.sort((a, b) => r(b) - r(a))[0] || null;
+  };
+  async function speakVi(text, rate, token, done) {
+    const v = viVoice();
+    if (!v || r0(v) && await googleOK) { if (await playGoogle(text, rate, token, 'vi')) return done(); if (!v) return done(); }
+    await new Promise(res => {
+      const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.rate = Math.min(1.2, rate + 0.15);
+      const guard = setTimeout(res, 3000 + text.length * 120);
+      u.onend = u.onerror = () => { clearTimeout(guard); res(); };
+      if (token === speakToken) speechSynthesis.speak(u); else res();
+    });
+    done();
+  }
+  const r0 = v => /microsoft an\b/i.test(v.name); // giọng Windows cũ, nghe máy móc
+  async function speak(text, rate, lang) {
     text = String(text || '').trim(); if (!text) return;
     stopSpeak(); const token = speakToken;
     rate = rate || S.rate || 0.85;
     document.body.classList.add('speaking');
     const done = () => { if (token === speakToken) document.body.classList.remove('speaking'); };
     await voiceReady;
+    if (lang === 'vi') return speakVi(text, rate, token, done);
     const v = currentVoice();
     // Giọng Google online rõ hơn hẳn giọng Windows cũ (Huihui/Kangkang): tự dùng khi người dùng chưa chọn giọng.
     const autoGoogle = !S.voice && (!v || rankVoice(v) <= 1) && await googleOK;
@@ -154,12 +173,12 @@
   let rec = null;
   function stopListen() { try { rec?.abort(); } catch { } rec = null; document.body.classList.remove('listening'); }
   /** Nghe một câu tiếng Trung. Trả về {text} hoặc {error}. onPartial(text) cho kết quả tạm. */
-  function listen(onPartial) {
+  function listen(onPartial, lang) {
     return new Promise(res => {
       if (!SR) return res({ error: 'unsupported' });
       stopSpeak(); stopListen();
       const r = rec = new SR();
-      r.lang = 'zh-CN'; r.interimResults = true; r.maxAlternatives = 3; r.continuous = false;
+      r.lang = lang || 'zh-CN'; r.interimResults = true; r.maxAlternatives = 3; r.continuous = false;
       let finalText = '', best = '', settled = false, quiet = null, idle = null, lastInterim = '';
       const end = v => { if (settled) return; settled = true; clearTimeout(quiet); clearTimeout(idle); document.body.classList.remove('listening'); if (rec === r) rec = null; res(v); };
       idle = setTimeout(() => { if (!finalText && rec === r) try { r.stop(); } catch { } }, 9000);

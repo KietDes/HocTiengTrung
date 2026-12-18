@@ -64,17 +64,25 @@
   A.pages.write = {
     title: 'Chép chữ',
     render(view) {
+      if (writeQueue) S.writeTab = 'chars';
+      const tabs = `<div class="tabs wtabs" id="wtab"><button class="tab ${S.writeTab !== 'copy' ? 'on' : ''}" data-w="chars">✍️ Viết từng chữ</button><button class="tab ${S.writeTab === 'copy' ? 'on' : ''}" data-w="copy">📄 Chép đoạn văn</button></div>`;
+      const bindTabs = () => $('#wtab').onclick = e => { const b = e.target.closest('[data-w]'); if (!b) return; S.writeTab = b.dataset.w; save(); A.go('write'); };
+      if (S.writeTab === 'copy') {
+        view.innerHTML = `<div class="page-head"><h2>✍️ Chép chữ</h2><p class="muted">Chọn chủ đề và số chữ, cô viết cho một bài ngắn. Nhìn chữ, nghe pinyin, chép từng chữ cho quen tay.</p></div>${tabs}<div id="copy-box"></div>`;
+        bindTabs(); A.renderCopy($('#copy-box')); return;
+      }
       const L = S.level, days = A.plan(L), d = Math.min(S.days[L] || 1, days.length);
       const sources = {
         today: ['Từ của ngày học hiện tại', days[d - 1] || []],
         hard: ['Từ khó', S.hard.map(id => D.byId[id]).filter(Boolean)],
         learned: ['Từ đã học (ngẫu nhiên 20)', shuffle(A.learned().map(id => D.byId[id])).slice(0, 20)],
       };
-      view.innerHTML = `<div class="page-head"><h2>✍️ Chép chữ</h2><p class="muted">Học viết: xem thứ tự nét → tô theo nét mờ → tự viết. Kiểm tra trí nhớ: chỉ nghe và xem nghĩa, tự viết từ đầu.</p></div>
+      view.innerHTML = `<div class="page-head"><h2>✍️ Chép chữ</h2><p class="muted">Học viết: xem thứ tự nét → tô theo nét mờ → tự viết. Kiểm tra trí nhớ: chỉ nghe và xem nghĩa, tự viết từ đầu.</p></div>${tabs}
         <div class="card pad"><div class="tabs" id="wmode"><button class="tab ${writeMode === 'learn' ? 'on' : ''}" data-m="learn">Học viết</button><button class="tab ${writeMode === 'memory' ? 'on' : ''}" data-m="memory">Kiểm tra trí nhớ</button></div>
         ${Object.entries(sources).map(([k, [t, ws]]) => `<h4>${t} <span class="muted small">(${ws.length})</span></h4><div class="chips">${ws.length ? ws.map(w => `<button class="chip han" data-id="${w.id}" data-src="${k}">${esc(w.h)}</button>`).join('') + `<button class="chip on" data-all="${k}">▶ Viết lần lượt cả nhóm</button>` : '<span class="muted small">Chưa có.</span>'}</div>`).join('')}
         <h4>Tự nhập chữ</h4><div class="row"><input id="wq" placeholder="Gõ chữ Hán, ví dụ 谢谢" class="input"><button class="btn ghost" id="wgo">Viết</button></div>
         </div><div class="card pad" id="wstage" hidden></div>`;
+      bindTabs();
       $('#wmode').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; writeMode = b.dataset.m; $$('#wmode .tab').forEach(t => t.classList.toggle('on', t === b)); };
       view.querySelector('.card').addEventListener('click', e => {
         const b = e.target.closest('[data-id],[data-all]'); if (!b) return;
@@ -323,8 +331,8 @@
     box.querySelector('#st-voice').onchange = e => { S.voice = e.target.value; save(); A.speak('你好，很高兴认识你。'); };
     box.querySelector('#st-rate').oninput = e => { S.rate = +e.target.value; box.querySelector('#st-rate-v').textContent = S.rate; save(); };
     box.querySelector('#st-test').onclick = () => A.speak('你好，很高兴认识你。');
-    box.querySelector('#st-prov').onchange = e => { S.ai.provider = e.target.value; S.ai.model = ''; save(); };
-    box.querySelector('#st-key').onchange = e => { S.ai.key = e.target.value.trim(); S.ai.model = ''; save(); };
+    box.querySelector('#st-prov').onchange = e => { S.ai.provider = e.target.value; S.ai.model = ''; S.ai.models = []; save(); };
+    box.querySelector('#st-key').onchange = e => { S.ai.key = e.target.value.trim(); S.ai.model = ''; S.ai.models = []; save(); };
     box.querySelector('#st-ai-test').onclick = async () => {
       const m = box.querySelector('#st-ai-msg'); S.ai.key = box.querySelector('#st-key').value.trim(); save();
       if (!S.ai.key) return m.textContent = 'Chưa có khóa → dùng bộ câu hỏi có sẵn.';
