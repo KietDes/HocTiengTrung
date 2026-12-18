@@ -11,17 +11,21 @@
   function system() {
     const known = A.learned().slice(-40).map(id => A.D.byId[id]?.h).filter(Boolean).join('、');
     return `Bạn là 王老师 (cô Vương), giáo viên tiếng Trung ở Bắc Kinh, đang luyện nói với Kiệt — người Việt Nam làm truyền thông/marketing, đang học HSK ${S.level}.
-Quy tắc: chỉ dùng từ vựng và ngữ pháp trong phạm vi HSK ${S.level}. Mỗi lượt 1–2 câu ngắn, tự nhiên như nói chuyện thật, LUÔN kết thúc bằng một câu hỏi để Kiệt nói tiếp. Chủ đề đời sống, công việc, sở thích, du lịch.${known ? ` Ưu tiên dùng các từ Kiệt vừa học: ${known}.` : ''}
+Quy tắc: chỉ dùng từ vựng và ngữ pháp trong phạm vi HSK ${S.level}. Mỗi lượt 1–2 câu ngắn, tự nhiên như nói chuyện thật, câu đầu phản hồi đúng điều Kiệt vừa nói, câu sau hỏi tiếp một câu liên quan (LUÔN kết thúc bằng câu hỏi). Không hỏi lại điều Kiệt đã kể. Gọi tên là Kiệt, không dịch tên sang chữ Hán. Câu phải tự nhiên như người Bắc Kinh nói thật (vd 绿茶, không nói 绿色的茶). Chủ đề đời sống, công việc, sở thích, du lịch.${known ? ` Ưu tiên dùng các từ Kiệt vừa học: ${known}.` : ''}
 Nếu Kiệt nói tiếng Việt hoặc nói sai, hãy sửa ở dòng FIX (câu đúng bằng tiếng Trung + giải thích rất ngắn bằng tiếng Việt).
 ĐỊNH DẠNG BẮT BUỘC, không markdown:
 ZH: <câu tiếng Trung giản thể>
 PY: <pinyin có dấu>
 VI: <nghĩa tiếng Việt>
-FIX: <chỉ khi cần sửa câu trước của Kiệt>`;
+FIX: <chỉ khi cần sửa câu trước của Kiệt: câu đúng bằng tiếng Trung — giải thích bằng TIẾNG VIỆT>`;
   }
   function parse(text) {
     const o = { zh: '', py: '', vi: '', fix: '' };
-    String(text).split('\n').forEach(l => { const m = l.match(/^\s*\**\s*(ZH|PY|VI|FIX)\s*\**\s*[:：]\s*(.*)$/i); if (m) { const k = m[1].toLowerCase(); o[k] += (o[k] ? ' ' : '') + m[2].trim(); } });
+    String(text).split('\n').forEach(l => {
+      const m = l.match(/^\s*\**\s*(ZH|PY|VI|FIX)\s*\**\s*[:：]\s*(.*)$/i);
+      if (m) { const k = m[1].toLowerCase(); o[k] += (o[k] ? ' ' : '') + m[2].replace(/\*\*/g, '').trim(); }
+      else if (o.zh && /[\u4e00-\u9fff]/.test(l)) o.zh += l.replace(/[(（][^)）]*[)）]/g, '').trim();
+    });
     if (!o.zh) o.zh = String(text).trim();
     return o;
   }
@@ -96,7 +100,7 @@ FIX: <chỉ khi cần sửa câu trước của Kiệt>`;
       const d = await (await fetch(OAI[P] + '/models', { headers: { Authorization: 'Bearer ' + S.ai.key } })).json(); if (d.error) throw Error(d.error.message || d.error);
       ids = (d.data || []).map(m => m.id);
       if (P === 'openai') { ids = ids.filter(n => /^(gpt|o\d|chatgpt)/.test(n) && !/(audio|realtime|tts|transcribe|image|search|instruct|codex)/.test(n)); ids.sort((a, b) => score(b, /mini/) - score(a, /mini/)); }
-      else if (P === 'groq') { ids = ids.filter(n => !/(whisper|tts|guard|playai|orpheus|prompt)/i.test(n)); ids.sort((a, b) => score(b, /(llama-3\.3-70b|llama-4|kimi)/) - score(a, /(llama-3\.3-70b|llama-4|kimi)/)); }
+      else if (P === 'groq') { ids = ids.filter(n => !/(whisper|tts|guard|playai|orpheus|prompt)/i.test(n)); ids = ids.filter(n => !/(allam|safeguard|compound)/i.test(n)); const pref = n => /gpt-oss-120b/.test(n) ? 3 : /qwen/i.test(n) ? 2 : /llama|kimi/i.test(n) ? 1 : 0; ids.sort((a, b) => pref(b) - pref(a) || score(b, /$^/) - score(a, /$^/)); }
       else { ids = ids.filter(n => /:free$/.test(n)); ids.sort((a, b) => score(b, /(qwen|deepseek|gemini|llama)/) - score(a, /(qwen|deepseek|gemini|llama)/)); }
     }
     if (!ids.length) throw Error('Khóa hợp lệ nhưng không có model trò chuyện.');
@@ -104,7 +108,7 @@ FIX: <chỉ khi cần sửa câu trước của Kiệt>`;
     save(); return ids;
   };
   /** Gọi AI. onZh(câu) được gọi ngay khi dòng ZH vừa xong (đọc to trước khi AI viết hết). */
-  async function callAI(messages, onZh) {
+  async function callAI(messages, onZh, retry) {
     const P = S.ai.provider, sys = system();
     if (!S.ai.model) await A.aiModels();
     const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 15000);
@@ -121,8 +125,12 @@ FIX: <chỉ khi cần sửa câu trước của Kiệt>`;
         return (d.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n').trim();
       }
       // OpenAI/Groq/OpenRouter: nhận từng phần để đọc câu tiếng Trung ngay khi có.
-      r = await fetch(OAI[P] + '/chat/completions', { signal: ctl.signal, method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + S.ai.key }, body: JSON.stringify({ model: S.ai.model, messages: [{ role: 'system', content: sys }, ...messages], temperature: 0.8, max_tokens: 300, stream: true }) });
-      if (!r.ok) { d = await r.json().catch(() => ({})); throw Error(d.error?.message || 'HTTP ' + r.status); }
+      r = await fetch(OAI[P] + '/chat/completions', { signal: ctl.signal, method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + S.ai.key }, body: JSON.stringify({ model: S.ai.model, messages: [{ role: 'system', content: sys }, ...messages], temperature: 0.8, max_tokens: 400, stream: true, ...(P === 'groq' && /qwen/i.test(S.ai.model) ? { reasoning_effort: 'none' } : /gpt-oss/.test(S.ai.model) ? { reasoning_effort: 'low' } : {}) }) });
+      if (!r.ok) {
+        d = await r.json().catch(() => ({}));
+        if (!retry && (r.status === 404 || /model/i.test(d.error?.message || '') && r.status === 400)) { S.ai.model = ''; save(); return callAI(messages, onZh, true); }
+        throw Error(d.error?.message || 'HTTP ' + r.status);
+      }
       const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '', out = '', fired = false;
       for (;;) {
         const { value, done } = await rd.read(); if (done) break;

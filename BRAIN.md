@@ -225,3 +225,4 @@ Người dùng (iPhone) báo phần nói chậm, giật, nút lộn xộn.
 - Micro: tự dừng sau 1,4 giây im lặng (iPhone trước đó chờ rất lâu). Giữ kết quả tạm nếu trình duyệt dừng trước khi chốt.
 - Giọng: giọng Apple (Tingting, Lilian…) không còn bị coi là giọng xấu → iPhone không phải chờ giọng Google qua mạng. Giọng Google tải trước các đoạn để không ngắt quãng. Mở khóa âm thanh iPhone ở lần chạm đầu.
 - Điện thoại: trang nói vừa khít một màn hình.
+- Groq (12/2026) đã bỏ llama-3.3; model chat còn: gpt-oss-120b/20b, qwen3.8-27b. Chọn gpt-oss-120b (reasoning_effort low): đúng ý, có sửa lỗi, 0,6–0,9 giây. Qwen nhanh hơn (0,3 giây) nhưng dịch tên, sai tiếng Việt. Model bị gỡ → app tự chọn lại.
