@@ -30,7 +30,7 @@ Mục đích: từ repo này dựng app học ngôn ngữ khác mà giữ nguyê
 | Tách từ/chữ | `A.hanOnly`, `A.segment`, `hasHan` | tách theo khoảng trắng | tách theo khoảng trắng + jamo |
 | Lộ trình "Thanh điệu" | `ROUTES.tone` (session.js) | đổi thành "Trọng âm & nối âm" | "Phát âm & 받침" |
 | Nhân vật AI + prompt | `talk.js` (`system()`), `companion/brain.js` (cô Vương) | giáo viên bản ngữ Anh | giáo viên Seoul |
-| Dịch trong bong bóng | `feedback.js` (`sl/tl` vi ⇄ zh-CN) | vi ⇄ en | vi ⇄ ko |
+| Tra từ + dịch trong bong bóng | `feedback.js`: `lookup()` tra kho từ của app (ưu tiên hơn dịch máy), `translate()` (`sl/tl` vi ⇄ zh-CN), `DICT_SYS` (mục từ do AI viết), link tra từ điển ngoài (Hanzii) | vi ⇄ en, link Cambridge/Oxford | vi ⇄ ko, link Naver |
 | Nhận diện | `app/assets/*`, `manifest.webmanifest`, `<title>`, `apple-mobile-web-app-title` | — | — |
 
 ### 3. Phần CHUNG (giữ nguyên — đây là "phương pháp")
@@ -354,4 +354,11 @@ Người dùng yêu cầu: AI vừa là giáo viên, bạn bản xứ, người 
 - Đã làm: luồng Claude stream + chọn model (giá ước tính hiện trong ô chọn), tự chuyển Opus → Sonnet → Haiku → Groq khi quá tải/từ chối/lỗi mạng, giữ kết nối khi Claude đang nghĩ (mọi sự kiện đều gia hạn 15 giây, trần tổng 45 giây), khung cài khóa chung, Whisper đi theo khóa Groq.
 - Kiểm tra (giả lập máy chủ Claude trong trình duyệt): hội thoại thật trên trang Trợ lý AI, quá tải giữa luồng, từ chối, khối fallback, 400 do tham số fallbacks, sự kiện chậm 1,1 giây/lần, chọn Haiku, effort medium cho bài dài, system giống hệt giữa các lượt (cache được). Gọi thật `api.anthropic.com` bằng khóa giả: nhận 401 đọc được (không bị CORS chặn), kể cả kèm header beta. CHƯA gọi bằng khóa thật (chưa có khóa).
 - Phiên bản `?v=41`.
+
+## Phiên 2026-12-22 (4) — Tra từ chính xác kiểu từ điển trong bong bóng 💬
+- Người dùng lấy Hanzii làm chuẩn độ chính xác. Ví dụ thật: Google dịch "phòng học" → 课堂 (sai sắc thái), từ điển cho 教室.
+- Thẻ 🌐 nay tra **từ điển của app trước** (3.596 từ HSK 1–5 đã rà: nghĩa, từ loại `pos`, lượng từ `cl`, câu ví dụ có pinyin + tiếng Việt), dịch máy xếp sau và ghi rõ khi cho ra từ khác. Việt → Trung so từng nghĩa (đúng cả cụm = khớp chính xác; gõ không dấu vẫn ra); Trung → Việt khớp đúng từ, câu thì liệt kê các từ trong câu.
+- Nút **📖 Tra Hanzii** mở đúng trang tra từ đó trên hanzii.net (chỉ là liên kết, không lấy dữ liệu của họ). Nút **✨ Giải nghĩa kỹ (AI)** (khi có khóa): mục từ gồm âm Hán Việt, từ loại, các nghĩa, 2 ví dụ, lượng từ, từ gần nghĩa, lưu ý.
+- Giới hạn: từ ngoài HSK 1–5 chỉ có dịch máy/AI; âm Hán Việt chỉ có qua AI. Hướng mở rộng đã tìm hiểu: CVDICT (github.com/ph0ngp/CVDICT, 122.000 từ Trung–Việt, CC BY-SA 4.0, dịch từ CC-CEDICT bằng AI có rà tay) — CHƯA tải, chờ người dùng đồng ý.
+- Người dùng muốn trợ lý "tự lấy API": không làm được (tạo tài khoản, nhập thanh toán, dán khóa là việc của chủ tài khoản). Phiên bản `?v=42`.
 
