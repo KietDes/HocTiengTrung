@@ -153,7 +153,7 @@
       <div class="dc-m">${esc(w.m)}</div>${!small && w.mx ? `<div class="small muted">Nghĩa khác: ${esc(w.mx)}</div>` : ''}
       ${!small && w.e ? `<div class="dc-ex"><div class="han">${esc(w.e)}</div><div class="py small">${esc(w.ep || '')}</div><div class="small">${esc(w.ev || '')}</div></div>` : ''}
       <div class="row"><button class="btn ghost sm" data-say="${esc(w.h)}">🔊 Từ</button>${!small && w.e ? `<button class="btn ghost sm" data-say="${esc(w.e)}">🔊 Ví dụ</button>` : ''}<button class="link" data-card="${w.id}">Xem thẻ · tập viết</button></div></div>`;
-  /* ---------- Từ điển mở rộng: data/dict.txt (~118.000 mục từ CVDICT, tải một lần khi tra lần đầu) ----------
+  /* ---------- Từ điển mở rộng: data/dict.txt (~116.000 mục từ CVDICT, tải một lần khi tra lần đầu) ----------
      Dòng: giản thể \t pinyin \t cấp HSK (0 = ngoài HSK, 7 = cấp 7–9) \t lượng từ \t nghĩa 1/nghĩa 2…
      Xếp hạng Việt → Trung: nghĩa khớp đúng cả cụm > chứa cụm; từ có cấp HSK (thông dụng) xếp trước; tên riêng, từ cổ/phương ngữ xếp sau. */
   let big = null, bigP = null;

@@ -379,7 +379,7 @@ Phản hồi của người học: màn AI "rối, nhiều bước, nhiều mụ
 - Hàng điều khiển chỉ còn 3 nút: 🙋 Bí rồi · micro · 🔁 Nghe lại. Thanh trên: ✕ Xong · 📜 · ⚙️ (⌨️ gõ phím hiện trên máy tính; trên điện thoại nằm trong ⚙️).
 - `openOpts()`: một bảng cài đặt dùng chung (rảnh tay, luyện nghe, ngắt lời, tốc độ, thời gian chờ, kiểu nhận giọng, khóa AI), mở được cả khi đang nói.
 
-**Từ điển mở rộng:** `data/dict.txt` (118.000 mục từ CVDICT, CC BY-SA 4.0, ghi nguồn trong `data/SOURCES.md` và ngay dưới kết quả). Tải một lần khi tra lần đầu (nén khoảng 3,2 MB). Thứ tự tin cậy khi hiển thị: kho HSK đã rà → dịch máy (với từ ngoài kho và cả câu) → từ điển mở rộng → AI. Lý do: tra ngược Việt → Trung trong từ điển lớn chỉ xếp hạng theo quy tắc (ví dụ "ăn cơm" ra 干饭 trước), còn Google thường chọn từ thông dụng. Thêm "Câu mẫu trong bài học" (tìm cụm đang tra trong câu ví dụ của kho từ) và pinyin dự phòng từ từ điển.
+**Từ điển mở rộng:** `data/dict.txt` (116.000 mục từ CVDICT, CC BY-SA 4.0, ghi nguồn trong `data/SOURCES.md` và ngay dưới kết quả). Tải một lần khi tra lần đầu (nén khoảng 3,2 MB). Thứ tự tin cậy khi hiển thị: kho HSK đã rà → dịch máy (với từ ngoài kho và cả câu) → từ điển mở rộng → AI. Lý do: tra ngược Việt → Trung trong từ điển lớn chỉ xếp hạng theo quy tắc (ví dụ "ăn cơm" ra 干饭 trước), còn Google thường chọn từ thông dụng. Thêm "Câu mẫu trong bài học" (tìm cụm đang tra trong câu ví dụ của kho từ) và pinyin dự phòng từ từ điển.
 
 **Sửa khác:** thông báo nổi (`#toast`) trước đây chỉ trượt xuống 120px nên trên điện thoại vẫn ló ra đè thanh dưới → nay ẩn hẳn, chạm để tắt, trên điện thoại hiện ở trên cùng. Bảng khóa AI ở trang Luyện nói nhanh tràn ngang trên điện thoại → đã sửa. Dải bước của buổi học tự cuộn tới bước đang học.
 

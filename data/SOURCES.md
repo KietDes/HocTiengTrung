@@ -26,7 +26,7 @@ Viết chữ dùng [Hanzi Writer](https://github.com/chanind/hanzi-writer) (MIT)
 
 ## Từ điển mở rộng trong app (`dict.txt`)
 
-- `data/dict.txt` (khoảng 118.000 mục, 8,7 MB; máy chủ nén còn khoảng 3,2 MB) do `scripts/build_dictionary.py` tạo từ `CVDICT.u8` và danh sách cấp HSK 3.0 ở trên. Mỗi dòng: chữ giản thể, pinyin có dấu, cấp HSK (0 = ngoài HSK, 7 = cấp 7–9), lượng từ, các nghĩa tiếng Việt.
+- `data/dict.txt` (khoảng 116.000 mục, 8,7 MB; máy chủ nén còn khoảng 3,2 MB) do `scripts/build_dictionary.py` tạo từ `CVDICT.u8` và danh sách cấp HSK 3.0 ở trên. Mỗi dòng: chữ giản thể, pinyin có dấu, cấp HSK (0 = ngoài HSK, 7 = cấp 7–9), lượng từ, các nghĩa tiếng Việt.
 - Đã lọc: bỏ nghĩa chỉ là "biến thể của…/xem…", bỏ mục dài hơn 6 chữ (trừ từ HSK), gộp mục trùng chữ và cách đọc.
 - App chỉ tải tệp này khi người học tra từ lần đầu trong thẻ 🌐 Tra · Dịch.
 - Vì chứa nghĩa chuyển thể từ CVDICT, `dict.txt` phân phối theo **CC BY-SA 4.0**. Ghi công: “Vietnamese glosses adapted from CVDICT by Phong Phan, based on CC-CEDICT; CC BY-SA 4.0.” App hiện dòng ghi nguồn ngay dưới kết quả tra.
