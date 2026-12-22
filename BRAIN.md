@@ -52,6 +52,9 @@ Mục đích: từ repo này dựng app học ngôn ngữ khác mà giữ nguyê
 - iPhone: Safari và app ngoài màn hình chính có bộ nhớ RIÊNG → muốn chung tiến độ phải bật tài khoản đồng bộ.
 
 ### 5. AI ổn định (chung)
+- **AI chính = Claude** (khóa của người học, gọi thẳng `api.anthropic.com` từ trình duyệt với `anthropic-dangerous-direct-browser-access`, `anthropic-version: 2026-10-21`). Thứ tự: model người học chọn (`S.ai.pick`) → `claude-opus-5-6` → `claude-sonnet-5-6` → `claude-haiku-5-5`. Luôn stream; `output_config.effort` = low cho trò chuyện, medium khi `max > 600`; `max_tokens = max + 4000` vì phần "nghĩ" tính vào đó; không gửi `temperature` (bản API này từ chối). System prompt gửi dạng khối có `cache_control` (giữ system ổn định trong một cuộc nói chuyện để ăn cache). Opus/Sonnet gửi `fallbacks: "default"` + beta `server-side-fallback-2026-07-01`; máy chủ từ chối tham số đó → tự gửi lại không kèm và nhớ `cfg.noFallback`. Lịch sử gửi đi chỉ có chữ (không gửi lại khối thinking) nên cắt bớt lịch sử không bị lỗi 400. `antMessages()`: tin đầu và tin cuối luôn là của người học, gộp hai lượt cùng vai.
+- **Khóa**: `A.addAIKey(k)` tự xếp: khóa Claude luôn là chính, khóa Groq thành dự phòng và lo nghe giọng (Whisper chạy bằng khóa Groq dù nó ở ô chính hay dự phòng — `sttCfg()` trong voice.js). `A.aiPanel(el)` là khung cài khóa dùng chung (Cài đặt, Trợ lý AI, Luyện nói). Khóa không bao giờ ra file xuất hay lên đám mây.
+- Khi nhân bản sang tiếng Anh/Hàn: chỉ thay prompt nhân vật; phần gọi Claude giữ nguyên.
 - `talk.js` `ask()`: xoay vòng nhà cung cấp/model; 429 → tôn trọng `retry-after`; lỗi tạm (5xx, mạng, hết giờ) → nghỉ model đó 60 giây và thử model sau; 401/403 → dừng (khóa sai).
 - Hẹn giờ: 9 giây chưa có chữ đầu → bỏ; đang nhận mà khựng 10 giây → dùng phần đã nhận. Gemini và OpenAI-compatible đều nhận từng phần (SSE, `readSSE`).
 - Groq miễn phí (12/2026): ~10 yêu cầu/phút, 100/ngày, 8K token/phút mỗi model → ưu tiên Qwen, lịch sử gửi đi chỉ 8 lượt gần nhất.
@@ -345,4 +348,10 @@ Người dùng yêu cầu: AI vừa là giáo viên, bạn bản xứ, người 
 - Biểu tượng màn hình chính: thêm `?v=2`, `sizes`, `maskable-512.png`, `apple-mobile-web-app-title`. iPhone giữ ảnh cũ trong bộ nhớ đệm: xóa biểu tượng cũ, mở lại trang trong Safari, thêm lại.
 - Điện thoại: phần Chép chữ đưa đề (nghĩa) lên trên ô viết.
 - Phiên bản `?v=40`. Kiểm tra trong khung trình duyệt: mọi file JS hợp lệ, không lỗi console, chuyển đổi dữ liệu cũ, buổi học đủ 7 phần (bỏ qua/ôn/ngữ pháp/viết/shadowing/chốt bài/báo cáo/Củng cố), gộp dữ liệu, bong bóng dịch trên 375×812. CHƯA thử: micro thật, AI thật (không có khóa trong khung thử), đồng bộ Supabase thật.
+
+## Phiên 2026-12-22 (3) — Claude làm AI trò chuyện chính
+- Người dùng muốn AI giao tiếp tốt nhất, dùng Claude. Claude không có gói miễn phí: người học tự tạo khóa ở Claude Console (platform.claude.com → Billing nạp tiền → API Keys), dán vào app. Trợ lý không thể tạo khóa hay cho dùng khóa của mình.
+- Đã làm: luồng Claude stream + chọn model (giá ước tính hiện trong ô chọn), tự chuyển Opus → Sonnet → Haiku → Groq khi quá tải/từ chối/lỗi mạng, giữ kết nối khi Claude đang nghĩ (mọi sự kiện đều gia hạn 15 giây, trần tổng 45 giây), khung cài khóa chung, Whisper đi theo khóa Groq.
+- Kiểm tra (giả lập máy chủ Claude trong trình duyệt): hội thoại thật trên trang Trợ lý AI, quá tải giữa luồng, từ chối, khối fallback, 400 do tham số fallbacks, sự kiện chậm 1,1 giây/lần, chọn Haiku, effort medium cho bài dài, system giống hệt giữa các lượt (cache được). Gọi thật `api.anthropic.com` bằng khóa giả: nhận 401 đọc được (không bị CORS chặn), kể cả kèm header beta. CHƯA gọi bằng khóa thật (chưa có khóa).
+- Phiên bản `?v=41`.
 

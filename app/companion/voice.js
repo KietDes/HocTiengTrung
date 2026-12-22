@@ -10,7 +10,9 @@
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const isAndroid = /Android/i.test(navigator.userAgent);
   const canRecord = !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
-  const whisperReady = () => canRecord && ['groq', 'cloud'].includes(S.ai.provider) && !!S.ai.key;
+  // Whisper chạy qua Groq (hoặc máy chủ riêng): khóa Groq có thể là AI chính hoặc dự phòng (khi Claude là AI chính).
+  const sttCfg = () => [S.ai, S.ai.backup].find(c => ['groq', 'cloud'].includes(c?.provider) && !!c.key);
+  const whisperReady = () => canRecord && !!sttCfg();
   /** Chọn bộ nhận giọng: 'browser' | 'whisper' | null */
   function engine() {
     const pref = S.comp.stt;
@@ -79,7 +81,8 @@
     fd.append('temperature', '0');
     if (lang === 'zh' && !arguments[0]?.pron) fd.append('prompt', '以下是普通话的句子，使用简体中文。');
     try {
-      const r = await fetch(A.aiBase(S.ai.provider) + '/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + await A.aiBearer(S.ai) }, body: fd });
+      const sc = sttCfg(); if (!sc) return { error: 'whisper', msg: 'chưa có khóa Groq' };
+      const r = await fetch(A.aiBase(sc.provider) + '/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + await A.aiBearer(sc) }, body: fd });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) return { error: 'whisper', msg: d.error?.message || 'HTTP ' + r.status, status: r.status };
       const segs = d.segments || [];

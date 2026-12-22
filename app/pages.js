@@ -330,11 +330,8 @@
       <p class="muted small">Giọng rõ nhất: trên Edge chọn “Xiaoxiao Online (Natural)”; trên Chrome chọn “Google 普通话”. Giọng Huihui/Kangkang của Windows nghe máy móc; chế độ Tự động sẽ dùng giọng Google online thay thế.</p>
       <label class="field">Tốc độ đọc: <b id="st-rate-v">${S.rate}</b><input type="range" id="st-rate" min="0.5" max="1.2" step="0.05" value="${S.rate}"></label>
       <button class="btn ghost" id="st-test">🔊 Nghe thử: 你好，很高兴认识你。</button>
-      <h3>Bạn nói chuyện AI (không bắt buộc)</h3>
-      <p class="muted small">Không có khóa vẫn luyện nói được với bộ câu hỏi có sẵn. Muốn trò chuyện tự do: tạo khóa miễn phí tại <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>, dán vào đây. Khóa chỉ lưu trên trình duyệt này.</p>
-      <div class="grid2"><label class="field">Nhà cung cấp<select id="st-prov">${Object.entries(A.PROVIDERS || {}).map(([k, v]) => `<option value="${k}" ${k === S.ai.provider ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
-      <label class="field">Khóa API<input id="st-key" type="password" value="${esc(S.ai.key)}" placeholder="dán khóa vào đây" autocomplete="off"></label></div>
-      <div class="row"><button class="btn ghost" id="st-ai-test">Kiểm tra kết nối</button><span id="st-ai-msg" class="small"></span></div>
+      <h3>AI trò chuyện · cô Vương</h3>
+      <div id="st-ai"></div>
       <h3>Mail nhắc học</h3><p class="muted small">Dán link Web app của Google Apps Script (xem hướng dẫn trong file <code>scripts/reminder.gs</code>) để mail 12:00 và 21:00 báo đúng điểm, chuỗi ngày và từ cần học của bạn.</p>
       <div class="row"><input class="input" id="st-hook" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(S.mailHook || '')}" style="flex:1"><button class="btn ghost" id="st-hook-test">Gửi thử</button></div><p class="small" id="st-hook-msg"></p>
       <h3>Dữ liệu & sao lưu</h3><p class="muted small">Tiến độ lưu trong trình duyệt này, có bản sao tự động mỗi ngày (giữ 14 ngày). Muốn dùng chung điện thoại và máy tính: bật <b>Tài khoản & đồng bộ</b> bên dưới. Lưu ý iPhone: Safari và biểu tượng ngoài màn hình chính là hai kho dữ liệu riêng.</p>
@@ -347,15 +344,8 @@
     box.querySelector('#st-test').onclick = () => A.speak('你好，很高兴认识你。');
     box.querySelector('#st-hook').onchange = e => { const v = e.target.value.trim(); S.mailHook = /^https:\/\/script\.google(usercontent)?\.com\//.test(v) ? v : ''; if (v && !S.mailHook) box.querySelector('#st-hook-msg').innerHTML = '<span class="bad">Link phải bắt đầu bằng https://script.google.com/</span>'; save(); };
     box.querySelector('#st-hook-test').onclick = () => { box.querySelector('#st-hook').dispatchEvent(new Event('change')); if (!S.mailHook) return; A.syncMail(true); box.querySelector('#st-hook-msg').innerHTML = '<span class="good">Đã gửi tiến độ. Trong Apps Script chạy hàm <b>sendReminder</b> để xem mail mẫu.</span>'; };
-    box.querySelector('#st-prov').onchange = e => { S.ai.provider = e.target.value; S.ai.model = ''; S.ai.models = []; save(); };
-    box.querySelector('#st-key').onchange = e => { S.ai.key = e.target.value.trim(); S.ai.model = ''; S.ai.models = []; save(); };
-    box.querySelector('#st-ai-test').onclick = async () => {
-      const m = box.querySelector('#st-ai-msg'); S.ai.key = box.querySelector('#st-key').value.trim(); save();
-      if (!S.ai.key) return m.textContent = 'Chưa có khóa → dùng bộ câu hỏi có sẵn.';
-      m.textContent = 'Đang kiểm tra…';
-      try { const ids = await A.aiModels(); m.innerHTML = `<b class="good">✅ Kết nối được. Model: ${esc(S.ai.model)}</b> (${ids.length} model)`; } catch (e) { m.innerHTML = `<b class="bad">❌ ${esc(e.message)}</b>`; }
-    };
-    box.querySelector('#st-export').onclick = () => { const a = document.createElement('a'); const data = { ...S, ai: { ...S.ai, key: '' } }; a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' })); a.download = `tien-do-tieng-trung-${A.dateKey()}.json`; a.click(); };
+    A.aiPanel(box.querySelector('#st-ai'));
+    box.querySelector('#st-export').onclick = () => { const a = document.createElement('a'); const data = { ...S, ai: { ...S.ai, key: '', backup: undefined } }; /* không bao giờ xuất khóa AI ra file */ a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' })); a.download = `tien-do-tieng-trung-${A.dateKey()}.json`; a.click(); };
     box.querySelector('#st-import').onchange = async e => {
       try {
         const d = JSON.parse(await e.target.files[0].text()); if (!(d.v >= 2) || !d.words) throw Error('File không đúng định dạng.');

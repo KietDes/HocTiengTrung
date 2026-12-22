@@ -21,20 +21,15 @@
       const nx = B.nextLesson(), m = B.mem(), eng = V.engine();
       const aiOn = !!S.ai.key;
       view.innerHTML = `<div class="page-head"><h2>🤖 Trợ lý AI · cô Vương</h2>
-        <p class="muted small">${aiOn ? `AI: <b>${esc(S.ai.provider === 'cloud' ? 'máy chủ riêng' : S.ai.provider)}</b>` : '<b class="bad">Chưa bật AI</b> — chỉ dùng được Phát âm, Phản xạ, HSK (đề có sẵn) và trò chuyện bằng câu hỏi có sẵn'} · Nhận giọng: <b>${eng === 'whisper' ? 'Whisper' : eng === 'browser' ? 'trình duyệt' : 'không có — gõ phím'}</b> · Trình độ ước lượng HSK ${m.levelEst.toFixed(1)} · Độ khó ${m.diff}/5</p></div>
+        <p class="muted small">${aiOn ? `AI: <b>${esc(A.aiLabel(S.ai))}</b>${S.ai.backup?.key ? ` · dự phòng ${esc(A.aiLabel(S.ai.backup))}` : ''}` : '<b class="bad">Chưa bật AI</b> — chỉ dùng được Phát âm, Phản xạ, HSK (đề có sẵn) và trò chuyện bằng câu hỏi có sẵn'} · Nhận giọng: <b>${eng === 'whisper' ? 'Whisper' : eng === 'browser' ? 'trình duyệt' : 'không có — gõ phím'}</b> · Trình độ ước lượng HSK ${m.levelEst.toFixed(1)} · Độ khó ${m.diff}/5</p></div>
         ${!m.placedAt ? `<div class="card pad c-banner"><div><b>🧭 Kiểm tra trình độ đầu vào (khoảng 6 phút)</b><p class="small muted">Từ vựng, nghe hiểu và đọc to. Kết quả dùng để đặt cấp HSK và độ khó cho cô giáo AI.</p></div><a class="btn" href="#progress" id="c-place">Làm bài kiểm tra</a></div>` : ''}
-        ${!aiOn ? `<details class="card pad talk-key"><summary><b>⚡ Bật AI (miễn phí với Groq)</b></summary><ol class="small"><li>Mở <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>, đăng nhập Google.</li><li>Bấm <b>Create API Key</b>, sao chép khóa.</li><li>Dán vào ô dưới rồi bấm Lưu.</li></ol><div class="row"><input class="input" id="c-key" type="password" placeholder="gsk_…" autocomplete="off" style="flex:1"><button class="btn" id="c-key-save">Lưu</button></div><p class="small" id="c-key-msg"></p></details>` : ''}
+        <details class="card pad talk-key" ${aiOn ? '' : 'open'}><summary><b>${aiOn ? '⚙️ Khóa AI và model' : '⚡ Bật AI: dán khóa Claude (hiểu tốt nhất) hoặc Groq (miễn phí)'}</b></summary><div id="c-ai"></div></details>
         <div class="card pad c-next"><span class="muted small">BÀI ĐỀ XUẤT TIẾP THEO</span><div class="c-next-row"><div><b>${MODES[nx.mode].icon} ${MODES[nx.mode].name}${nx.topic ? ` · ${esc(SCEN[nx.topic]?.name || nx.topic)}` : ''}</b><p class="small muted">${esc(nx.why || '')}</p></div><button class="btn" id="c-go-next">Bắt đầu</button></div></div>
         <div class="c-modes">${Object.entries(MODES).map(([k, x]) => `<button class="card c-mode" data-mode="${k}"><span class="c-ic">${x.icon}</span><b>${x.name}</b><small class="muted">${x.sub}</small></button>`).join('')}</div>
         <p class="small muted center">Cách nói cũ (một nút, câu hỏi có sẵn) vẫn ở <a href="#talk">Luyện nói nhanh</a>.</p>`;
       view.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => setup(b.dataset.mode));
       $('#c-go-next').onclick = () => setup(nx.mode, nx.topic);
-      $('#c-key-save')?.addEventListener('click', async () => {
-        const k = $('#c-key').value.trim(), msg = $('#c-key-msg'); if (!k) return;
-        msg.textContent = 'Đang kiểm tra…';
-        Object.assign(S.ai, { provider: /^AIza/.test(k) ? 'gemini' : /^sk-or-/.test(k) ? 'openrouter' : /^sk-ant-/.test(k) ? 'anthropic' : /^sk-/.test(k) ? 'openai' : 'groq', key: k, models: [], model: '' });
-        try { await A.aiModels(); A.toast('✅ Đã bật AI.'); A.go('ai'); } catch (e) { S.ai.key = ''; save(); msg.innerHTML = `<span class="bad">Khóa không dùng được: ${esc(e.message.slice(0, 140))}</span>`; }
-      });
+      A.aiPanel($('#c-ai'), () => A.go('ai'));
     },
   };
 

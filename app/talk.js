@@ -5,7 +5,16 @@
   'use strict';
   const A = window.App;
   const { $, esc, pick, sleep, S, save } = A;
-  const PROVIDERS = A.PROVIDERS = { groq: 'Groq (miễn phí, khuyên dùng)', openrouter: 'OpenRouter (có model miễn phí)', gemini: 'Google Gemini', anthropic: 'Claude (Anthropic)', openai: 'ChatGPT (OpenAI)' };
+  const PROVIDERS = A.PROVIDERS = { anthropic: 'Claude (Anthropic) — hiểu tốt nhất, trả phí', groq: 'Groq (miễn phí)', openrouter: 'OpenRouter (có model miễn phí)', gemini: 'Google Gemini', openai: 'ChatGPT (OpenAI)' };
+  /* Claude: gọi thẳng Messages API từ trình duyệt bằng khóa của chính người học (lưu trong máy, không đồng bộ lên mạng).
+     Thứ tự model: model người học chọn → Opus 5.6 (giỏi nhất) → Sonnet 5.6 → Haiku 5.5 (nhanh, rẻ nhất). */
+  const CLAUDE = A.CLAUDE = [
+    { id: 'claude-opus-5-6', name: 'Opus 5.6 — giỏi nhất', price: 'ước tính ~300 đ/lượt nói, ~15.000 đ/buổi 30 phút' },
+    { id: 'claude-sonnet-5-6', name: 'Sonnet 5.6 — nhanh hơn, rẻ bằng nửa', price: 'ước tính ~150 đ/lượt, ~7.500 đ/buổi' },
+    { id: 'claude-haiku-5-5', name: 'Haiku 5.5 — nhanh nhất, rất rẻ', price: 'ước tính ~10 đ/lượt, ~500 đ/buổi' },
+  ];
+  const AV = '2026-10-21'; // anthropic-version
+  const antHeaders = (K, beta) => ({ 'Content-Type': 'application/json', 'x-api-key': K, 'anthropic-version': AV, 'anthropic-dangerous-direct-browser-access': 'true', ...(beta ? { 'anthropic-beta': beta } : {}) });
   const OAI = { openai: 'https://api.openai.com/v1', groq: 'https://api.groq.com/openai/v1', openrouter: 'https://openrouter.ai/api/v1' };
   // 'cloud' = máy chủ Supabase Edge Function của chính bạn (giữ khóa AI ở máy chủ). Xem docs/SETUP-COMPANION.md.
   const base = P => P === 'cloud' ? A.cloud?.aiBase() : OAI[P];
@@ -111,8 +120,12 @@ QVI: <nghĩa>`;
       ids = (d.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace('models/', '')).filter(n => /gemini/.test(n) && !/(image|tts|embed|live|audio|vision|thinking|exp|learnlm|robotics|computer|pro)/.test(n));
       ids.sort((a, b) => score(b, /flash/) - score(a, /flash/));
     } else if (P === 'anthropic') {
-      const d = await (await fetch('https://api.anthropic.com/v1/models?limit=100', { headers: { 'x-api-key': K, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' } })).json(); if (d.error) throw Error(d.error.message);
-      ids = (d.data || []).map(m => m.id); ids.sort((a, b) => score(b, /haiku/) - score(a, /haiku/));
+      const r = await fetch('https://api.anthropic.com/v1/models?limit=100', { headers: antHeaders(K) }), d = await r.json().catch(() => ({}));
+      if (!r.ok || d.error) throw Error(r.status === 401 ? 'Khóa Claude không đúng (401).' : d.error?.message || 'HTTP ' + r.status);
+      const all = (d.data || []).map(m => m.id);
+      ids = CLAUDE.map(c => c.id).filter(x => all.includes(x));
+      if (!ids.length) ids = all.filter(n => /opus|sonnet|haiku/.test(n)).slice(0, 3);
+      const want = cfg.pick; if (want && ids.includes(want)) ids = [want, ...ids.filter(x => x !== want)];
     } else {
       const d = await (await fetch(base(P) + '/models', { headers: { Authorization: 'Bearer ' + await bearer(cfg) } })).json(); if (d.error) throw Error(d.error.message || d.error);
       ids = (d.data || []).map(m => m.id);
@@ -125,6 +138,72 @@ QVI: <nghĩa>`;
   }
   // Giữ tương thích với Cài đặt: kiểm tra khóa chính.
   A.aiModels = async function () { const ids = await listModels(S.ai); S.ai.models = ids; if (!ids.includes(S.ai.model)) S.ai.model = ids[0]; save(); return ids; };
+
+  /* ---------- Khóa AI: một chỗ dùng chung cho Cài đặt, Trợ lý AI và Luyện nói ----------
+     Quy tắc tự xếp: khóa Claude luôn là AI chính; khóa Groq thành dự phòng (và lo phần nghe giọng bằng Whisper,
+     cần cho iPhone). Chỉ có một khóa thì khóa đó là chính. */
+  const NAMES = { anthropic: 'Claude', groq: 'Groq', gemini: 'Gemini', openrouter: 'OpenRouter', openai: 'ChatGPT', cloud: 'máy chủ riêng' };
+  const claudeName = id => CLAUDE.find(c => c.id === id)?.name.split(' — ')[0] || id || '';
+  A.aiLabel = cfg => cfg?.key ? NAMES[cfg.provider] + (cfg.provider === 'anthropic' ? ' · ' + claudeName(cfg.models?.[0]) : '') : '';
+  A.addAIKey = async function (k, slot = 'auto') {
+    k = String(k || '').trim(); if (!k) throw Error('Chưa dán khóa.');
+    if (/^sk-ant-(admin|oat|sid)/.test(k)) throw Error('Đây không phải khóa API. Tạo khóa ở mục API Keys của Claude Console.');
+    const cfg = { provider: guess(k), key: k, models: [], pick: S.ai.pick || '' };
+    cfg.models = await listModels(cfg);
+    const cur = S.ai.key ? { provider: S.ai.provider, key: S.ai.key, models: S.ai.models || [], pick: S.ai.pick || '' } : null;
+    const main = slot === 'main' || slot === 'auto' && (!cur || cur.key === k || cfg.provider === 'anthropic' || cur.provider !== 'anthropic');
+    if (main) {
+      // khóa chính cũ (khác loại) lùi xuống dự phòng, trừ khi dự phòng đang là Groq (giữ Groq để nghe giọng)
+      if (cur && cur.key !== k && cur.provider !== cfg.provider && !(S.ai.backup?.provider === 'groq' && cur.provider !== 'groq')) S.ai.backup = cur;
+      Object.assign(S.ai, { provider: cfg.provider, key: k, models: cfg.models, model: cfg.models[0], noFallback: false });
+    } else S.ai.backup = cfg;
+    save(); return main ? 'main' : 'backup';
+  };
+  A.removeAIKey = slot => {
+    if (slot === 'backup') delete S.ai.backup;
+    else if (S.ai.backup?.key) { const b = S.ai.backup; delete S.ai.backup; Object.assign(S.ai, { provider: b.provider, key: b.key, models: b.models || [], model: b.models?.[0] || '' }); }
+    else Object.assign(S.ai, { key: '', models: [], model: '' });
+    save();
+  };
+  A.setClaudeModel = id => {
+    S.ai.pick = id;
+    for (const c of [S.ai, S.ai.backup]) if (c?.provider === 'anthropic' && c.models?.includes(id)) { c.models = [id, ...c.models.filter(x => x !== id)]; c.model = id; }
+    save();
+  };
+  /** Khung cài AI. el: nơi vẽ; onChange(): gọi khi khóa thay đổi. */
+  A.aiPanel = function (el, onChange) {
+    const draw = () => {
+      const m = S.ai.key ? S.ai : null, b = S.ai.backup?.key ? S.ai.backup : null;
+      const cl = [m, b].find(c => c?.provider === 'anthropic'), gq = [m, b].some(c => ['groq', 'cloud'].includes(c?.provider));
+      el.innerHTML = `<div class="ai-panel">
+        ${m ? `<div class="ai-row"><span>🤖 AI chính: <b>${esc(A.aiLabel(m))}</b></span><button class="link" data-rm="main">Gỡ</button></div>` : '<p class="small"><b class="bad">Chưa có AI.</b> Vẫn luyện nói được bằng câu hỏi có sẵn.</p>'}
+        ${b ? `<div class="ai-row"><span>🛟 Dự phòng: <b>${esc(A.aiLabel(b))}</b></span><button class="link" data-rm="backup">Gỡ</button></div>` : ''}
+        ${cl ? `<label class="field">Model Claude<select id="ai-pick">${CLAUDE.filter(c => cl.models?.includes(c.id)).map(c => `<option value="${c.id}" ${c.id === cl.models[0] ? 'selected' : ''}>${c.name} (${c.price})</option>`).join('')}</select></label>
+          <p class="small muted">Nói chuyện thấy chậm thì chọn Haiku 5.5. Đặt giới hạn chi tiêu mỗi tháng trong Claude Console để yên tâm.</p>` : ''}
+        ${cl && !gq ? '<p class="small">💡 Thêm khóa <b>Groq miễn phí</b> làm dự phòng: app dùng nó để nghe giọng (Whisper), rất cần trên iPhone, và để nói tiếp khi Claude lỗi.</p>' : ''}
+        <div class="row"><input class="input" id="ai-key" type="password" placeholder="Dán khóa: sk-ant-… (Claude) hoặc gsk_… (Groq)" autocomplete="off" style="flex:1"><button class="btn" id="ai-save">Lưu</button></div>
+        <p class="small" id="ai-msg"></p>
+        <details class="small"><summary><b>Cách lấy khóa Claude</b> (trả phí theo lượt dùng)</summary><ol>
+          <li>Mở <a href="https://platform.claude.com" target="_blank" rel="noopener">platform.claude.com</a>, đăng ký tài khoản Claude Console (tài khoản riêng, khác claude.ai).</li>
+          <li>Vào <b>Billing</b>: nạp tiền và đặt giới hạn chi tiêu mỗi tháng.</li>
+          <li>Vào <a href="https://platform.claude.com/keys/api-keys" target="_blank" rel="noopener"><b>API Keys</b></a> → <b>Create Key</b> → sao chép khóa (bắt đầu bằng <code>sk-ant-</code>).</li>
+          <li>Dán vào ô trên rồi bấm Lưu. Khóa chỉ nằm trong máy này, không đồng bộ lên mạng. Đừng gửi khóa cho ai, kể cả dán vào khung chat.</li></ol></details>
+        <details class="small"><summary><b>Cách lấy khóa Groq</b> (miễn phí)</summary><ol>
+          <li>Mở <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>, đăng nhập Google.</li>
+          <li>Bấm <b>Create API Key</b>, sao chép khóa (<code>gsk_…</code>), dán vào ô trên.</li></ol></details>
+      </div>`;
+      const msg = el.querySelector('#ai-msg');
+      el.querySelector('#ai-save').onclick = async () => {
+        const inp = el.querySelector('#ai-key'); msg.textContent = 'Đang kiểm tra khóa…';
+        try { const where = await A.addAIKey(inp.value); A.toast(where === 'main' ? '✅ Đã bật AI: ' + A.aiLabel(S.ai) : '✅ Đã thêm khóa dự phòng.', 2500); draw(); onChange?.(); }
+        catch (e) { msg.innerHTML = `<span class="bad">❌ ${esc(String(e.message).slice(0, 160))}</span>`; }
+      };
+      el.querySelector('#ai-key').onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') el.querySelector('#ai-save').click(); };
+      el.querySelectorAll('[data-rm]').forEach(x => x.onclick = () => { if (!confirm('Gỡ khóa này khỏi máy?')) return; A.removeAIKey(x.dataset.rm); draw(); onChange?.(); });
+      el.querySelector('#ai-pick')?.addEventListener('change', e => { A.setClaudeModel(e.target.value); draw(); A.toast('Đã chọn ' + claudeName(e.target.value), 1500); });
+    };
+    draw();
+  };
 
   /* Xoay vòng cho ổn định (xem docs/research/AI-SPEECH-APIS-2026-12.md):
      - Groq miễn phí: mỗi model ~100 lượt/ngày, 8.000 token/phút → hết lượt model này sang model khác, rồi khóa dự phòng, rồi câu hỏi có sẵn.
@@ -148,7 +227,7 @@ QVI: <nghĩa>`;
           if (e.status === 429 || /rate limit|quota|exceeded|RESOURCE_EXHAUSTED/i.test(e.message)) { cool()[id] = Date.now() + (e.retry ? e.retry * 1000 + 500 : waitFrom(e.message)); save(); continue; }
           if (e.status === 404 || e.status === 400 && /model/i.test(e.message)) { cfg.models = []; save(); continue; }
           if (e.status === 401 || e.status === 403) break; // khóa hỏng → khóa sau
-          if (e.status === 'timeout' || e.status >= 500 || e.name === 'TypeError') { cool()[id] = Date.now() + 60e3; save(); continue; } // lỗi tạm thời → model kế
+          if (e.status === 'timeout' || e.status === 'empty' || e.status >= 500 || e.name === 'TypeError') { cool()[id] = Date.now() + (e.status === 'empty' ? 15e3 : 60e3); save(); continue; } // lỗi tạm thời → model kế
           throw e;
         }
       }
@@ -165,9 +244,15 @@ QVI: <nghĩa>`;
       const lines = buf.split('\n'); buf = lines.pop();
       for (const l of lines) {
         if (!l.startsWith('data:')) continue; const j = l.slice(5).trim(); if (!j || j === '[DONE]') continue;
-        try { out += pick(JSON.parse(j)) || ''; } catch { }
+        let o; try { o = JSON.parse(j); } catch { continue; }
+        if (o.type === 'error' || (o.error && !o.choices && !o.candidates)) { // lỗi giữa luồng (quá tải, hết hạn mức)
+          const t = o.error?.type || '', e = Error(o.error?.message || 'AI lỗi giữa chừng');
+          e.status = t === 'overloaded_error' ? 529 : t === 'rate_limit_error' ? 429 : +o.error?.code || 500; throw e;
+        }
+        const p = pick(o);
+        if (p && p.reset) out = ''; else out += p || '';
       }
-      if (out) guard(out); onChunk(out);
+      guard(out); onChunk(out); // mọi sự kiện (kể cả nhịp giữ kết nối khi AI đang nghĩ) đều tính là còn sống
     }
     return out;
   }
@@ -175,8 +260,10 @@ QVI: <nghĩa>`;
     const P = cfg.provider, K = cfg.key, sys = opt.sys || system(), MAX = opt.max || 400, TEMP = opt.temp ?? 0.8;
     // Hẹn giờ: chưa có chữ đầu sau `first` ms → bỏ, thử model kế. Đang nhận mà khựng 10 giây → dừng, dùng phần đã có.
     const ctl = new AbortController(); let why = '', partial = '';
-    let to = setTimeout(() => { why = 'slow'; ctl.abort(); }, opt.first || (P !== 'anthropic' && (opt.onText || onZh) ? 9000 : opt.timeout || 20000));
-    const guard = out => { partial = out; clearTimeout(to); to = setTimeout(() => { why = 'stall'; ctl.abort(); }, 10000); };
+    const stall = P === 'anthropic' ? 15000 : 10000;
+    let to = setTimeout(() => { why = 'slow'; ctl.abort(); }, opt.first || (opt.onText || onZh ? (P === 'anthropic' ? 12000 : 9000) : opt.timeout || 20000));
+    const cap = setTimeout(() => { why = 'stall'; ctl.abort(); }, Math.max(opt.timeout || 0, 45000)); // trần tổng, nhịp giữ kết nối không gia hạn
+    const guard = out => { partial = out; clearTimeout(to); to = setTimeout(() => { why = 'stall'; ctl.abort(); }, stall); };
     const zhWatch = out => { opt.onText?.(clean(out)); if (onZh && !zhWatch.fired) { const m = clean(out).match(/(?:^|\n)\s*ZH\s*[:：]\s*([^\n]+)\n/i); if (m) { zhWatch.fired = true; onZh(m[1].trim()); } } };
     try {
       let r, d;
@@ -193,9 +280,19 @@ QVI: <nghĩa>`;
         return clean(await readSSE(r, j => (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join(''), zhWatch, guard)).trim();
       }
       if (P === 'anthropic') {
-        r = await fetch('https://api.anthropic.com/v1/messages', { signal: ctl.signal, method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': K, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify({ model, max_tokens: MAX, system: sys, messages }) });
-        if (!r.ok) throw await fail(r); d = await r.json();
-        return (d.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n').trim();
+        // Claude luôn "nghĩ" trước khi nói; effort thấp cho trò chuyện (nhanh), vừa cho việc soạn bài. Phần nghĩ tính vào max_tokens nên chừa thêm chỗ.
+        const fb = /opus|sonnet/.test(model) && !cfg.noFallback; // bộ lọc an toàn chặn nhầm → máy chủ tự chạy lại trên model dự phòng
+        const body = { model, max_tokens: MAX + 4000, stream: true, system: [{ type: 'text', text: sys, cache_control: { type: 'ephemeral' } }], messages: antMessages(messages), output_config: { effort: opt.effort || (MAX > 600 ? 'medium' : 'low') }, ...(fb ? { fallbacks: 'default' } : {}) };
+        r = await fetch('https://api.anthropic.com/v1/messages', { signal: ctl.signal, method: 'POST', headers: antHeaders(K, fb ? 'server-side-fallback-2026-07-01' : ''), body: JSON.stringify(body) });
+        if (!r.ok) { const e = await fail(r); if (fb && r.status === 400 && /fallback|beta/i.test(e.message)) { cfg.noFallback = true; save(); clearTimeout(to); clearTimeout(cap); return await callAI(cfg, model, messages, onZh, opt); } throw e; } // tài khoản chưa có tính năng dự phòng → gửi lại không kèm
+        let stop = '';
+        const text = clean(await readSSE(r, j => {
+          if (j.type === 'content_block_start' && j.content_block?.type === 'fallback') return { reset: true }; // model dự phòng viết lại từ đầu
+          if (j.type === 'message_delta') stop = j.delta?.stop_reason || stop;
+          return j.type === 'content_block_delta' && j.delta?.type === 'text_delta' ? j.delta.text : '';
+        }, zhWatch, guard)).trim();
+        if (!text) { const e = Error(stop === 'refusal' ? 'Claude từ chối câu này' : 'Claude chưa trả lời (' + (stop || 'rỗng') + ')'); e.status = 'empty'; throw e; }
+        return text;
       }
       // OpenAI/Groq/OpenRouter: nhận từng phần để đọc câu tiếng Trung ngay khi có.
       r = await fetch(base(P) + '/chat/completions', { signal: ctl.signal, method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await bearer(cfg) }, body: JSON.stringify({ model, messages: [{ role: 'system', content: sys }, ...messages], temperature: TEMP, max_tokens: MAX, stream: true, ...(['groq', 'cloud'].includes(P) && /qwen/i.test(model) ? { reasoning_effort: 'none' } : /gpt-oss/.test(model) ? { reasoning_effort: 'low' } : {}) }) });
@@ -208,7 +305,18 @@ QVI: <nghĩa>`;
       }
       throw e;
     }
-    finally { clearTimeout(to); }
+    finally { clearTimeout(to); clearTimeout(cap); }
+  }
+  /** Claude: tin đầu phải của người học, hai lượt cùng vai thì gộp, tin cuối phải của người học (không cho "điền trước" câu trả lời). */
+  function antMessages(list) {
+    const out = [];
+    for (const m of list) {
+      const role = m.role === 'assistant' ? 'assistant' : 'user', content = String(m.content ?? '').trim(); if (!content) continue;
+      if (out.length && out.at(-1).role === role) out.at(-1).content += '\n' + content; else out.push({ role, content });
+    }
+    if (!out.length || out[0].role !== 'user') out.unshift({ role: 'user', content: '(Bắt đầu)' });
+    if (out.at(-1).role !== 'user') out.push({ role: 'user', content: '(Tiếp tục)' });
+    return out;
   }
   A.ask = (messages, opt) => ask(messages, null, opt); // opt.search: cho Gemini tra Google; opt.onSearched(): gọi khi câu trả lời có nguồn từ Google
   A.askStream = ask; // (messages, onZh, {sys, max, temp, timeout, onText})
@@ -245,18 +353,12 @@ QVI: <nghĩa>`;
     render(view) {
       running = false; token++;
       const noKey = !S.ai.key, nRev = dueReview().length;
-      const keyForm = (id, ph) => `<div class="row"><input class="input" id="${id}" type="password" placeholder="${ph}" autocomplete="off"><button class="btn" data-save="${id}">Lưu</button></div>`;
       view.innerHTML = `<div class="talk card">
           <div class="talk-bar">
             <div class="seg sm" id="t-mode"><button data-v="1" class="${S.talk.auto ? 'on' : ''}">🔁 Tự động</button><button data-v="0" class="${!S.talk.auto ? 'on' : ''}">✋ Bấm để nói</button></div>
             <div class="seg sm" id="t-speed"><button data-v="1" class="${S.talk.slow ? 'on' : ''}">🐢 Chậm</button><button data-v="0" class="${!S.talk.slow ? 'on' : ''}">🐇 Nhanh</button></div>
           </div>
-          ${noKey ? `<details class="talk-key"><summary>⚡ Đang dùng câu hỏi có sẵn. <b>Bật AI nói chuyện tự do (miễn phí)</b></summary>
-            <ol class="small"><li>Mở <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a> bằng Safari/Chrome, đăng nhập Google.</li><li>Bấm <b>Create API Key</b>, sao chép khóa.</li><li>Dán vào ô dưới rồi bấm Lưu.</li></ol>
-            ${keyForm('t-key', 'gsk_…')}<p class="small" id="t-keymsg"></p></details>`
-          : `<details class="talk-key"><summary>🤖 AI đang bật${S.ai.backup?.key ? ' · có khóa dự phòng' : ''}. <span class="muted">Hết lượt miễn phí? Thêm khóa dự phòng</span></summary>
-            <p class="small">Groq miễn phí cho mỗi model khoảng 100 lượt/ngày; app tự đổi qua ${S.ai.models?.length || 3} model. Thêm khóa dự phòng để nói lâu hơn: khóa Gemini miễn phí tại <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>, hoặc một khóa Groq khác.</p>
-            ${keyForm('t-key2', 'AIza… hoặc gsk_…')}<p class="small" id="t-keymsg"></p></details>`}
+          <details class="talk-key"><summary>${noKey ? '⚡ Đang dùng câu hỏi có sẵn. <b>Bật AI nói chuyện tự do</b>' : `🤖 AI: <b>${esc(A.aiLabel(S.ai))}</b>${S.ai.backup?.key ? ' · dự phòng ' + esc(A.aiLabel(S.ai.backup)) : ''}. <span class="muted">Đổi khóa / model</span>`}</summary><div id="t-ai"></div></details>
           <div class="talk-log" id="t-log"><div class="talk-empty"><div class="ava">👩‍🏫</div><p>Cô Vương nói chuyện với bạn bằng tiếng Trung, theo chủ đề bạn chọn.<br><span class="muted small">Bí thì cứ im lặng hoặc bấm 🇻🇳 rồi nói tiếng Việt: cô sẽ dạy câu đó, cho bạn đọc theo rồi hỏi lại. Câu chưa biết được lưu, hôm sau cô hỏi lại.${nRev ? `<br><b>Hôm nay có ${nRev} câu cần ôn lại.</b>` : ''}</span></p></div></div>
           <div class="talk-dock">
             <button class="btn ghost sm" id="t-help" title="Không biết nói: nói tiếng Việt">🇻🇳 Bí rồi</button>
@@ -275,16 +377,7 @@ QVI: <nghĩa>`;
       $('#t-type').onclick = () => { const r = $('#t-typerow'); r.hidden = !r.hidden; if (!r.hidden) { A.stopListen(); token++; if (['listen', 'vi'].includes(phase)) setPhase('wait'); $('#t-text').focus(); } };
       $('#t-send').onclick = () => { const t = $('#t-text').value.trim(); if (!t) return; $('#t-text').value = ''; if (!running) { running = true; hist = []; } if (A.hanOnly(t).length) userSays(t); else help(t); };
       $('#t-text').onkeydown = e => { if (e.key === 'Enter') $('#t-send').click(); };
-      view.querySelectorAll('[data-save]').forEach(b => b.onclick = async () => {
-        const inp = $('#' + b.dataset.save), k = inp.value.trim(), m = $('#t-keymsg'); if (!k) return;
-        const cfg = { provider: guess(k), key: k, models: [] };
-        m.textContent = 'Đang kiểm tra…';
-        try {
-          cfg.models = await listModels(cfg);
-          if (b.dataset.save === 't-key') Object.assign(S.ai, cfg, { model: cfg.models[0] }); else S.ai.backup = cfg;
-          save(); A.toast('✅ Đã lưu khóa.'); A.go('talk');
-        } catch (e) { m.innerHTML = `<span class="bad">Khóa không dùng được: ${esc(e.message.slice(0, 120))}</span>`; }
-      });
+      A.aiPanel($('#t-ai'), () => A.go('talk'));
       setPhase('idle');
     },
   };
