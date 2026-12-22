@@ -30,7 +30,8 @@ Mục đích: từ repo này dựng app học ngôn ngữ khác mà giữ nguyê
 | Tách từ/chữ | `A.hanOnly`, `A.segment`, `hasHan` | tách theo khoảng trắng | tách theo khoảng trắng + jamo |
 | Lộ trình "Thanh điệu" | `ROUTES.tone` (session.js) | đổi thành "Trọng âm & nối âm" | "Phát âm & 받침" |
 | Nhân vật AI + prompt | `talk.js` (`system()`), `companion/brain.js` (cô Vương) | giáo viên bản ngữ Anh | giáo viên Seoul |
-| Tra từ + dịch trong bong bóng | `feedback.js`: `lookup()` tra kho từ của app (ưu tiên hơn dịch máy), `translate()` (`sl/tl` vi ⇄ zh-CN), `DICT_SYS` (mục từ do AI viết), link tra từ điển ngoài (Hanzii) | vi ⇄ en, link Cambridge/Oxford | vi ⇄ ko, link Naver |
+| Tra từ + dịch trong bong bóng | `feedback.js`: `lookup()` tra kho từ của app (tin cậy nhất) → `translate()` dịch máy (`sl/tl` vi ⇄ zh-CN) → `bigLookup()` tra `data/dict.txt` (từ điển mở rộng, dựng bằng `scripts/build_dictionary.py`) → `DICT_SYS` (mục từ do AI viết) → link tra từ điển ngoài (Hanzii) | vi ⇄ en; từ điển mở Anh–Việt; link Cambridge/Oxford | vi ⇄ ko; từ điển mở Hàn–Việt; link Naver |
+| Nhân vật trò chuyện | `companion/companion.js` `chibi()` (SVG tự vẽ: cô Vương, tóc hai búi, áo xanh) + hiệu ứng trong `companion.css` (class `idle / wait / listen / vi / think / speak / done / hello`) | vẽ lại tóc và trang phục, giữ tên class | như bên |
 | Nhận diện | `app/assets/*`, `manifest.webmanifest`, `<title>`, `apple-mobile-web-app-title` | — | — |
 
 ### 3. Phần CHUNG (giữ nguyên — đây là "phương pháp")
@@ -361,4 +362,28 @@ Người dùng yêu cầu: AI vừa là giáo viên, bạn bản xứ, người 
 - Nút **📖 Tra Hanzii** mở đúng trang tra từ đó trên hanzii.net (chỉ là liên kết, không lấy dữ liệu của họ). Nút **✨ Giải nghĩa kỹ (AI)** (khi có khóa): mục từ gồm âm Hán Việt, từ loại, các nghĩa, 2 ví dụ, lượng từ, từ gần nghĩa, lưu ý.
 - Giới hạn: từ ngoài HSK 1–5 chỉ có dịch máy/AI; âm Hán Việt chỉ có qua AI. Hướng mở rộng đã tìm hiểu: CVDICT (github.com/ph0ngp/CVDICT, 122.000 từ Trung–Việt, CC BY-SA 4.0, dịch từ CC-CEDICT bằng AI có rà tay) — CHƯA tải, chờ người dùng đồng ý.
 - Người dùng muốn trợ lý "tự lấy API": không làm được (tạo tài khoản, nhập thanh toán, dán khóa là việc của chủ tài khoản). Phiên bản `?v=42`.
+
+## Phiên 2026-12-22 (5) — Từ điển mở rộng, màn hình AI gọn với nhân vật chibi, rà UI điện thoại
+Phản hồi của người học: màn AI "rối, nhiều bước, nhiều mục, khó bấm"; muốn một nhân vật chibi để nói chuyện như với bạn; chữ hiện bên dưới, không phải khung tin nhắn. Thông báo chuỗi "vướng, không dời được, không tắt được".
+
+**Nguyên tắc giao diện rút ra (áp dụng cho mọi bản nhân bản):**
+- Mỗi màn hình một việc chính, một nút chính to. Việc phụ gom thành hàng biểu tượng; tùy chỉnh gom vào một bảng ⚙️.
+- Không có màn "chuẩn bị" riêng: chạm lựa chọn là vào học luôn (tối đa 2 lần chạm để bắt đầu nói).
+- Vật nổi (thông báo, bong bóng) phải tự ẩn hẳn, chạm là tắt, và không che nút. Bong bóng 💬 kéo dời được, nhớ vị trí (`S.fbPos`).
+- Vùng chạm tối thiểu khoảng 40px; ô nhập chữ ≥16px (iPhone tự phóng to trang nếu nhỏ hơn).
+
+**Màn Trợ lý AI (`companion.js`, `companion.css`):**
+- Màn chính: chibi vẫy tay + nút "🎙 Nói chuyện ngay" (vào trò chuyện tự do luôn) + 5 biểu tượng kiểu luyện + một dòng gợi ý hôm nay + ⚙️.
+- `setup(mode, preset)`: tự do / phản xạ vào thẳng; kiểu khác mở tấm chọn nhanh (`A.modal`, class `c-sheet`), chạm một lựa chọn là `start()`.
+- Phòng trò chuyện: chibi ở giữa đổi trạng thái theo `setPhase()`; lời cô là phụ đề ở `#c-sub` (chữ Hán to, pinyin, nghĩa, sửa lỗi), câu của người học là dòng nhỏ "Bạn nói" ở `#c-you` phía trên. `addMsg()` đẩy câu cũ vào 📜 (`#c-log`) theo thứ tự `data-n`. Phụ đề hiện ngay khi AI stream xong dòng `ZH:` (không đợi cả câu trả lời).
+- Hàng điều khiển chỉ còn 3 nút: 🙋 Bí rồi · micro · 🔁 Nghe lại. Thanh trên: ✕ Xong · 📜 · ⚙️ (⌨️ gõ phím hiện trên máy tính; trên điện thoại nằm trong ⚙️).
+- `openOpts()`: một bảng cài đặt dùng chung (rảnh tay, luyện nghe, ngắt lời, tốc độ, thời gian chờ, kiểu nhận giọng, khóa AI), mở được cả khi đang nói.
+
+**Từ điển mở rộng:** `data/dict.txt` (118.000 mục từ CVDICT, CC BY-SA 4.0, ghi nguồn trong `data/SOURCES.md` và ngay dưới kết quả). Tải một lần khi tra lần đầu (nén khoảng 3,2 MB). Thứ tự tin cậy khi hiển thị: kho HSK đã rà → dịch máy (với từ ngoài kho và cả câu) → từ điển mở rộng → AI. Lý do: tra ngược Việt → Trung trong từ điển lớn chỉ xếp hạng theo quy tắc (ví dụ "ăn cơm" ra 干饭 trước), còn Google thường chọn từ thông dụng. Thêm "Câu mẫu trong bài học" (tìm cụm đang tra trong câu ví dụ của kho từ) và pinyin dự phòng từ từ điển.
+
+**Sửa khác:** thông báo nổi (`#toast`) trước đây chỉ trượt xuống 120px nên trên điện thoại vẫn ló ra đè thanh dưới → nay ẩn hẳn, chạm để tắt, trên điện thoại hiện ở trên cùng. Bảng khóa AI ở trang Luyện nói nhanh tràn ngang trên điện thoại → đã sửa. Dải bước của buổi học tự cuộn tới bước đang học.
+
+**Cách rà UI đã dùng (nên lặp lại sau mỗi lần đổi giao diện):** ở cỡ 375×812, đi qua mọi trang và mọi bước của buổi học, đo bằng script: phần tử tràn khỏi chiều ngang, nút cao/rộng dưới 38px. Phiên bản `?v=50`.
+
+**Chưa kiểm được:** micro thật, hiệu ứng động của chibi (khung thử bật chế độ giảm chuyển động), hội thoại Claude với khóa thật.
 

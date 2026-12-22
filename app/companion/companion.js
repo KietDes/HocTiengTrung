@@ -1,5 +1,7 @@
-/* AI Chinese Companion · trang "Trợ lý AI" (#ai): 6 chế độ, hội thoại giọng nói, báo cáo cuối buổi.
-   Hội thoại (Tự do / Cô giáo / Đóng vai): AI trả lời dạng stream, câu nào xong thì đọc ngay.
+/* AI Chinese Companion · trang "Trợ lý AI" (#ai): nói chuyện với nhân vật chibi cô Vương, báo cáo cuối buổi.
+   Giao diện: MỘT nút để nói ngay; nhân vật ở giữa đổi nét mặt theo trạng thái (nghe / nghĩ / nói); lời cô hiện như PHỤ ĐỀ bên dưới
+   (không phải khung tin nhắn); toàn bộ đoạn hội thoại nằm trong 📜; mọi tùy chỉnh gom vào ⚙️.
+   Hội thoại (Tự do / Cô giáo / Đóng vai): AI trả lời dạng stream, câu nào xong thì đọc ngay và hiện phụ đề ngay.
    Bài có kịch bản (Phát âm / Phản xạ / HSK): ứng dụng chấm bằng số đo thật, AI tạo đề và nhận xét. */
 (() => {
   'use strict';
@@ -11,107 +13,173 @@
   // Im lặng bao lâu thì coi là bạn đã nói xong (giây). Chạm nút để gửi ngay không cần chờ.
   const PAUSES = [2, 3, 5, 8];
   const pause = () => S.comp.pause ?? 5;
-  addEventListener('hashchange', () => { token++; V.stopHear(); stopBarge(); clearInterval(clock); });
+  addEventListener('hashchange', () => { token++; V.stopHear(); stopBarge(); clearInterval(clock); document.body.classList.remove('in-room'); });
 
-  /* ---------- Màn chọn chế độ ---------- */
+  /* ---------- Nhân vật chibi cô Vương (SVG tự vẽ, đổi trạng thái bằng class: idle | wait | listen | vi | think | speak | done | hello) ----------
+     Nhân bản sang ngôn ngữ khác: đổi kiểu tóc / trang phục / màu ở đây, giữ nguyên tên class để hiệu ứng vẫn chạy. */
+  const chibi = () => `<svg class="chibi" viewBox="0 0 200 232" aria-hidden="true">
+    <ellipse cx="100" cy="224" rx="44" ry="6" fill="rgba(0,0,0,.13)"/>
+    <g class="ch-body">
+      <rect x="83" y="194" width="12" height="22" rx="6" fill="#ffe0c7"/><rect x="105" y="194" width="12" height="22" rx="6" fill="#ffe0c7"/>
+      <ellipse cx="87" cy="218" rx="11" ry="6" fill="#12305f"/><ellipse cx="113" cy="218" rx="11" ry="6" fill="#12305f"/>
+      <path d="M74 150 Q100 138 126 150 L137 199 Q100 211 63 199 Z" fill="#0a6cf0"/>
+      <path d="M63 199 Q100 211 137 199 L136 193 Q100 204 64 193 Z" fill="#ffc400"/>
+      <path d="M87 145 L100 159 L113 145 Q100 140 87 145Z" fill="#fff"/>
+      <path d="M100 159 Q108 166 104 176" stroke="#ffc400" stroke-width="2.5" fill="none" stroke-linecap="round"/><circle cx="104" cy="177" r="3.2" fill="#ffc400"/>
+      <g class="ch-arm-l"><path d="M79 158 Q60 164 55 181" stroke="#0a6cf0" stroke-width="13" stroke-linecap="round" fill="none"/><circle cx="54" cy="185" r="7.5" fill="#ffe0c7"/></g>
+      <g class="ch-arm-r"><path d="M121 158 Q140 164 145 181" stroke="#0a6cf0" stroke-width="13" stroke-linecap="round" fill="none"/><circle cx="146" cy="185" r="7.5" fill="#ffe0c7"/></g>
+    </g>
+    <g class="ch-head">
+      <circle cx="44" cy="38" r="21" fill="#2b2233"/><circle cx="156" cy="38" r="21" fill="#2b2233"/>
+      <ellipse cx="100" cy="86" rx="67" ry="62" fill="#2b2233"/>
+      <path d="M52 50 l-13 4 l9 9 z" fill="#ff5a5f"/><path d="M148 50 l13 4 l-9 9 z" fill="#ff5a5f"/><circle cx="55" cy="52" r="5.5" fill="#ff5a5f"/><circle cx="145" cy="52" r="5.5" fill="#ff5a5f"/>
+      <ellipse cx="100" cy="94" rx="56" ry="50" fill="#ffe0c7"/>
+      <path d="M43 92 Q44 40 100 36 Q156 40 157 92 Q146 64 122 58 Q116 72 98 76 Q100 66 94 58 Q62 62 43 92Z" fill="#2b2233"/>
+      <g class="ch-eyes"><ellipse cx="77" cy="100" rx="9" ry="12" fill="#2b2233"/><circle cx="80.5" cy="95" r="3.6" fill="#fff"/><circle cx="74" cy="104" r="1.8" fill="#fff"/><ellipse cx="123" cy="100" rx="9" ry="12" fill="#2b2233"/><circle cx="126.5" cy="95" r="3.6" fill="#fff"/><circle cx="120" cy="104" r="1.8" fill="#fff"/></g>
+      <g class="ch-happy" fill="none" stroke="#2b2233" stroke-width="4.5" stroke-linecap="round"><path d="M67 103 Q77 90 87 103"/><path d="M113 103 Q123 90 133 103"/></g>
+      <ellipse cx="62" cy="116" rx="9" ry="5" fill="#ff9aa2" opacity=".65"/><ellipse cx="138" cy="116" rx="9" ry="5" fill="#ff9aa2" opacity=".65"/>
+      <path class="ch-smile" d="M90 119 Q100 129 110 119" stroke="#b5475a" stroke-width="3.6" fill="none" stroke-linecap="round"/>
+      <ellipse class="ch-talk" cx="100" cy="122" rx="8.5" ry="6.5" fill="#b5475a"/>
+      <ellipse class="ch-oh" cx="100" cy="122" rx="4.5" ry="4.5" fill="#b5475a"/>
+    </g>
+    <g class="ch-think" fill="#fff" stroke="#c9d6ea" stroke-width="2"><circle cx="160" cy="62" r="4"/><circle cx="171" cy="48" r="6"/><ellipse cx="176" cy="24" rx="20" ry="14"/><g stroke="none" fill="#0a6cf0"><circle cx="167" cy="24" r="3"/><circle cx="176" cy="24" r="3"/><circle cx="185" cy="24" r="3"/></g></g>
+    <g class="ch-wave" fill="none" stroke="#0f9d58" stroke-width="4" stroke-linecap="round"><path d="M166 104 q8 12 0 24"/><path d="M177 96 q13 20 0 40"/></g>
+    <g class="ch-ear" fill="none" stroke="#ff5a5f" stroke-width="4" stroke-linecap="round"><path d="M34 104 q-8 12 0 24"/><path d="M23 96 q-13 20 0 40"/></g>
+  </svg>`;
+  A.chibi = chibi;
+
+  /* ---------- Màn chính: một nút để nói ngay ---------- */
+  const SHORT = { teacher: 'Học với cô', roleplay: 'Đóng vai', pron: 'Phát âm', quick: 'Phản xạ', hsk: 'Thi nói HSK' };
   A.pages.ai = {
     title: 'Trợ lý AI',
     render(view) {
-      token++; clearInterval(clock);
-      const nx = B.nextLesson(), m = B.mem(), eng = V.engine();
-      const aiOn = !!S.ai.key;
-      view.innerHTML = `<div class="page-head"><h2>🤖 Trợ lý AI · cô Vương</h2>
-        <p class="muted small">${aiOn ? `AI: <b>${esc(A.aiLabel(S.ai))}</b>${S.ai.backup?.key ? ` · dự phòng ${esc(A.aiLabel(S.ai.backup))}` : ''}` : '<b class="bad">Chưa bật AI</b> — chỉ dùng được Phát âm, Phản xạ, HSK (đề có sẵn) và trò chuyện bằng câu hỏi có sẵn'} · Nhận giọng: <b>${eng === 'whisper' ? 'Whisper' : eng === 'browser' ? 'trình duyệt' : 'không có — gõ phím'}</b> · Trình độ ước lượng HSK ${m.levelEst.toFixed(1)} · Độ khó ${m.diff}/5</p></div>
-        ${!m.placedAt ? `<div class="card pad c-banner"><div><b>🧭 Kiểm tra trình độ đầu vào (khoảng 6 phút)</b><p class="small muted">Từ vựng, nghe hiểu và đọc to. Kết quả dùng để đặt cấp HSK và độ khó cho cô giáo AI.</p></div><a class="btn" href="#progress" id="c-place">Làm bài kiểm tra</a></div>` : ''}
-        <details class="card pad talk-key" ${aiOn ? '' : 'open'}><summary><b>${aiOn ? '⚙️ Khóa AI và model' : '⚡ Bật AI: dán khóa Claude (hiểu tốt nhất) hoặc Groq (miễn phí)'}</b></summary><div id="c-ai"></div></details>
-        <div class="card pad c-next"><span class="muted small">BÀI ĐỀ XUẤT TIẾP THEO</span><div class="c-next-row"><div><b>${MODES[nx.mode].icon} ${MODES[nx.mode].name}${nx.topic ? ` · ${esc(SCEN[nx.topic]?.name || nx.topic)}` : ''}</b><p class="small muted">${esc(nx.why || '')}</p></div><button class="btn" id="c-go-next">Bắt đầu</button></div></div>
-        <div class="c-modes">${Object.entries(MODES).map(([k, x]) => `<button class="card c-mode" data-mode="${k}"><span class="c-ic">${x.icon}</span><b>${x.name}</b><small class="muted">${x.sub}</small></button>`).join('')}</div>
-        <p class="small muted center">Cách nói cũ (một nút, câu hỏi có sẵn) vẫn ở <a href="#talk">Luyện nói nhanh</a>.</p>`;
+      token++; clearInterval(clock); document.body.classList.remove('in-room');
+      const nx = B.nextLesson(), m = B.mem(), aiOn = !!S.ai.key, name = m.profile?.name || '';
+      const sugg = nx.mode !== 'free' && MODES[nx.mode];
+      view.innerHTML = `<div class="c-home">
+        <div class="card c-hero">
+          <div class="chibi-wrap hello">${chibi()}</div>
+          <h2>Chào ${esc(name || 'bạn')}! Mình nói chuyện nhé?</h2>
+          <p class="muted small">${aiOn ? 'Bạn nói — cô Vương nghe, trả lời bằng giọng nói và sửa lỗi nhẹ nhàng.' : 'Chưa bật AI: cô hỏi bằng bộ câu có sẵn.'}</p>
+          <button class="btn big c-talk" id="c-talk">🎙 Nói chuyện ngay</button>
+          ${aiOn ? '' : '<button class="link" id="c-key">⚡ Bật AI để cô trả lời theo ý bạn (miễn phí với Groq)</button>'}
+        </div>
+        <div class="c-quick">${Object.keys(SHORT).map(k => `<button class="c-q" data-mode="${k}" title="${esc(MODES[k].sub)}"><span>${MODES[k].icon}</span><b>${SHORT[k]}</b></button>`).join('')}</div>
+        ${sugg ? `<button class="card c-sugg" id="c-go-next"><span class="c-sugg-ic">${sugg.icon}</span><span><span class="muted small">GỢI Ý HÔM NAY</span><br><b>${SHORT[nx.mode] || sugg.name}${nx.topic ? ` · ${esc(SCEN[nx.topic]?.name || nx.topic)}` : ''}</b>${nx.why ? `<br><span class="small muted">${esc(nx.why)}</span>` : ''}</span><span class="c-sugg-go">▶</span></button>` : ''}
+        <div class="c-foot small"><button class="link" id="c-opts">⚙️ Cài đặt trò chuyện</button>${!m.placedAt ? '<a href="#progress">🧭 Kiểm tra trình độ</a>' : `<span class="muted">Trình độ ước lượng HSK ${m.levelEst.toFixed(1)}</span>`}</div>
+      </div>`;
+      $('#c-talk').onclick = () => setup('free');
       view.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => setup(b.dataset.mode));
-      $('#c-go-next').onclick = () => setup(nx.mode, nx.topic);
-      A.aiPanel($('#c-ai'), () => A.go('ai'));
+      if (sugg) $('#c-go-next').onclick = () => setup(nx.mode, nx.topic);
+      $('#c-opts').onclick = () => openOpts();
+      if ($('#c-key')) $('#c-key').onclick = () => openOpts(true);
     },
   };
 
-  /* ---------- Màn chuẩn bị theo chế độ ---------- */
-  const TOPICS = ['Giới thiệu bản thân', 'Công việc của tôi', 'Cuối tuần', 'Ăn uống', 'Du lịch', 'Gia đình', 'Mua sắm', 'Sức khỏe, thể thao', 'Mạng xã hội, video', 'Kế hoạch năm tới'];
-  const FOCUS = ['Từ vựng theo chủ đề công việc', 'Một mẫu ngữ pháp HSK ' + S.level, 'Lượng từ hay dùng', 'Phân biệt 了 / 过 / 着', 'Bổ ngữ kết quả', 'Cách nói lịch sự khi làm việc'];
-  function setup(mode, preset) {
-    const view = $('#view'), x = MODES[mode], needAI = ['teacher', 'roleplay'].includes(mode) && !S.ai.key;
-    S.comp.mode = mode; save();
-    const errs = B.topErrors(3);
-    let body = '';
-    if (mode === 'free') body = `<p>Chọn chủ đề hoặc tự gõ — cô sẽ đi theo bạn.</p><div class="chips">${TOPICS.map(t => `<button class="chip" data-topic="${esc(t)}">${t}</button>`).join('')}</div>`;
-    if (mode === 'teacher') body = `<p>Hôm nay học gì? Chọn hoặc gõ câu hỏi bất kỳ ("phân biệt 想 và 要", "cách nói giá cả"…).</p><div class="chips">${errs.length ? `<button class="chip on" data-topic="${esc('Sửa các lỗi tôi hay mắc: ' + errs.map(e => e.right).join(' / '))}">🔁 Lỗi tôi hay mắc (${errs.length})</button>` : ''}${FOCUS.map(t => `<button class="chip" data-topic="${esc(t)}">${t}</button>`).join('')}</div>`;
-    if (mode === 'roleplay') body = `<p>Chọn tình huống. Cô đóng vai, bạn hoàn thành nhiệm vụ.</p><div class="c-scen">${Object.entries(SCEN).map(([k, s]) => `<button class="card c-sc ${preset === k ? 'on' : ''}" data-topic="${k}"><b>${s.name}</b><small class="muted">Nhiệm vụ: ${s.goal}</small></button>`).join('')}</div>`;
-    if (mode === 'pron') body = `<p>Đọc to từng câu. Máy chấm từng chữ, chỉ ra chữ sai thanh điệu, sai phụ âm đầu hay vần. Nên dùng Chrome/Edge (nhận giọng của trình duyệt chấm sát hơn).</p><div class="chips">${['Từ đang học', 'Câu ví dụ HSK ' + S.level, 'Âm tôi hay sai'].map((t, i) => `<button class="chip ${i ? '' : 'on'}" data-topic="${t}">${t}</button>`).join('')}</div>`;
-    if (mode === 'quick') body = `<p>10 câu hỏi ngắn. Nghe xong trả lời ngay trong <b>8 giây</b> — không cần hoàn hảo, cần nhanh. Cuối buổi có chấm độ trôi chảy và thời gian phản hồi.</p>`;
-    if (mode === 'hsk') body = `<p>Mô phỏng thi nói (HSKK): <b>Phần 1</b> nghe và nhắc lại câu · <b>Phần 2</b> nghe câu hỏi và trả lời · <b>Phần 3</b> (từ HSK 3) nói về một chủ đề. Câu hỏi bị che chữ để luyện nghe.</p><div class="chips">${[1, 2, 3, 4, 5, 6].map(l => `<button class="chip ${l === Math.min(6, Math.round(B.mem().levelEst)) ? 'on' : ''}" data-topic="${l}">HSK ${l}</button>`).join('')}</div>`;
-    view.innerHTML = `<div class="card pad c-setup"><button class="link" id="c-back">← Chọn chế độ khác</button>
-      <h2>${x.icon} ${x.name}</h2><p class="muted">${x.sub}</p>${body}
-      ${['free', 'teacher'].includes(mode) ? `<input class="input" id="c-topic" placeholder="${mode === 'free' ? 'Hoặc gõ chủ đề bạn muốn nói…' : 'Hoặc gõ điều bạn muốn học…'}">` : ''}
-      ${needAI ? `<p class="bad"><b>Chế độ này cần AI.</b> Quay lại trang Trợ lý AI để dán khóa Groq miễn phí.</p>` : ''}
+  /* ---------- ⚙️ Cài đặt trò chuyện (một bảng duy nhất, mở được cả khi đang nói) ---------- */
+  function openOpts(keyOpen) {
+    const eng = V.engine();
+    const box = A.modal(`<h3>⚙️ Cài đặt trò chuyện</h3>
       <div class="c-opts">
-        <label><input type="checkbox" id="o-auto" ${S.talk.auto ? 'checked' : ''}> Rảnh tay: cô nói xong tự bật micro</label>
-        <label><input type="checkbox" id="o-hide" ${S.comp.hide ? 'checked' : ''}> Luyện nghe: che chữ, chạm mới hiện</label>
-        <label><input type="checkbox" id="o-barge" ${S.comp.barge ? 'checked' : ''} ${V.canRecord ? '' : 'disabled'}> Ngắt lời bằng giọng nói (cần tai nghe)</label>
-        <label>Tốc độ cô nói <input type="range" id="o-rate" min="0.6" max="1.2" step="0.05" value="${rate()}"> <b id="o-rate-v">${rate()}×</b></label>
-        <label>Chờ bạn nói xong <select id="o-pause">${PAUSES.map(v => `<option value="${v}" ${v === pause() ? 'selected' : ''}>im lặng ${v} giây mới gửi</option>`).join('')}</select></label>
-        <label>Nhận giọng <select id="o-stt"><option value="auto">Tự động</option><option value="browser" ${A.hasMic ? '' : 'disabled'}>Trình duyệt (nhanh, có chữ tạm)</option><option value="whisper" ${V.whisperReady() ? '' : 'disabled'}>Whisper (chính xác, chạy cả iPhone)</option></select></label>
+        <label class="c-opt"><input type="checkbox" id="o-auto" ${S.talk.auto ? 'checked' : ''}><span><b>Rảnh tay</b><small>Cô nói xong tự bật micro, không cần chạm</small></span></label>
+        <label class="c-opt"><input type="checkbox" id="o-hide" ${S.comp.hide ? 'checked' : ''}><span><b>Luyện nghe</b><small>Che chữ phụ đề, chạm mới hiện</small></span></label>
+        <label class="c-opt"><input type="checkbox" id="o-barge" ${S.comp.barge ? 'checked' : ''} ${V.canRecord ? '' : 'disabled'}><span><b>Ngắt lời bằng giọng nói</b><small>Cần đeo tai nghe</small></span></label>
+        <div class="c-opt col"><b>Tốc độ cô nói</b><div class="seg" id="o-rate">${[0.6, 0.75, 0.9, 1, 1.15].map(v => `<button data-v="${v}" class="${Math.abs(v - rate()) < 0.01 ? 'on' : ''}">${v}×</button>`).join('')}</div></div>
+        <div class="c-opt col"><b>Cô chờ bạn im lặng bao lâu rồi mới trả lời</b><div class="seg" id="o-pause">${PAUSES.map(v => `<button data-v="${v}" class="${v === pause() ? 'on' : ''}">${v} giây</button>`).join('')}</div></div>
+        <div class="c-opt col"><b>Nhận giọng nói</b><select id="o-stt" class="input"><option value="auto">Tự động (đang dùng: ${eng === 'whisper' ? 'Whisper' : eng === 'browser' ? 'trình duyệt' : 'không có — gõ phím'})</option><option value="browser" ${A.hasMic ? '' : 'disabled'}>Trình duyệt (nhanh, có chữ tạm)</option><option value="whisper" ${V.whisperReady() ? '' : 'disabled'}>Whisper (chính xác, chạy cả iPhone)</option></select></div>
       </div>
-      <div class="row"><button class="btn big" id="c-start" ${needAI ? 'disabled' : ''}>▶ Bắt đầu</button></div></div>`;
-    $('#o-stt').value = S.comp.stt;
-    let topic = preset || (mode === 'pron' ? 'Từ đang học' : mode === 'hsk' ? String(Math.min(6, Math.round(B.mem().levelEst))) : mode === 'teacher' && errs.length ? 'Sửa các lỗi tôi hay mắc: ' + errs.map(e => e.right).join(' / ') : '');
-    view.querySelectorAll('[data-topic]').forEach(b => b.onclick = () => { view.querySelectorAll('[data-topic]').forEach(c => c.classList.remove('on')); b.classList.add('on'); topic = b.dataset.topic; if ($('#c-topic')) $('#c-topic').value = ''; });
-    $('#c-back').onclick = () => A.go('ai');
-    $('#o-auto').onchange = e => { S.talk.auto = e.target.checked; save(); };
-    $('#o-hide').onchange = e => { S.comp.hide = e.target.checked; save(); };
-    $('#o-barge').onchange = e => { S.comp.barge = e.target.checked; save(); };
-    $('#o-rate').oninput = e => { S.comp.rate = +e.target.value; $('#o-rate-v').textContent = S.comp.rate + '×'; save(); };
-    $('#o-stt').onchange = e => { S.comp.stt = e.target.value; save(); };
-    $('#o-pause').onchange = e => { S.comp.pause = +e.target.value; save(); };
-    $('#c-start').onclick = () => { const typed = $('#c-topic')?.value.trim(); start(mode, typed || topic); };
+      ${$('#c-stage') ? '<div class="row"><button class="btn ghost" id="o-type">⌨️ Gõ phím thay vì nói</button></div>' : ''}
+      <details class="c-keybox" ${keyOpen || !S.ai.key ? 'open' : ''}><summary><b>${S.ai.key ? `AI đang dùng: ${esc(A.aiLabel(S.ai))}` : '⚡ Bật AI: dán khóa Claude hoặc Groq (miễn phí)'}</b></summary><div id="c-ai"></div></details>`, 'c-sheet');
+    box.querySelector('#o-stt').value = S.comp.stt;
+    if (box.querySelector('#o-type')) box.querySelector('#o-type').onclick = () => { A.closeModal(); if ($('#c-typerow')?.hidden) $('#c-type').click(); else $('#c-text')?.focus(); };
+    box.querySelector('#o-auto').onchange = e => { S.talk.auto = e.target.checked; save(); };
+    box.querySelector('#o-hide').onchange = e => { S.comp.hide = e.target.checked; save(); };
+    box.querySelector('#o-barge').onchange = e => { S.comp.barge = e.target.checked; save(); };
+    box.querySelector('#o-stt').onchange = e => { S.comp.stt = e.target.value; save(); };
+    const seg = (id, set) => box.querySelectorAll(`#${id} button`).forEach(b => b.onclick = () => { box.querySelectorAll(`#${id} button`).forEach(c => c.classList.toggle('on', c === b)); set(+b.dataset.v); save(); });
+    seg('o-rate', v => S.comp.rate = v); seg('o-pause', v => S.comp.pause = v);
+    A.aiPanel(box.querySelector('#c-ai'), () => { A.closeModal(); if (!$('#c-stage')) A.go('ai'); });
   }
 
-  /* ---------- Khung hội thoại ---------- */
-  const PH = { idle: ['▶', 'Bắt đầu'], think: ['', 'Cô đang nghĩ…'], speak: ['', 'Cô đang nói · chạm để ngắt lời'], listen: ['', 'Đang nghe… nói xong thì chạm để gửi'], wait: ['🎤', 'Chạm để nói'], vi: ['🇻🇳', 'Nói tiếng Việt điều bạn muốn nói'], done: ['✓', 'Xong'] };
+  /* ---------- Chọn nhanh nội dung: chạm một lựa chọn là vào nói luôn (không còn màn chuẩn bị riêng) ---------- */
+  const FOCUS = ['Từ vựng theo chủ đề công việc', 'Một mẫu ngữ pháp HSK ' + S.level, 'Lượng từ hay dùng', 'Phân biệt 了 / 过 / 着', 'Bổ ngữ kết quả', 'Cách nói lịch sự khi làm việc'];
+  function setup(mode, preset) {
+    if (!MODES[mode]) mode = 'free';
+    S.comp.mode = mode; save();
+    if (['free', 'quick'].includes(mode) || (preset != null && preset !== '')) return start(mode, preset || '');
+    const x = MODES[mode], needAI = ['teacher', 'roleplay'].includes(mode) && !S.ai.key, errs = B.topErrors(3);
+    if (needAI) { const b = A.modal(`<h3>${x.icon} ${x.name}</h3><p>Kiểu luyện này cần AI để cô trả lời theo ý bạn.</p><div class="row"><button class="btn" id="n-key">⚡ Bật AI (miễn phí với Groq)</button><button class="btn ghost" data-close>Để sau</button></div>`, 'c-sheet'); b.querySelector('#n-key').onclick = () => openOpts(true); return; }
+    const pick = (t, label, cls = '') => `<button class="c-pick ${cls}" data-topic="${esc(t)}">${label}</button>`;
+    let body = '';
+    if (mode === 'teacher') body = `<p class="muted small">Chạm một nội dung để bắt đầu ngay, hoặc gõ điều bạn muốn hỏi.</p><div class="c-picks">${errs.length ? pick('Sửa các lỗi tôi hay mắc: ' + errs.map(e => e.right).join(' / '), `🔁 Lỗi tôi hay mắc (${errs.length})`, 'hot') : ''}${pick('', '✨ Cô chọn giúp')}${FOCUS.map(t => pick(t, t)).join('')}</div>
+      <div class="row c-ask"><input class="input" id="c-topic" placeholder='Ví dụ: phân biệt 想 và 要'><button class="btn" id="c-start">Hỏi cô</button></div>`;
+    if (mode === 'roleplay') body = `<p class="muted small">Chạm một tình huống. Cô đóng vai, bạn hoàn thành nhiệm vụ.</p><div class="c-picks one">${Object.entries(SCEN).map(([k, s]) => pick(k, `<b>${s.name}</b><small>Nhiệm vụ: ${s.goal}</small>`)).join('')}</div>`;
+    if (mode === 'pron') body = `<p class="muted small">Đọc to theo cô. Máy chấm từng chữ, chỉ ra chữ sai thanh điệu, phụ âm đầu hay vần.</p><div class="c-picks">${['Từ đang học', 'Câu ví dụ HSK ' + S.level, 'Âm tôi hay sai'].map(t => pick(t, t)).join('')}</div>`;
+    if (mode === 'hsk') { const est = Math.min(6, Math.max(1, Math.round(B.mem().levelEst))); body = `<p class="muted small">Mô phỏng thi nói (HSKK): nghe và nhắc lại · nghe câu hỏi và trả lời · từ HSK 3 có nói theo chủ đề. Chạm cấp muốn thi.</p><div class="c-picks six">${[1, 2, 3, 4, 5, 6].map(l => pick(String(l), `HSK ${l}`, l === est ? 'hot' : '')).join('')}</div>`; }
+    const box = A.modal(`<h3>${x.icon} ${x.name}</h3>${body}`, 'c-sheet');
+    const go = t => { A.closeModal(); if (location.hash !== '#ai') { location.hash = '#ai'; setTimeout(() => start(mode, t), 60); } else start(mode, t); };
+    box.querySelectorAll('[data-topic]').forEach(b => b.onclick = () => go(b.dataset.topic));
+    if (box.querySelector('#c-start')) { const send = () => go(box.querySelector('#c-topic').value.trim()); box.querySelector('#c-start').onclick = send; box.querySelector('#c-topic').onkeydown = e => { if (e.key === 'Enter') send(); }; }
+  }
+
+  /* ---------- Phòng trò chuyện: nhân vật + phụ đề ---------- */
+  const PH = { idle: ['▶', 'Bắt đầu'], think: ['', 'Cô đang nghĩ…'], speak: ['✋', 'Cô đang nói · chạm để ngắt lời'], listen: ['', 'Đang nghe… nói xong thì chạm để gửi'], wait: ['🎤', 'Chạm để nói'], vi: ['🇻🇳', 'Nói tiếng Việt điều bạn muốn nói'], done: ['✓', 'Xong'] };
   function setPhase(p, msg) {
     phase = p; const o = $('#c-orb'); if (!o) return;
     o.className = 'c-orb ' + p; $('#c-orb-ic').textContent = PH[p][0];
     $('#c-label').textContent = msg || PH[p][1];
+    const c = $('#c-chibi'); if (c) c.className = 'chibi-wrap ' + p;
     if (p !== 'speak') { stopBarge(); stopBarge = () => { }; }
   }
   function frame(mode, topic) {
     const x = MODES[mode];
+    msgN = 0; aiSinceMe = 0;
+    document.body.classList.add('in-room');
     $('#view').innerHTML = `<div class="card c-room">
-      <div class="c-top"><b>${x.icon} ${x.name}</b><span class="muted small">${esc(SCEN[topic]?.name || (mode === 'hsk' ? 'HSK ' + topic : topic || ''))}</span><span class="c-clock small muted" id="c-clock">0:00</span><button class="btn ghost sm" id="c-end">Kết thúc & nhận xét</button></div>
-      <div class="c-log" id="c-log"></div>
-      <div class="c-stage" id="c-stage">
-        <button class="btn ghost sm" id="c-help" title="Không biết nói: nói tiếng Việt">🇻🇳 Bí rồi</button>
-        <div class="c-mid"><button class="c-orb idle" id="c-orb" aria-label="Nút nói"><span class="c-ring"></span><span id="c-orb-ic">▶</span></button><div class="small muted" id="c-label">Bắt đầu</div></div>
-        <div class="c-side"><button class="btn ghost sm" id="c-replay" title="Nghe lại câu cô vừa nói (bấm 2 lần: chậm hơn)">🔁</button><button class="btn ghost sm" id="c-type" title="Gõ phím">⌨️</button><button class="btn ghost sm" id="c-speed" title="Tốc độ cô nói">${rate()}×</button><button class="btn ghost sm" id="c-pause" title="Im lặng bao lâu thì cô coi là bạn đã nói xong">⏳${pause()}s</button></div>
+      <div class="c-top"><button class="btn ghost sm" id="c-end" title="Kết thúc và xem nhận xét">✕ Xong</button><div class="c-title"><b>${x.icon} ${esc(SHORT[mode] || 'Trò chuyện')}</b><span class="muted small">${esc(SCEN[topic]?.name || (mode === 'hsk' ? 'HSK ' + topic : topic || ''))}</span></div><span class="c-clock small muted" id="c-clock">0:00</span>
+        <button class="icon" id="c-type" title="Gõ phím thay vì nói" aria-label="Gõ phím">⌨️</button><button class="icon" id="c-hist-btn" title="Xem lại cả đoạn hội thoại" aria-label="Đoạn hội thoại">📜</button><button class="icon" id="c-opt" title="Cài đặt trò chuyện" aria-label="Cài đặt">⚙️</button></div>
+      <div class="c-scene" id="c-scene">
+        <div class="chibi-wrap idle" id="c-chibi">${chibi()}</div>
+        <div class="c-you" id="c-you"></div>
+        <div class="c-sub" id="c-sub" aria-live="polite"></div>
+        <div class="c-hist" id="c-hist" hidden><div class="c-hist-head"><b>📜 Đoạn hội thoại</b><button class="btn ghost sm" id="c-hist-x">Đóng</button></div><div class="c-log" id="c-log"></div></div>
       </div>
+      <p class="small center" id="c-status"></p>
       <div class="row" id="c-typerow" hidden><input class="input" id="c-text" placeholder="Gõ tiếng Trung — hoặc tiếng Việt nếu bí…" style="flex:1"><button class="btn" id="c-send">Gửi</button></div>
-      <p class="small center" id="c-status"></p></div>`;
+      <div class="c-stage" id="c-stage">
+        <button class="c-act" id="c-help" title="Không biết nói: nói tiếng Việt, cô dạy câu đó"><span>🙋</span>Bí rồi</button>
+        <div class="c-mid"><button class="c-orb idle" id="c-orb" aria-label="Nút nói"><span class="c-ring"></span><span id="c-orb-ic">▶</span></button><div class="small muted" id="c-label">Bắt đầu</div></div>
+        <button class="c-act" id="c-replay" title="Nghe lại câu cô vừa nói (bấm 2 lần: chậm hơn)"><span>🔁</span>Nghe lại</button>
+      </div></div>`;
     const t0 = Date.now(); clock = setInterval(() => { const c = $('#c-clock'); if (c) c.textContent = A.fmt((Date.now() - t0) / 1000); else clearInterval(clock); }, 1000);
     $('#c-end').onclick = () => finish(mode, topic);
     $('#c-replay').onclick = () => { if (!lastZh) return; replayN++; A.speak(lastZh, replayN > 1 ? Math.max(0.6, rate() - 0.2) : rate()); setTimeout(() => replayN = 0, 4000); };
-    $('#c-speed').onclick = () => { const L = [0.6, 0.75, 0.9, 1, 1.15]; S.comp.rate = L[(L.findIndex(v => v >= rate() - 0.01) + 1) % L.length]; save(); $('#c-speed').textContent = S.comp.rate + '×'; A.toast('Tốc độ cô nói: ' + S.comp.rate + '×', 1200); };
-    $('#c-pause').onclick = () => { S.comp.pause = PAUSES[(PAUSES.indexOf(pause()) + 1) % PAUSES.length]; save(); $('#c-pause').textContent = '⏳' + S.comp.pause + 's'; A.toast(`Cô chờ bạn im lặng ${S.comp.pause} giây mới trả lời (chạm nút để gửi ngay).`, 2200); };
+    $('#c-opt').onclick = () => openOpts();
+    const showHist = on => { // 📜 gồm cả các câu đang hiện trên sân khấu (bản sao tạm, xóa khi đóng)
+      const l = $('#c-log'); l.querySelectorAll('.tmp').forEach(x => x.remove()); $('#c-hist').hidden = !on; if (!on) return;
+      [...$('#c-you').children, ...$('#c-sub').children].filter(x => !x.classList.contains('typing')).sort((a, b) => a.dataset.n - b.dataset.n).forEach(x => { const c = x.cloneNode(true); c.classList.add('tmp'); c.classList.remove('veil'); l.appendChild(c); });
+      l.scrollTop = l.scrollHeight;
+    };
+    $('#c-hist-btn').onclick = () => showHist($('#c-hist').hidden); $('#c-hist-x').onclick = () => showHist(false);
     $('#c-type').onclick = () => { const r = $('#c-typerow'); r.hidden = !r.hidden; if (!r.hidden) { V.stopHear(); token++; setPhase('wait', 'Gõ bên dưới'); $('#c-text').focus(); } };
     $('#c-text').onkeydown = e => { if (e.key === 'Enter') $('#c-send').click(); };
   }
   const status = h => { const s = $('#c-status'); if (s) s.innerHTML = h; };
 
+  /* Phụ đề: câu mới nhất của cô nằm ở #c-sub, câu mới nhất của bạn ở #c-you (phía trên, chữ nhỏ). Câu cũ chuyển vào 📜 theo đúng thứ tự (data-n). */
+  let msgN = 0, aiSinceMe = 0;
+  function toLog(el) { const log = $('#c-log'); if (!log) return; if (!el.innerHTML.trim() || el.classList.contains('typing')) return el.remove(); el.classList.remove('veil'); const nx = [...log.children].find(c => +c.dataset.n > +el.dataset.n); log.insertBefore(el, nx || null); }
   function addMsg(role, o = {}) {
-    const log = $('#c-log'); if (!log) return document.createElement('div');
-    const d = document.createElement('div'); d.className = 'msg ' + role + (role === 'ai' && S.comp.hide && o.zh ? ' veil' : '');
+    const slot = $(role === 'me' ? '#c-you' : '#c-sub'); if (!slot) return document.createElement('div');
+    const d = document.createElement('div'); d.dataset.n = ++msgN; d.className = 'msg ' + role + (role === 'ai' && S.comp.hide && o.zh ? ' veil' : '');
     if (role === 'me') d.innerHTML = o.html || `<div class="han">${esc(o.zh)}</div>${o.note ? `<div class="small muted">${o.note}</div>` : ''}`;
     else d.innerHTML = `${o.explain || o.help ? `<div class="help">🇻🇳 ${esc(o.explain || o.help)}</div>` : ''}${o.zh ? `<div class="han zh">${esc(o.zh)}</div>` : ''}${o.py ? `<div class="py">${esc(o.py)}</div>` : ''}${o.vi ? `<div class="vi muted">${esc(o.vi)}</div>` : ''}${o.fix ? `<div class="fix">✏️ ${esc(o.fix)}</div>` : ''}${o.natural ? `<div class="nat">🌿 Người bản xứ hay nói: ${esc(o.natural)}</div>` : ''}${o.news?.length ? `<div class="chips">${o.news.map(w => `<button class="chip sm" data-say="${esc(w[0])}"><span class="han">${esc(w[0])}</span> ${esc(w[1] || '')} · ${esc(w[2] || '')} <span class="good">＋</span></button>`).join('')}</div>` : ''}${o.done ? `<div class="good"><b>🎯 ${esc(o.done)}</b></div>` : ''}${o.note ? `<div class="small muted">${o.note}</div>` : ''}`;
     if (role === 'ai') d.onclick = e => { const c = e.target.closest('[data-say]'); if (c) return A.speak(c.dataset.say, rate()); if (d.classList.contains('veil')) return d.classList.remove('veil'); if (o.zh) A.speak(o.zh, rate()); };
-    log.appendChild(d); log.scrollTop = log.scrollHeight; return d;
+    [...slot.children].forEach(toLog);
+    if (role === 'me') aiSinceMe = 0; else if (!o._typing && ++aiSinceMe >= 2) [...$('#c-you').children].forEach(toLog); // câu bạn nói chỉ ở lại cho tới khi cô đáp xong
+    slot.appendChild(d); slot.scrollTop = 0; return d;
   }
-  const typing = () => { const d = addMsg('ai'); d.classList.add('typing'); d.classList.remove('veil'); d.innerHTML = '<i></i><i></i><i></i>'; d.onclick = null; return d; };
+  const typing = () => { const d = addMsg('ai', { _typing: true }); d.classList.add('typing'); d.classList.remove('veil'); d.innerHTML = '<i></i><i></i><i></i>'; d.onclick = null; return d; };
   function say(text, t, lang, r) {
     if (!text) return sayQ;
     if (lang !== 'vi') lastZh = text;
@@ -145,7 +213,7 @@
           : `(BẮT ĐẦU) Mô tả bối cảnh và nhiệm vụ trong EXPLAIN, rồi nhân vật nói câu đầu tiên.`;
       return aiTurn(open, t);
     }
-    $('#c-help').style.visibility = 'hidden';
+    $('#c-help').classList.add('off');
     if (mode === 'pron') return runPron(topic, t);
     if (mode === 'quick') return runQuick(t);
     if (mode === 'hsk') return runHsk(+topic || S.level, t);
@@ -168,7 +236,14 @@
             for (const k of ['EXPLAIN', 'ZH']) {
               if (spoken.has(k)) continue;
               const m = p.match(new RegExp(`(?:^|\\n)\\s*[*#-]*\\s*${k}\\s*\\**\\s*[:：]\\s*([^\\n]+)\\n`, 'i'));
-              if (m) { spoken.add(k); if (dots.isConnected) dots.classList.add('early'); say(m[1].replace(/\*\*/g, '').trim(), t, k === 'EXPLAIN' ? 'vi' : 'zh'); }
+              if (m) {
+                const line = m[1].replace(/\*\*/g, '').trim(); spoken.add(k);
+                if (dots.isConnected) { // phụ đề hiện ngay khi cô bắt đầu nói câu đó (không đợi cả câu trả lời)
+                  if (!dots.classList.contains('early')) { dots.classList.remove('typing'); dots.classList.add('early'); dots.innerHTML = ''; }
+                  dots.insertAdjacentHTML('beforeend', k === 'EXPLAIN' ? `<div class="help">🇻🇳 ${esc(line)}</div>` : `<div class="han zh${S.comp.hide ? ' blur' : ''}">${esc(line)}</div>`);
+                }
+                say(line, t, k === 'EXPLAIN' ? 'vi' : 'zh');
+              }
             }
           },
         });
@@ -215,13 +290,13 @@
     return new Promise(res => typedWait = v => { typedWait = null; res(alive(t) ? { text: v, ms: Math.round(performance.now() - t0) } : null); });
   }
   async function hearTurn(t, label, opt = {}) {
-    if (micDead) return typed(t, (label || 'Trả lời') + ' — gõ bên dưới' + (opt.lang === 'vi' ? ' (tiếng Việt)' : ''));
+    if (micDead) { status(''); return typed(t, (label || 'Trả lời') + ' — gõ bên dưới' + (opt.lang === 'vi' ? ' (tiếng Việt)' : '')); }
     setPhase(opt.lang === 'vi' ? 'vi' : 'listen', label);
     const base = $('#c-label')?.textContent;
     const r = await V.hear({
       silence: opt.pron ? 3000 : pause() * 1000, ...opt,
       onPartial: p => status(`<span class="han">${esc(p)}</span>`),
-      onLevel: v => { const o = $('#c-orb'); if (o) o.style.setProperty('--lv', v.toFixed(2)); },
+      onLevel: v => { const o = $('#c-orb'); if (o) o.style.setProperty('--lv', v.toFixed(2)); $('#c-chibi')?.style.setProperty('--lv', v.toFixed(2)); },
       onWait: ms => { const l = $('#c-label'); if (l && alive(t)) l.textContent = ms == null ? base : `Gửi sau ${Math.max(1, Math.ceil(ms / 1000))}s… chạm để gửi ngay`; $('#c-orb')?.classList.toggle('waiting', ms != null); },
     });
     $('#c-orb')?.classList.remove('waiting');
@@ -435,10 +510,10 @@
 
   /* ---------- Kết thúc & báo cáo ---------- */
   async function finish(mode, topic, extra = '', level) {
-    const t = ++token; A.stopSpeak(); V.stopHear(); clearInterval(clock);
+    const t = ++token; A.stopSpeak(); V.stopHear(); clearInterval(clock); document.body.classList.remove('in-room');
     if (!mt || !mt.turns.some(x => x.role === 'me')) return A.go('ai');
     const view = $('#view');
-    view.innerHTML = `<div class="card pad center"><div class="c-orb think big"><span class="c-ring"></span></div><h3>Cô đang chấm và viết nhận xét…</h3><p class="muted small">Đánh giá phát âm, từ vựng, ngữ pháp, nghe, nói, độ trôi chảy · cập nhật bộ nhớ và từ vựng ôn tập.</p></div>`;
+    view.innerHTML = `<div class="card pad center"><div class="chibi-wrap think sm">${chibi()}</div><h3>Cô đang chấm và viết nhận xét…</h3><p class="muted small">Đánh giá phát âm, từ vựng, ngữ pháp, nghe, nói, độ trôi chảy · cập nhật bộ nhớ và từ vựng ôn tập.</p></div>`;
     const r = await B.report(mode, mt, { topic: SCEN[topic]?.name || topic, extra, level });
     if (t !== token) return;
     showReport(mode, r);
@@ -449,7 +524,7 @@
     const nx = r.next && MODES[r.next.mode] ? r.next : B.nextLesson();
     $('#view').innerHTML = `<div class="report card pad">
       <div class="rep-head"><div class="grade g-${avg >= 85 ? 'A' : avg >= 70 ? 'B' : avg >= 55 ? 'C' : 'D'}">${avg}</div><div><h2>Nhận xét buổi ${MODES[mode].name.toLowerCase()}</h2><p class="muted">${A.dateKey()} · ${Math.max(1, Math.round((Date.now() - mt.start) / 60000))} phút · ${mt.turns.filter(x => x.role === 'me').length} lượt nói · ${mt.help} lần nhờ giúp</p></div></div>
-      <div class="teacher"><div class="t-ava">👩‍🏫</div><div><p>${esc(r.summary)}</p>${(r.strengths || []).length ? `<p class="good">👍 ${r.strengths.map(esc).join(' · ')}</p>` : ''}</div></div>
+      <div class="teacher"><div class="t-ava chibi-wrap done xs">${chibi()}</div><div><p>${esc(r.summary)}</p>${(r.strengths || []).length ? `<p class="good">👍 ${r.strengths.map(esc).join(' · ')}</p>` : ''}</div></div>
       ${Object.keys(B.SKILLS).map(bar).join('')}
       ${(r.errors || []).length ? `<h3>Lỗi cần sửa</h3><div class="c-errs">${r.errors.slice(0, 8).map(e => `<div class="c-err"><span class="tag">${esc(e.type || '')}</span>${e.wrong ? `<s class="han">${esc(e.wrong)}</s> → ` : ''}<b class="han" data-say="${esc(e.right)}">${esc(e.right)}</b>${e.why ? `<div class="small muted">${esc(e.why)}</div>` : ''}</div>`).join('')}</div>` : ''}
       ${(r.natural || []).length ? `<h3>Nói tự nhiên hơn</h3>${r.natural.map(n => `<div class="c-err"><span class="han">${esc(n.said)}</span> → <b class="han" data-say="${esc(n.better)}">${esc(n.better)}</b><div class="small muted">${esc(n.why || '')}</div></div>`).join('')}` : ''}

@@ -24,6 +24,14 @@ Bộ từ đã xử lý (`vocab.json`) gồm **3.596 mục HSK 1–5** (HSK 1: 3
 
 Viết chữ dùng [Hanzi Writer](https://github.com/chanind/hanzi-writer) (MIT) và dữ liệu nét chữ hanzi-writer-data (Arphic Public License), tải từ jsDelivr khi dùng.
 
+## Từ điển mở rộng trong app (`dict.txt`)
+
+- `data/dict.txt` (khoảng 118.000 mục, 8,7 MB; máy chủ nén còn khoảng 3,2 MB) do `scripts/build_dictionary.py` tạo từ `CVDICT.u8` và danh sách cấp HSK 3.0 ở trên. Mỗi dòng: chữ giản thể, pinyin có dấu, cấp HSK (0 = ngoài HSK, 7 = cấp 7–9), lượng từ, các nghĩa tiếng Việt.
+- Đã lọc: bỏ nghĩa chỉ là "biến thể của…/xem…", bỏ mục dài hơn 6 chữ (trừ từ HSK), gộp mục trùng chữ và cách đọc.
+- App chỉ tải tệp này khi người học tra từ lần đầu trong thẻ 🌐 Tra · Dịch.
+- Vì chứa nghĩa chuyển thể từ CVDICT, `dict.txt` phân phối theo **CC BY-SA 4.0**. Ghi công: “Vietnamese glosses adapted from CVDICT by Phong Phan, based on CC-CEDICT; CC BY-SA 4.0.” App hiện dòng ghi nguồn ngay dưới kết quả tra.
+- Hanzii chỉ được dùng làm chuẩn đối chiếu độ chính xác và là liên kết mở ra ngoài; app không lấy dữ liệu của Hanzii.
+
 ## Phần dữ liệu phát sinh
 
 `vocab.json` và `hsk1-5-google-sheet-import.csv` ghép từ HSK 3.0 với nghĩa CVDICT, thêm nhóm chủ đề tiếng Việt, bỏ các dòng lặp chính xác cùng từ/cách đọc/cấp. Do chứa phần nghĩa chuyển thể từ CVDICT, bộ dữ liệu ghép được phân phối theo **CC BY-SA 4.0**; khi chỉnh sửa/phân phối lại hãy giữ thông báo này và ghi công cả hai nguồn. Từ chủ đề riêng còn thiếu trong HSK được đánh dấu trong cột ghi chú.

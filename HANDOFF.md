@@ -33,5 +33,7 @@ Mở http://localhost:8765/app/ (cổng bận thì dùng 8766) (cấu hình sẵ
 - Góp ý người học: bong bóng 💬 trong app; khi được bảo "sửa feedback", xin người dùng bấm 💬 → Sao chép rồi dán vào.
 - Nghĩa HSK 3–5 được chọn tự động (căn theo nghĩa HSK), mới kiểm tra mẫu ngẫu nhiên và các chữ đa âm.
 - Ngữ pháp có 16 mẫu/cấp; 34 mẫu thêm ngày 2026-12-21 chưa chạy thử trong trình duyệt.
+- Màn Trợ lý AI (chibi + phụ đề, phiên 2026-12-22 (5) trong BRAIN.md): hiệu ứng động của chibi và micro thật chưa xem được trong khung thử; cần xem trên iPhone thật.
+- `data/dict.txt` (từ điển mở rộng, 8,7 MB) dựng lại bằng `python -I scripts/build_dictionary.py data/sources/CVDICT.u8 data/sources/hsk3_words.json data/dict.txt`; đổi tệp thì tăng `dict.txt?v=` trong `app/feedback.js`.
 - Tiến độ lưu trên từng trình duyệt; đồng bộ giữa máy cần Supabase (người dùng chưa tạo dự án). Xuất/Nhập trong Cài đặt nay là GỘP, không ghi đè.
 - Micro thật và AI thật chưa thử được trong khung trình duyệt của app Claude.

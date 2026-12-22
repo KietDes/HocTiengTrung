@@ -220,6 +220,7 @@
       <div id="step" class="card step-body"></div>
       <div class="ses-foot"><button class="btn ghost sm" id="ses-look">📖 Xem lại bài</button><button class="link" id="ses-skip">Bỏ qua phần này</button></div>
     </div>`;
+    { const st = view.querySelector('.steps'), now = st?.querySelector('.now'); if (now) st.scrollLeft = now.offsetLeft - st.offsetLeft - (st.clientWidth - now.offsetWidth) / 2; } // điện thoại: dải bước cuộn ngang, luôn thấy bước đang học
     $('#ses-pause').onclick = pauseOverlay;
     $('#ses-look').onclick = lookBack;
     $('#ses-skip').onclick = () => {

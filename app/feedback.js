@@ -19,11 +19,40 @@
     return { page, step: step || '', shown: pick.replace(/\s+/g, ' ').slice(0, 80), hash: location.hash || '#today' };
   }
 
+  /* Bong bóng kéo được: người học dời nó khỏi chỗ đang che nội dung; thả ra thì hít vào mép trái/phải gần nhất và nhớ vị trí
+     (S.fbPos = { x, y } theo tỉ lệ màn hình, nên xoay máy hay đổi cỡ cửa sổ vẫn đúng chỗ). Kéo thì không tính là bấm. */
+  let dragged = false;
+  function place(b) {
+    const p = S.fbPos; if (!p) return;
+    const w = b.offsetWidth || 48, x = Math.min(Math.max(6, p.x * innerWidth - w / 2), innerWidth - w - 6), y = Math.min(Math.max(6, p.y * innerHeight - w / 2), innerHeight - w - 6);
+    Object.assign(b.style, { left: x + 'px', top: y + 'px', right: 'auto', bottom: 'auto' });
+  }
+  function draggable(b) {
+    let id = null, sx = 0, sy = 0, ox = 0, oy = 0, moved = false;
+    b.style.touchAction = 'none';
+    b.addEventListener('pointerdown', e => { id = e.pointerId; const r = b.getBoundingClientRect(); sx = e.clientX; sy = e.clientY; ox = r.left; oy = r.top; moved = false; dragged = false; try { b.setPointerCapture(id); } catch { } });
+    b.addEventListener('pointermove', e => {
+      if (e.pointerId !== id) return;
+      const dx = e.clientX - sx, dy = e.clientY - sy; if (!moved && Math.hypot(dx, dy) < 8) return;
+      moved = true; b.classList.add('drag'); const w = b.offsetWidth;
+      Object.assign(b.style, { left: Math.min(Math.max(4, ox + dx), innerWidth - w - 4) + 'px', top: Math.min(Math.max(4, oy + dy), innerHeight - w - 4) + 'px', right: 'auto', bottom: 'auto' });
+    });
+    const end = e => {
+      if (e.pointerId !== id) return; id = null; b.classList.remove('drag'); if (!moved) return;
+      dragged = true; setTimeout(() => dragged = false, 400);
+      const r = b.getBoundingClientRect(), w = r.width, left = r.left + w / 2 < innerWidth / 2;
+      S.fbPos = { x: (left ? 6 + w / 2 : innerWidth - 6 - w / 2) / innerWidth, y: (r.top + w / 2) / innerHeight }; save(); place(b);
+    };
+    b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end);
+    addEventListener('resize', () => place(b));
+  }
+
   function render() {
     let b = $('#fb-btn');
     if (!b) {
-      b = document.createElement('button'); b.id = 'fb-btn'; b.title = 'Dịch Việt ⇄ Trung · Ghi lỗi';
-      b.onclick = () => toggle(); document.body.appendChild(b);
+      b = document.createElement('button'); b.id = 'fb-btn'; b.title = 'Dịch Việt ⇄ Trung · Ghi lỗi (giữ và kéo để dời sang chỗ không vướng)';
+      b.onclick = () => { if (dragged) { dragged = false; return; } toggle(); }; document.body.appendChild(b);
+      draggable(b); place(b);
     }
     const n = list().filter(x => !x.done).length;
     b.innerHTML = `💬${n ? `<b>${n}</b>` : ''}`;
@@ -80,10 +109,20 @@
      Trung → Việt: khớp đúng từ; nếu là câu thì liệt kê các từ có trong câu. */
   const bare = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
   const norm = t => String(t).toLowerCase().replace(/[.,!?;:"'“”…]/g, ' ').replace(/\s+/g, ' ').trim();
-  let senses = null; // [{w, segs:[{t, main}]}]
+  /* Một nghĩa → các cách nói để so khớp. Dấu ; và · tách các cách nói ngang hàng. Dấu phẩy chỉ tách từ đồng nghĩa khi mọi vế đều ngắn
+     ("to, lớn"); với câu mô tả dài ("Tháp Trống, điểm tham quan ở Tây An, Bắc Kinh") chỉ vế đầu là nghĩa chính (ex). */
+  const variants = sense => sense.split(/[;·]/).flatMap(alt => {
+    const parts = alt.replace(/\([^)]*\)/g, ' ').split(',').map(norm).filter(Boolean);
+    const syn = parts.every(p => p.split(' ').length <= 3);
+    const out = parts.map((t, i) => ({ t, i, ex: syn || i === 0 }));
+    const full = norm(alt.replace(/[(),]/g, ' '));
+    if (full && !parts.includes(full)) out.push({ t: full, i: 0, ex: true });
+    return out;
+  });
+  let senses = null; // [{w, segs:[{t, ex, main}]}]
   function senseIndex() {
     if (senses) return senses;
-    const cut = (txt, main) => String(txt || '').split(/[;·,\/]/).flatMap(x => { const full = norm(x.replace(/[()]/g, ' ')), core = norm(x.replace(/\([^)]*\)/g, ' ')); return [...new Set([full, core])].filter(Boolean).map(t => ({ t, main })); });
+    const cut = (txt, main) => String(txt || '').split('/').flatMap(variants).map(v => ({ ...v, main }));
     return senses = A.D.words.map(w => ({ w, segs: [...cut(w.m, true), ...cut(w.mx, false)] }));
   }
   function lookup(q, dir) {
@@ -100,7 +139,7 @@
       let best = 0;
       for (const sg of segs) {
         const t = f(sg.t); let sc = 0;
-        if (t === nq) sc = sg.main ? 100 : 80;
+        if (t === nq) sc = !sg.ex ? 60 : sg.main ? 100 : 80;
         else if ((' ' + t + ' ').includes(' ' + nq + ' ')) sc = (sg.main ? 55 : 40) - Math.min(20, t.length - nq.length);
         if (sc > best) best = sc;
       }
@@ -114,6 +153,91 @@
       <div class="dc-m">${esc(w.m)}</div>${!small && w.mx ? `<div class="small muted">Nghĩa khác: ${esc(w.mx)}</div>` : ''}
       ${!small && w.e ? `<div class="dc-ex"><div class="han">${esc(w.e)}</div><div class="py small">${esc(w.ep || '')}</div><div class="small">${esc(w.ev || '')}</div></div>` : ''}
       <div class="row"><button class="btn ghost sm" data-say="${esc(w.h)}">🔊 Từ</button>${!small && w.e ? `<button class="btn ghost sm" data-say="${esc(w.e)}">🔊 Ví dụ</button>` : ''}<button class="link" data-card="${w.id}">Xem thẻ · tập viết</button></div></div>`;
+  /* ---------- Từ điển mở rộng: data/dict.txt (~118.000 mục từ CVDICT, tải một lần khi tra lần đầu) ----------
+     Dòng: giản thể \t pinyin \t cấp HSK (0 = ngoài HSK, 7 = cấp 7–9) \t lượng từ \t nghĩa 1/nghĩa 2…
+     Xếp hạng Việt → Trung: nghĩa khớp đúng cả cụm > chứa cụm; từ có cấp HSK (thông dụng) xếp trước; tên riêng, từ cổ/phương ngữ xếp sau. */
+  let big = null, bigP = null;
+  function loadBig() {
+    return bigP ||= fetch('../data/dict.txt?v=1').then(r => { if (!r.ok) throw Error('dict ' + r.status); return r.text(); }).then(t => {
+      t = t.replace(/\r/g, '');
+      const lines = t.replace(/\n$/, '').split('\n'), byH = new Map();
+      lines.forEach((l, i) => { const h = l.slice(0, l.indexOf('\t')), a = byH.get(h); a ? a.push(i) : byH.set(h, [i]); });
+      return big = { lines, byH, low: t.replace(/\n$/, '').toLowerCase().split('\n'), bare: null }; // chuẩn hóa cả tệp một lần (nhanh hơn nhiều so với từng dòng)
+    }).catch(e => { bigP = null; throw e; });
+  }
+  const entry = i => { const [h, p, lv, cl, g] = big.lines[i].split('\t'); return { h, p, lv: +lv, cl, senses: g.split('/') }; };
+  const RARE = /\((cũ|cổ|văn|văn chương|phương ngữ|đài loan|tiếng lóng|thô tục|hiếm)[^)]*\)/i;
+  function bigLookup(q, dir) {
+    if (!big) return { exact: [], rel: [] };
+    if (dir === 'zh') {
+      const core = A.hanOnly(q), ex = (big.byH.get(core) || []).map(entry);
+      if (ex.length) return { exact: ex, rel: [] };
+      const parts = [], seen = new Set(); let i = 0; // tách câu: lấy từ dài nhất có trong từ điển
+      while (i < core.length && parts.length < 12) {
+        let found = '';
+        for (let L = Math.min(6, core.length - i); L >= 1; L--) { const sub = core.substr(i, L); if (big.byH.has(sub)) { found = sub; break; } }
+        if (found) { if (!seen.has(found)) { seen.add(found); parts.push(entry(big.byH.get(found)[0])); } i += found.length; } else i++;
+      }
+      return { exact: [], rel: parts, parts: true };
+    }
+    const nq = norm(q); if (!nq || nq.split(' ').length > 6) return { exact: [], rel: [] };
+    const plain = nq === bare(nq);
+    if (plain && !big.bare) big.bare = bare(big.low.join('\n')).split('\n'); // chỉ dựng bản không dấu khi người học gõ không dấu
+    const hay = plain ? big.bare : big.low, proper = /^[A-ZÀ-ỸĐ]/.test(q.trim()); // gõ viết hoa = đang tìm tên riêng
+    const hits = [];
+    for (let i = 0; i < hay.length; i++) {
+      const line = hay[i]; if (!line.includes(nq)) continue;
+      const c = line.split('\t'), ss = c[4].split('/'); let best = 0;
+      for (let k = 0; k < ss.length; k++) {
+        for (const v of variants(ss[k])) {
+          let sc = 0;
+          if (v.t === nq) sc = (!v.ex ? 62 : v.i ? 90 : 100) - Math.min(k, 6) * 4;
+          else if ((' ' + v.t + ' ').includes(' ' + nq + ' ')) sc = 48 - Math.min(26, v.t.length - nq.length) - Math.min(k, 5) * 2;
+          if (sc && RARE.test(ss[k])) sc -= 15;
+          if (sc > best) best = sc;
+        }
+      }
+      if (best < 30) continue;
+      const lv = +c[2], h = c[0], orig = big.lines[i].split('\t');
+      best += (lv ? 14 - lv : 0) + (h.length === 2 ? 3 : h.length >= 5 ? -5 : 0) + (/^[A-ZĀÁǍÀĒÉĚÈŌÓǑÒ]/.test(orig[1]) ? (proper ? 10 : -12) : 0);
+      hits.push({ i, sc: best });
+    }
+    hits.sort((x, y) => y.sc - x.sc || big.lines[x.i].length - big.lines[y.i].length);
+    return { exact: hits.filter(x => x.sc >= 80).slice(0, 6).map(x => entry(x.i)), rel: hits.filter(x => x.sc < 80).slice(0, 6).map(x => entry(x.i)) };
+  }
+  const lvTag = lv => lv ? `HSK ${lv === 7 ? '7–9' : lv}` : 'ngoài HSK';
+  const bcard = (e, small) => {
+    const w = A.D.words.find(x => x.h === e.h && x.p.replace(/\s/g, '').toLowerCase() === e.p.toLowerCase());
+    if (w && small) return card(w, true); // từ đã có trong kho HSK của app: dùng thẻ đã rà
+    const ss = e.senses.slice(0, small ? 4 : 10);
+    return `<div class="dc big${small ? ' sm' : ''}"><div class="dc-head"><b class="han dc-h">${esc(e.h)}</b><span class="py">${esc(e.p)}</span><span class="dc-tag">${lvTag(e.lv)}</span>${e.cl ? `<span class="dc-tag">lượng từ <b class="han">${esc(e.cl)}</b></span>` : ''}</div>
+      <div class="dc-m">${ss.length > 1 ? ss.map((x, k) => `<span class="dc-s"><i>${k + 1}.</i> ${esc(x)}</span>`).join(' ') : esc(ss[0] || '')}${e.senses.length > ss.length ? ' …' : ''}</div>
+      <div class="row"><button class="btn ghost sm" data-say="${esc(e.h)}">🔊 Từ</button><button class="link" data-keepw="${esc(e.h)}|${esc(e.p)}|${esc(e.senses.slice(0, 3).join('; '))}">⭐ Lưu để ôn</button></div></div>`;
+  };
+
+  /* Câu mẫu trong kho bài học có chứa cụm đang tra: cho thấy từ được DÙNG thế nào (vd "ăn cơm" → 我们一起吃饭吧). */
+  function examples(q, dir, skip) {
+    const out = [];
+    if (dir === 'zh') { const core = A.hanOnly(q); if (!core || core.length > 6) return out; for (const w of A.D.words) if (w.e && w.h !== core && !skip.has(w.id) && w.e.includes(core)) { out.push(w); if (out.length >= 3) break; } return out; }
+    const nq = norm(q); if (nq.length < 2 || nq.split(' ').length > 6) return out;
+    const plain = nq === bare(nq);
+    for (const w of A.D.words) { if (!w.ev || skip.has(w.id)) continue; const ev = ' ' + norm(plain ? bare(w.ev) : w.ev) + ' '; if (ev.includes(' ' + nq + ' ')) { out.push(w); if (out.length >= 3) break; } }
+    return out;
+  }
+  /* Pinyin dự phòng từ từ điển lớn (khi nguồn dịch không trả pinyin): ghép theo từ dài nhất; chữ nhiều âm lấy âm của mục thông dụng (không phải tên riêng). */
+  function bigPinyin(zh) {
+    if (!big) return '';
+    const out = []; let i = 0;
+    while (i < zh.length) {
+      if (!/[\u4e00-\u9fff]/.test(zh[i])) { out.push(zh[i]); i++; continue; }
+      let ids = null, f = '';
+      for (let L = Math.min(6, zh.length - i); L >= 1; L--) { const sub = zh.substr(i, L); if (big.byH.has(sub)) { ids = big.byH.get(sub); f = sub; break; } }
+      if (!ids) return '';
+      const es = ids.map(entry); out.push((es.find(e => e.lv && /^[^A-Z]/.test(e.p)) || es.find(e => /^[^A-Z]/.test(e.p)) || es[0]).p); i += f.length;
+    }
+    return out.join(' ').replace(/ ([，。！？、；：,.!?])/g, '$1');
+  }
+
   /* Giải nghĩa kỹ bằng AI (khi đã bật khóa): mục từ kiểu từ điển — âm Hán Việt, từ loại, các nghĩa, ví dụ, lượng từ, từ gần nghĩa. */
   const DICT_SYS = `Bạn là từ điển Trung–Việt cho người Việt học tiếng Trung giản thể. Người dùng đưa một từ, cụm từ hoặc câu bằng tiếng Việt hoặc tiếng Trung. Trả lời bằng đúng các dòng sau, không markdown, không lời dẫn:
 TU: <từ hoặc câu tiếng Trung giản thể chuẩn và thông dụng nhất>
@@ -156,6 +280,7 @@ Chỉ viết điều chắc chắn đúng. Không chắc âm Hán Việt của c
     const keep = (zh, py, vi) => { const L = (S.talkReview ||= []); if (!L.some(x => x.zh === zh)) L.push({ zh, py, vi, box: 0, due: new Date(new Date().toDateString()).getTime() + 864e5, added: Date.now(), src: 'dich' }); save(); A.toast('⭐ Đã lưu. Ngày mai câu này xuất hiện trong phần Shadowing.', 2500); };
     const wire = root => {
       root.querySelectorAll('[data-say]').forEach(b => b.onclick = () => A.speak(b.dataset.say));
+      root.querySelectorAll('[data-keepw]').forEach(b => b.onclick = () => { const [zh, py, vi] = b.dataset.keepw.split('|'); keep(zh, py, vi); });
       root.querySelectorAll('[data-card]').forEach(b => b.onclick = () => { const w = A.D.byId[b.dataset.card]; if (w) { $('#fb-panel')?.remove(); A.wordModal(w); } });
     };
     let tmr = null, seq = 0;
@@ -163,13 +288,40 @@ Chỉ viết điều chắc chắn đúng. Không chắc âm Hán Việt của c
       const q = ta.value.trim(); if (!q) { out.innerHTML = ''; return; }
       if (hasHan(q) !== (dir === 'zh')) { dir = hasHan(q) ? 'zh' : 'vi'; label(); } // tự nhận chiều dịch
       const me = ++seq, hit = lookup(q, dir), aiOn = !!(S.ai.key || S.ai.backup?.key);
+      /* Thứ tự tin cậy: (1) kho HSK của app đã rà tay → (2) dịch máy: với từ ngoài kho và với cả câu, Google thường chọn đúng từ thông dụng nhất
+         → (3) từ điển mở rộng CVDICT: đủ nghĩa, nhiều cách nói, nhưng tra ngược Việt → Trung chỉ xếp hạng theo quy tắc. */
+      const mtFirst = !hit.exact.length && (dir === 'vi' || hit.parts);
+      const exs = examples(q, dir, new Set(hit.exact.map(w => w.id)));
+      const BIG = `<div id="tr-big"><p class="muted small">${big ? '' : 'Đang mở từ điển mở rộng…'}</p></div>`, MT = '<div id="tr-mt"><p class="muted small">Đang dịch…</p></div>';
       // 1) Từ điển của app: có ngay, không cần mạng
       out.innerHTML = `${hit.exact.length ? `<div class="dc-title">📚 Từ điển HSK</div>${hit.exact.map(w => card(w)).join('')}` : ''}
-        ${hit.rel.length ? `<details class="dc-rel" ${hit.exact.length ? '' : 'open'}><summary class="small">${hit.parts ? 'Các từ trong câu' : 'Từ liên quan'} (${hit.rel.length})</summary>${hit.rel.map(w => card(w, true)).join('')}</details>` : ''}
-        <div id="tr-mt"><p class="muted small">Đang dịch…</p></div>
+        ${hit.rel.length ? `<details class="dc-rel" id="tr-rel" ${hit.exact.length ? '' : 'open'}><summary class="small">${hit.parts ? 'Các từ trong câu' : 'Từ liên quan'} (${hit.rel.length})</summary>${hit.rel.map(w => card(w, true)).join('')}</details>` : ''}
+        ${mtFirst ? MT + BIG : BIG + MT}
+        ${exs.length ? `<details class="dc-rel" ${hit.exact.length ? '' : 'open'}><summary class="small">Câu mẫu trong bài học (${exs.length})</summary>${exs.map(w => `<div class="dc-ex"><div class="han">${esc(w.e)} <button class="link" data-say="${esc(w.e)}">🔊</button></div><div class="py small">${esc(w.ep || '')}</div><div class="small">${esc(w.ev || '')}</div></div>`).join('')}</details>` : ''}
         <div class="row tr-more"><a class="btn ghost sm" target="_blank" rel="noopener" href="https://hanzii.net/search/word/${encodeURIComponent(q)}?hl=vi">📖 Tra Hanzii</a>${aiOn ? '<button class="btn ghost sm" id="tr-ai-go">✨ Giải nghĩa kỹ (AI)</button>' : ''}</div>
         <div id="tr-ai"></div>`;
       wire(out);
+      // 1b) Từ điển mở rộng (CVDICT): mọi từ ngoài kho HSK, và đủ các nghĩa của từ trong kho
+      loadBig().then(() => {
+        if (me !== seq) return;
+        const el = out.querySelector('#tr-big'), b = bigLookup(q, dir), have = new Set(hit.exact.map(w => w.h));
+        const src = '<p class="muted small">Từ điển mở rộng: CVDICT (Phong Phan, CC BY-SA 4.0) — dịch tự động có rà soát, nghĩa để tham khảo.</p>';
+        if (dir === 'zh' && b.parts) { // câu: tách từ bằng từ điển lớn (đủ hơn kho HSK)
+          out.querySelector('#tr-rel')?.remove();
+          el.innerHTML = b.rel.length ? `<details class="dc-rel" open><summary class="small">Các từ trong câu (${b.rel.length})</summary>${b.rel.map(e => bcard(e, true)).join('')}${src}</details>` : '';
+        } else if (dir === 'zh') {
+          if (b.exact.length && !have.size) out.querySelector('#tr-rel')?.remove();
+          el.innerHTML = b.exact.length ? (have.size ? `<details class="dc-rel"><summary class="small">Tất cả các nghĩa · từ điển mở rộng</summary>${b.exact.map(e => bcard(e)).join('')}${src}</details>` : `<div class="dc-title">📖 Từ điển mở rộng</div>${b.exact.map(e => bcard(e)).join('')}${src}`) : '';
+        } else {
+          const ex = b.exact.filter(e => !have.has(e.h)), rel = b.rel.filter(e => !have.has(e.h) && !hit.rel.some(w => w.h === e.h));
+          // Đã có từ trong kho HSK: các cách nói khác (thường hiếm, văn viết) gập lại cho đỡ rối. Chưa có: hiện thẳng.
+          el.innerHTML = have.size
+            ? (ex.length || rel.length ? `<details class="dc-rel"><summary class="small">Cách nói khác · từ điển mở rộng (${ex.slice(0, 3).length + rel.length})</summary>${[...ex.slice(0, 3), ...rel].map(e => bcard(e, true)).join('')}${src}</details>` : '')
+            : `${ex.length ? `<div class="dc-title">📖 Từ điển mở rộng</div>${ex.slice(0, 5).map(e => bcard(e)).join('')}` : ''}
+            ${rel.length ? `<details class="dc-rel"><summary class="small">Từ liên quan khác (${rel.length})</summary>${rel.map(e => bcard(e, true)).join('')}</details>` : ''}${ex.length || rel.length ? src : ''}`;
+        }
+        wire(el);
+      }).catch(() => { const el = out.querySelector('#tr-big'); if (el && me === seq) el.innerHTML = ''; });
       out.querySelector('#tr-ai-go')?.addEventListener('click', async e => {
         const el = out.querySelector('#tr-ai'); e.target.disabled = true; el.innerHTML = '<p class="muted small">Cô đang tra kỹ…</p>';
         try { const o = await explain(q); if (me !== seq) return; el.innerHTML = aiCard(o); wire(el); el.querySelector('[data-keep]').onclick = () => keep(o.TU, o.PY || '', dir === 'vi' ? q : (o.NGHIA || '').replace(/^1\.\s*/, '').split(/\s*2\./)[0]); }
@@ -181,17 +333,23 @@ Chỉ viết điều chắc chắn đúng. Không chắc âm Hán Việt của c
       try {
         const from = dir === 'vi' ? 'vi' : 'zh-CN', to = dir === 'vi' ? 'zh-CN' : 'vi';
         const r = await translate(q, from, to); if (me !== seq) return;
-        const zh = dir === 'vi' ? r.text : q, vi = dir === 'vi' ? q : r.text, py = r.py;
+        const zh = dir === 'vi' ? r.text : q, vi = dir === 'vi' ? q : r.text; let py = r.py;
         const top = hit.exact[0], same = top && (dir === 'vi' ? A.hanOnly(r.text) === top.h : true);
-        mt.innerHTML = `<div class="tr-res">${hit.exact.length ? `<div class="small muted">${dir === 'vi' && !same ? 'Dịch máy cho ra từ khác — ưu tiên từ điển ở trên:' : 'Dịch máy:'}</div>` : ''}<div class="${dir === 'vi' ? 'han tr-big' : 'tr-big'}">${esc(r.text)}</div>${py ? `<div class="py">${esc(py)}</div>` : ''}
+        mt.innerHTML = `<div class="tr-res">${top ? `<div class="small muted">${dir === 'vi' && !same ? 'Dịch máy cho ra từ khác — ưu tiên từ điển ở trên:' : 'Dịch máy:'}</div>` : ''}<div class="${dir === 'vi' ? 'han tr-big' : 'tr-big'}">${esc(r.text)}</div><div class="py" id="tr-mt-py">${esc(py || '')}</div><div id="tr-mt-d" class="small"></div>
           <div class="row"><button class="btn ghost sm" id="tr-say">🔊 Nghe</button><button class="btn ghost sm" id="tr-slow">🐢 Chậm</button><button class="btn ghost sm" id="tr-copy">📋 Chép</button><button class="btn ghost sm" id="tr-keep" title="Lưu vào ngân hàng câu: hôm sau gặp lại trong Shadowing">⭐ Lưu để ôn</button></div>
           <p class="muted small">Dịch bởi ${r.by}. Dịch máy có thể sai sắc thái: từ quan trọng hãy xem từ điển hoặc bấm Tra Hanzii.</p></div>`;
         mt.querySelector('#tr-say').onclick = () => A.speak(zh);
         mt.querySelector('#tr-slow').onclick = () => A.speak(zh, 0.6);
         mt.querySelector('#tr-copy').onclick = async () => { try { await navigator.clipboard.writeText(r.text); A.toast('📋 Đã chép.', 1500); } catch { } };
         mt.querySelector('#tr-keep').onclick = () => keep(zh, py, vi);
+        loadBig().then(() => { // đối chiếu từ Google chọn với từ điển: pinyin dự phòng, cấp HSK, các nghĩa
+          if (!py || /[\u4e00-\u9fff]/.test(py)) { const p2 = bigPinyin(zh), pe = mt.querySelector('#tr-mt-py'); if (p2 && pe) { py = p2; pe.textContent = p2; } }
+          if (dir !== 'vi') return;
+          const e = (big.byH.get(A.hanOnly(r.text)) || []).map(entry)[0], el = mt.querySelector('#tr-mt-d'); if (!e || !el) return;
+          el.innerHTML = `<span class="dc-tag">${lvTag(e.lv)}</span>${e.cl ? ` <span class="dc-tag">lượng từ <b class="han">${esc(e.cl)}</b></span>` : ''} <span class="muted">Trong từ điển: ${esc(e.senses.slice(0, 4).join(' · '))}</span>`;
+        }).catch(() => { });
         if (save1 && dir === 'vi') A.speak(top && !same ? top.h : zh);
-        if (save1) { const H = tl(); const i = H.findIndex(x => x.q === q); if (i >= 0) H.splice(i, 1); H.unshift({ q, r: top && dir === 'vi' ? top.h : top ? top.m : r.text, py, dir, at: Date.now() }); H.length = Math.min(H.length, 20); save(); hist(); }
+        if (save1) { const H = tl(); const i = H.findIndex(x => x.q === q); if (i >= 0) H.splice(i, 1); H.unshift({ q, r: top && dir === 'vi' ? top.h : top ? (top.m || r.text) : r.text, py, dir, at: Date.now() }); H.length = Math.min(H.length, 20); save(); hist(); }
       } catch (e) {
         if (me !== seq) return;
         mt.innerHTML = hit.exact.length || hit.rel.length ? '' : `<p class="bad small">${esc(e.message)}</p>`;

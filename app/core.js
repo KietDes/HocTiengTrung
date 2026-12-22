@@ -429,7 +429,8 @@
     } catch { }
   }
   function toast(msg, ms = 4500) {
-    let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+    let t = $('#toast');
+    if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); t.title = 'Chạm để ẩn'; t.onclick = e => { if (!e.target.closest('a,button')) t.classList.remove('show'); }; document.body.appendChild(t); }
     t.innerHTML = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), ms);
   }
   function modal(html, cls = '') {
