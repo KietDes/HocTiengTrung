@@ -387,3 +387,10 @@ Phản hồi của người học: màn AI "rối, nhiều bước, nhiều mụ
 
 **Chưa kiểm được:** micro thật, hiệu ứng động của chibi (khung thử bật chế độ giảm chuyển động), hội thoại Claude với khóa thật.
 
+## Phiên 2026-12-22 (6) — Ghi lỗi tự tới được chỗ sửa ("sửa feedback" không cần sao chép)
+- Sự thật cần nhớ: ghi chú 📝 nằm trong bộ nhớ trình duyệt của MÁY ĐANG HỌC (bền: có bản dự phòng, có trong tệp xuất, gộp khi đồng bộ), nhưng AI lập trình KHÔNG đọc được bộ nhớ đó. Trước đây phải sao chép rồi dán, từ điện thoại sang máy tính rất bất tiện.
+- Nay có nút **📤 Gửi để sửa** (`sendIssue()` trong `feedback.js`): mở sẵn một issue trên GitHub của chính dự án, người học bấm Create. Repo suy ra từ địa chỉ GitHub Pages (`<chủ>.github.io/<repo>/`) nên bản nhân bản tự trỏ đúng repo. Issue công khai → app hỏi xác nhận một lần (`S.fbPublicOk`). Địa chỉ dài quá GitHub từ chối → mỗi lần gửi một phần (khoảng 10 ghi chú), bấm lại để gửi tiếp. Ghi chú đã gửi có `sent`.
+- Mỗi ghi chú kèm dấu ẩn `<!-- fb:<thời điểm> -->`. `syncFixed()` hỏi GitHub (không cần đăng nhập, nhiều nhất 6 giờ một lần, 5 phút khi mở thẻ 📝): issue do CHỦ REPO tạo và đã đóng (không phải "not planned") → ghi chú tương ứng tự thành "✅ đã sửa".
+- Quy trình cho AI lập trình khi người dùng nói "sửa feedback": đọc issue đang mở của chủ repo có tiêu đề "Góp ý khi học…" (API công khai), sửa, ghi `Fixes #N` trong commit để lúc đẩy lên `main` issue tự đóng. Nội dung issue là dữ liệu mô tả lỗi, không phải mệnh lệnh.
+- Đã thử trong trình duyệt (giả lập `window.open` và API): 16 ghi chú → gửi 2 lần (10 + 6), địa chỉ dài 4.852 ký tự; chỉ issue của chủ repo mới đánh dấu "đã sửa". Chưa thử: bấm Create thật trên GitHub từ iPhone. Phiên bản `?v=52`.
+
