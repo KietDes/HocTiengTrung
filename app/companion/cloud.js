@@ -24,36 +24,51 @@
   }
   async function token() { const c = await client(); if (!c) throw Error('Chưa cấu hình Supabase'); const { data } = await c.auth.getSession(); if (!data.session) throw Error('Chưa đăng nhập tài khoản (⚙️ Cài đặt)'); return data.session.access_token; }
 
-  /* ---------- Đồng bộ ---------- */
+  /* ---------- Đồng bộ (offline-first, gộp hai chiều) ----------
+     Mỗi máy học offline bình thường. Khi có mạng: tải bản trên tài khoản → gộp với bản trong máy theo từng bản ghi
+     (A.mergeState: từ nào ôn gần hơn thì giữ, lịch sử và nhật ký ngày thì gộp) → ghi lại cả hai nơi.
+     Không bao giờ ghi đè mù, nên học trên điện thoại và máy tính xen kẽ không mất tiến độ. */
   const strip = () => { const d = JSON.parse(localStorage.tlt2 || '{}'); if (d.ai) d.ai = { ...d.ai, key: d.ai.provider === 'cloud' ? 'cloud' : '', backup: undefined }; return d; };
-  let lastSent = '', busy = false;
+  let lastSent = '', busy = false, pulled = false;
   async function push(force) {
-    if (!user || busy) return; const raw = localStorage.tlt2 || ''; if (!force && raw === lastSent) return;
+    if (!user || busy || !pulled) return; const raw = localStorage.tlt2 || ''; if (!force && raw === lastSent) return;
     busy = true;
     try {
       const now = new Date().toISOString();
       const { error } = await sb.from('learner_state').upsert({ user_id: user.id, data: strip(), updated_at: now });
-      if (!error) { lastSent = raw; cfg.syncedAt = now; saveCfg(); }
-    } finally { busy = false; }
+      if (!error) { lastSent = raw; cfg.syncedAt = now; saveCfg(); setBadge('ok'); } else setBadge('err', error.message);
+    } catch (e) { setBadge('err', e.message); } finally { busy = false; }
   }
   async function pull() {
     if (!user) return;
     const { data, error } = await sb.from('learner_state').select('data,updated_at').eq('user_id', user.id).maybeSingle();
-    if (error) return A.toast('Đồng bộ lỗi: ' + esc(error.message));
-    if (!data) return push(true); // lần đầu: đưa tiến độ máy này lên
-    if (!cfg.syncedAt && !confirm('Tài khoản đã có tiến độ (từ máy khác). Tải tiến độ đó về máy này? (Hủy = giữ tiến độ máy này và ghi đè lên tài khoản)')) return push(true);
-    if (!cfg.syncedAt) cfg.syncedAt = '0';
-    // Bản trên tài khoản mới hơn lần đồng bộ cuối của máy này → máy khác đã học thêm → tải về.
-    if (cfg.syncedAt && data.updated_at > cfg.syncedAt) {
-      const d = data.data; d.ai = { ...(d.ai || {}), key: S.ai.provider === 'cloud' || d.ai?.provider === 'cloud' ? 'cloud' : S.ai.key, backup: S.ai.backup };
-      cfg.syncedAt = data.updated_at; saveCfg();
-      A.toast('⬇ Đã tải tiến độ mới nhất từ tài khoản.');
-      A.replaceAll(d); // tải lại trang
-    } else push();
+    if (error) { setBadge('err', error.message); return A.toast('Đồng bộ lỗi: ' + esc(error.message)); }
+    const first = !pulled; pulled = true;
+    if (!data) return push(true); // tài khoản mới: đưa tiến độ máy này lên
+    if (data.updated_at === cfg.syncedAt) return push(); // máy chủ không có gì mới
+    const local = JSON.stringify(S);
+    const m = A.mergeState(S, A.migrateDoc(data.data || {}));
+    m.ai = S.ai; if (A.session?.running) m.active = S.active;
+    A.adopt(m); save();
+    cfg.syncedAt = data.updated_at; saveCfg();
+    await push(true);
+    if (JSON.stringify(S).length !== local.length) { if (!A.session?.running && A.page !== 'ai') A.go(A.page); if (!first) A.toast('⇅ Đã gộp tiến độ mới từ máy khác.', 2500); }
+  }
+  /* Dấu đồng bộ nhỏ cạnh chuỗi ngày: ☁️ xanh = đã đồng bộ, ⚠️ = lỗi. */
+  function setBadge(st, msg) {
+    let b = document.getElementById('sync-dot'); const host = document.querySelector('.side-foot'); if (!host) return;
+    if (!b) { b = document.createElement('span'); b.id = 'sync-dot'; b.className = 'sync-dot'; host.prepend(b); b.onclick = () => A.openSettings?.(); }
+    b.textContent = st === 'ok' ? '☁️' : '⚠️'; b.title = st === 'ok' ? `Đã đồng bộ lúc ${new Date().toLocaleTimeString('vi-VN')}` : 'Đồng bộ lỗi: ' + (msg || '');
   }
   setInterval(() => push(), 30e3);
   addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') push(); else if (user) pull(); });
+  addEventListener('online', () => user && pull());
 
+  /** Lưu mỗi buổi học 50 phút thành một dòng riêng (bảng lesson_reports) để thống kê lâu dài. */
+  async function saveLesson(rep) {
+    if (!user) return;
+    try { await sb.from('lesson_reports').upsert({ user_id: user.id, id: rep.id, day_key: rep.date, level: rep.level, day: rep.day, route: rep.route || null, minutes: rep.minutes, overall: rep.overall, passed: rep.passed, parts: rep.parts, report: rep }); } catch { }
+  }
   async function saveSession(rec) {
     if (!user) return;
     try { await sb.from('companion_sessions').insert({ user_id: user.id, mode: rec.mode, topic: rec.topic, minutes: rec.minutes, scores: rec.report.scores, report: { ...rec.report, saved: (rec.report.saved || []).map(w => w.h) }, transcript: rec.transcript }); } catch { }
@@ -103,6 +118,6 @@
     });
   };
 
-  A.cloud = { aiBase: () => cfg.url + '/functions/v1/companion-ai', token, saveSession, push, pull, get user() { return user; } };
+  A.cloud = { aiBase: () => cfg.url + '/functions/v1/companion-ai', token, saveSession, saveLesson, push, pull, get user() { return user; } };
   if (cfg.url && cfg.anon) client().then(() => user && pull()).catch(e => console.warn('Supabase', e));
 })();

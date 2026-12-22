@@ -166,8 +166,8 @@
       const spoken = new Set();
       try {
         hist.push({ role: 'user', content: userText });
-        const reply = await A.askStream(hist.slice(-12), null, {
-          sys: B.system(cur.mode, extraFor()), max: 600, temp: 0.75, timeout: 25000,
+        const reply = await A.askStream(hist.slice(-8), null, { // 8 lượt gần nhất: đủ ngữ cảnh, không vượt hạn mức token/phút
+          sys: B.system(cur.mode, extraFor()), max: 450, temp: 0.75, timeout: 25000,
           onText: p => {
             if (!alive(t) || helpMode) return;
             for (const k of ['EXPLAIN', 'ZH']) {
@@ -199,6 +199,8 @@
     if (!o._spoken?.has('EXPLAIN') && o.explain) say(o.explain, t, 'vi');
     if (!o._spoken?.has('ZH') && o.zh) say(o.zh, t, 'zh');
     await sayQ;
+    if (!alive(t)) return;
+    await sleep(300); // nửa song công: micro bật sau khi loa tắt hẳn, không thu lại giọng cô
     if (!alive(t)) return;
     if (o.done) { setPhase('done', 'Hoàn thành tình huống!'); await sleep(800); return finish(cur.mode, cur.topic); }
     if (S.talk.auto && $('#c-typerow')?.hidden) listenOnce(); else setPhase('wait');
@@ -252,7 +254,7 @@
   function userSays(text, r) {
     const t = ++token;
     const han = A.hanOnly(text).length;
-    mt.turns.push({ role: 'me', text, ms: r.ms, score: r.conf });
+    mt.turns.push({ role: 'me', text, ms: r.ms, score: r.conf }); A.act(2);
     if (r.ms) mt.latency.push(r.ms);
     if (r.conf) mt.pron.push(r.conf);
     B.adjust({ hanLen: han });

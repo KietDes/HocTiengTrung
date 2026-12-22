@@ -1,4 +1,4 @@
-﻿# PROJECT BRAIN — Hán Học
+# PROJECT BRAIN — Hán Học
 
 ## Mục tiêu
 Xây website học tiếng Trung cho một người học Việt Nam; học theo bốn kỹ năng, chủ đề nghề nghiệp và đời sống, có gamification và cá nhân hóa dựa trên lỗi/độ nhớ.
@@ -7,6 +7,64 @@ Xây website học tiếng Trung cho một người học Việt Nam; học theo
 Google Drive (MỚI từ 2026-12-15): `G:\My Drive\000BOSUA\5. Trợ Lý Tiếng Trung` — thư mục này CHÍNH LÀ gốc repository. Thư mục cũ `G:\My Drive\4 -- CLOUD\6 -- Web Học Tiếng Trung` chỉ còn là bản cũ, không sửa ở đó nữa.
 Git repository: `https://github.com/KietDes/HocTiengTrung.git`
 Cấu trúc: `app/` (web), `app/ai.js` (AI giao tiếp), `app/brand.css` (bộ nhận diện TKUP), `app/assets/` (logo), `api/` (proxy AI tùy chọn), `data/`, `scripts/`, `docs/`, `backup/` (zip cũ, gitignore).
+
+## BẢN THIẾT KẾ ĐỂ NHÂN BẢN (tiếng Anh, tiếng Hàn…) — cập nhật 2026-12-22
+Mục đích: từ repo này dựng app học ngôn ngữ khác mà giữ nguyên phương pháp. Quy tắc: **phần chung giữ nguyên, chỉ thay phần "theo ngôn ngữ"**. Mỗi phiên làm việc: cập nhật mục này nếu kiến trúc đổi, ghi nhật ký cuối file, commit + push `main`.
+
+### 1. Kiến trúc (không build, JS thuần, mọi thứ gắn `window.App`)
+- Thứ tự nạp (`app/index.html`, đổi `?v=N` mỗi lần sửa CSS/JS): `core.js` → `session.js` → `pages.js` → `talk.js` → `copy.js` → `feedback.js` → `companion/{brain,voice,companion,progress,cloud}.js`.
+- `core.js`: dữ liệu (`vocab.json`, `grammar.json`), lưu trữ, FSRS, chuỗi ngày, âm thanh/TTS, mic (`listen`), `mcq`, `toast`, router trang.
+- `session.js`: buổi học 50 phút 7 phần, lộ trình ngày, chấm điểm, báo cáo "cô giáo", trang Hôm nay, `practiceChar` (viết).
+- `pages.js`: Từ vựng, Ngữ pháp, Phát âm, Trò chơi, Tiến độ, Cài đặt (xuất/nhập, sao lưu). `copy.js`: chép đoạn văn. `talk.js`: gọi AI (`A.ask`, `A.askStream`). `companion/`: hội thoại giọng nói với AI. `feedback.js`: bong bóng 💬 (Dịch + Ghi lỗi).
+
+### 2. Phần THEO NGÔN NGỮ (phải thay khi nhân bản)
+| Thứ | Ở đâu | Tiếng Anh | Tiếng Hàn |
+|---|---|---|---|
+| Kho từ theo cấp | `data/vocab.json` ← `scripts/build_vocabulary.py` (+ `example-overrides.json`, `meaning-overrides.json`, `example-vi.json`) | CEFR A1–C1 / Oxford 3000 | TOPIK I–II |
+| Ngữ pháp 16 mẫu/cấp | `data/grammar.json` | thì, mạo từ, giới từ… | đuôi câu, tiểu từ 은/는, 이/가… |
+| Đoạn chép | `data/copy-passages.json` | chính tả/dictation | 한글 |
+| Phiên âm | trường `p` (pinyin) | IPA | romanization (Revised) |
+| Giọng đọc/nhận giọng | `'zh-CN'` trong core.js, session.js, pages.js, copy.js, feedback.js, companion/voice.js | `en-US` | `ko-KR` |
+| Phần Phát âm | trang `sounds` (pages.js): thanh mẫu/vận mẫu/thanh điệu | âm khó cho người Việt: /θ/, /ʃ/, âm cuối, trọng âm | 자음/모음, 받침, phụ âm căng/bật hơi |
+| Viết | `practiceChar` + Hanzi Writer (thứ tự nét) | bỏ, thay bằng nghe-chép chính tả | luyện ghép khối 한글 (jamo) |
+| Tách từ/chữ | `A.hanOnly`, `A.segment`, `hasHan` | tách theo khoảng trắng | tách theo khoảng trắng + jamo |
+| Lộ trình "Thanh điệu" | `ROUTES.tone` (session.js) | đổi thành "Trọng âm & nối âm" | "Phát âm & 받침" |
+| Nhân vật AI + prompt | `talk.js` (`system()`), `companion/brain.js` (cô Vương) | giáo viên bản ngữ Anh | giáo viên Seoul |
+| Dịch trong bong bóng | `feedback.js` (`sl/tl` vi ⇄ zh-CN) | vi ⇄ en | vi ⇄ ko |
+| Nhận diện | `app/assets/*`, `manifest.webmanifest`, `<title>`, `apple-mobile-web-app-title` | — | — |
+
+### 3. Phần CHUNG (giữ nguyên — đây là "phương pháp")
+- **Buổi học 50 phút, 7 phần cố định**: Ôn 8′ → Phát âm 5′ → Từ mới 12′ → Ngữ pháp 6′ → Viết 7′ → Shadowing 9′ → Chốt bài 3′ (`STEPS`). Thứ tự cố định để người học không phải nghĩ; cái thay đổi là CÁCH luyện.
+- **Lộ trình đổi theo ngày** (`ROUTES`, chọn bằng `dayNum % 4`): Tai thính (nghe, chính tả), Hiểu sâu (nghĩa, điền từ), Thanh điệu (xếp câu, tô chữ, đọc chậm), Tổng hợp. Chưa đạt → lộ trình **Củng cố**: phần dưới 70 được cộng giờ, phần ≥ 85 rút 40% giờ.
+- **Qua bài ≥ 70/100** mới mở ngày tiếp theo (`PASS`). Điểm = trung bình có trọng số các phần (Shadowing trọng số 0,5 vì máy chấm phát âm còn sai số) − 10 cho mỗi phần bỏ qua.
+- **Lặp lại ngắt quãng FSRS-5** (`fsrs()` trong core.js, trọng số mặc định, mục tiêu nhớ 90%): mỗi thẻ có `s` (độ bền), `d` (độ khó), `due`; chấm 1 = sai, 2 = đúng nhưng chậm (> 9 giây), 3 = đúng. `box` suy ra từ `s` (box ≥ 4 = "đã thuộc bền"). Ngữ pháp cũng là thẻ FSRS (`S.gram`). Ôn theo thứ tự "sắp quên nhất trước" (`retention`).
+- **Trong buổi**: từ sai được hỏi lại sau 3 rồi 9 câu; độ khó tự chỉnh để đúng ~85% (12 câu gần nhất); xen ngữ pháp vào phần ôn; viết = nhớ trước, sai mới xem mẫu; phần Chốt bài luôn kết thúc bằng một câu ĐÚNG (hiệu ứng đỉnh–kết).
+- **Shadowing 5 vòng**: nghe ×2 → nhẩm → đọc cùng (karaoke) → shadow che chữ → tự nói (máy chấm); có ghi âm A/B so với mẫu. Câu < 60 điểm vào ngân hàng câu (`S.talkReview`) để gặp lại.
+- **Phản hồi "giáo viên nghiêm"** (`teacher()`): chuẩn cao + tin người học làm được; 1 điểm mạnh, tối đa 2 việc cần sửa, bước tiếp theo cụ thể. Báo cáo có số đo tiến bộ: từ nhớ ngay, từ đã thuộc (+ so với buổi trước), câu đã nói, phút học thật; nút "⚡ Luyện ngay" các từ sai.
+- **Chuỗi ngày**: một ngày được tính khi có ≥ 10 lượt làm bài (`A.act`, ghi tự động trong `beep()`; mỗi lượt nói với AI = 2) hoặc ≥ 10 phút học, hoặc học xong một buổi. Chuỗi = số ngày liên tiếp tính đến hôm nay (hoặc hôm qua nếu hôm nay chưa học) → **hết trọn một ngày không học mới về 0**. Giữ `S.streak.best`.
+- Cơ sở khoa học: `docs/research/LEARNING-SCIENCE.md`.
+
+### 4. Lưu trữ và đồng bộ (chung)
+- localStorage `tlt2`, `SCHEMA = 3`, chuyển đổi bản cũ qua `MIGRATE[n]` + `migrateDoc()` (chạy khi mở app và khi nhập file). Mọi module dùng CHUNG đối tượng `S` → thay dữ liệu phải qua `adopt()` (sửa tại chỗ), không gán `S = …`.
+- `save()` ghi `S.at`; bản dự phòng `tlt2.bak` (≤ 1 lần/phút); hỏng JSON → tự lấy bản dự phòng và báo. Ảnh chụp mỗi ngày vào IndexedDB `tlt-backup` (giữ 14 ngày), khôi phục trong Cài đặt → "🗂 Bản sao lưu tự động". Xin `navigator.storage.persist()`.
+- Gộp dữ liệu (`mergeState`): từ/ngữ pháp lấy bản có `t` mới hơn; lịch sử gộp theo `id`; ngày học lấy giá trị lớn hơn; tiến độ cấp lấy lớn hơn. Dùng cho: nhiều tab (sự kiện `storage`), nhập file, đồng bộ đám mây.
+- Đám mây Supabase (`companion/cloud.js`, `supabase/schema.sql`): kéo về trước rồi mới đẩy lên, gộp hai chiều, bảng `lesson_reports` lưu từng báo cáo buổi học. Biểu tượng ☁️/⚠️ ở chân menu.
+- iPhone: Safari và app ngoài màn hình chính có bộ nhớ RIÊNG → muốn chung tiến độ phải bật tài khoản đồng bộ.
+
+### 5. AI ổn định (chung)
+- `talk.js` `ask()`: xoay vòng nhà cung cấp/model; 429 → tôn trọng `retry-after`; lỗi tạm (5xx, mạng, hết giờ) → nghỉ model đó 60 giây và thử model sau; 401/403 → dừng (khóa sai).
+- Hẹn giờ: 9 giây chưa có chữ đầu → bỏ; đang nhận mà khựng 10 giây → dùng phần đã nhận. Gemini và OpenAI-compatible đều nhận từng phần (SSE, `readSSE`).
+- Groq miễn phí (12/2026): ~10 yêu cầu/phút, 100/ngày, 8K token/phút mỗi model → ưu tiên Qwen, lịch sử gửi đi chỉ 8 lượt gần nhất.
+- Giọng nói: bán song công (mic mở sau khi máy đọc xong 300–350 ms). iOS: Web Speech nhận giọng hỏng → dùng Whisper nếu có khóa, không thì người học tự chấm. Chi tiết: `docs/research/AI-SPEECH-APIS-2026-12.md`.
+
+### 6. Quy trình nhân bản (checklist)
+1. Tạo repo mới từ repo này; đổi tên, logo, màu (`brand.css`/`style.css`), manifest, `KEY` localStorage (tránh đụng dữ liệu nếu cùng tên miền).
+2. Viết lại `scripts/build_vocabulary.py` cho nguồn từ mới, xuất đúng định dạng `vocab.json` (`id, h, p, m, lv, ex…`); rà câu ví dụ tự nhiên (đã có bài học: câu phi logic, từ chỉ nằm trong từ ghép).
+3. Viết `grammar.json` 16 mẫu/cấp, `copy-passages.json`.
+4. Thay mã ngôn ngữ giọng (bảng mục 2), trang Phát âm, phần Viết, tách từ.
+5. Thay prompt nhân vật AI và cặp ngôn ngữ dịch.
+6. Giữ nguyên session.js (STEPS, ROUTES, PASS, FSRS, teacher) — chỉ đổi chữ hiển thị liên quan đến chữ Hán/thanh điệu.
+7. Chạy thử trọn một buổi trên máy tính và điện thoại, rồi bật GitHub Pages.
 
 ## Nguyên tắc sản phẩm
 - Ngôn ngữ học chính là tiếng Trung (người dùng có nhắc tiếng Anh ban đầu nhưng mô tả chi tiết là tiếng Trung).
@@ -276,3 +334,15 @@ Người dùng yêu cầu: AI vừa là giáo viên, bạn bản xứ, người 
 - Nghĩa sửa: 卡#3 = thẻ · bị kẹt; 元旦#5 = Tết Dương lịch (meaning-overrides.json).
 - Nhận diện: logo TKUP làm favicon, apple-touch-icon, manifest (thêm vào màn hình chính), ảnh chia sẻ `app/assets/og-image.png` (thẻ og:/twitter:), trang gốc index.html đổi tên từ "Hán Học". README có logo. Ảnh Social preview của repo phải tự tải trong Settings của GitHub.
 - Micro chưa thử được trong khung trình duyệt của app Claude (bị chặn): cần thử trên Chrome/Edge.
+
+## Phiên 2026-12-22 (2) — Chuỗi ngày, FSRS, Shadowing, lộ trình ngày, lưu trữ chuẩn, AI ổn định, dịch
+- **Lỗi chuỗi = 0**: bản cũ chỉ ghi chuỗi khi học ĐỦ 40 phút trong một buổi; buổi dở dang bị xóa khi sang ngày. Nay tính theo hoạt động (mục 3 bản thiết kế); buổi dở giữ được 2 ngày; lần mở đầu tiên dựng lại ngày học từ lịch sử cũ (đã thử: dữ liệu cũ chuỗi 3 → giữ 3).
+- FSRS-5 thay Leitner (chuyển dữ liệu cũ, từ đã thuộc vẫn là đã thuộc). Ngữ pháp có lịch ôn riêng.
+- Buổi học mới 7 phần (thêm 🎧 Shadowing, 🎯 Chốt bài), 4 lộ trình xoay theo ngày + Củng cố, qua bài ≥ 70.
+- Lưu trữ: schema v3, bản dự phòng, sao lưu IndexedDB 14 ngày, gộp nhiều tab/thiết bị, nhập file = gộp. Supabase thêm bảng `lesson_reports` (phải chạy lại `supabase/schema.sql` trên dự án Supabase nếu đã tạo).
+- AI: xử lý 429/5xx/hết giờ, nhận từng phần Gemini, Qwen ưu tiên. Sửa lỗi chú thích nuốt mã trong talk.js (`Unexpected token 'else'`).
+- 💬 nay có 2 thẻ: **🌐 Dịch** (Việt ⇄ Trung giản thể, tự nhận chiều, pinyin, nghe/chậm, nói thay gõ, ⭐ lưu câu → Shadowing hôm sau, 20 câu gần đây) và **📝 Ghi lỗi**. Nguồn dịch: Google `translate_a/single` (có pinyin) → Google `clients5` → MyMemory → AI. Lưu ý: `translate.googleapis.com` không có CORS khi bị giới hạn (429) → tự chuyển nguồn sau; pinyin dự phòng ghép từ kho từ HSK.
+- Biểu tượng màn hình chính: thêm `?v=2`, `sizes`, `maskable-512.png`, `apple-mobile-web-app-title`. iPhone giữ ảnh cũ trong bộ nhớ đệm: xóa biểu tượng cũ, mở lại trang trong Safari, thêm lại.
+- Điện thoại: phần Chép chữ đưa đề (nghĩa) lên trên ô viết.
+- Phiên bản `?v=40`. Kiểm tra trong khung trình duyệt: mọi file JS hợp lệ, không lỗi console, chuyển đổi dữ liệu cũ, buổi học đủ 7 phần (bỏ qua/ôn/ngữ pháp/viết/shadowing/chốt bài/báo cáo/Củng cố), gộp dữ liệu, bong bóng dịch trên 375×812. CHƯA thử: micro thật, AI thật (không có khóa trong khung thử), đồng bộ Supabase thật.
+

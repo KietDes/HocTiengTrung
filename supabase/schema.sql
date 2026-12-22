@@ -57,3 +57,25 @@ returns int language sql security definer set search_path = public as $$
   returning calls;
 $$;
 revoke all on function public.bump_ai_usage(uuid, int, int) from public, anon, authenticated;
+
+-- Mỗi buổi học 50 phút một dòng (để thống kê lâu dài; bản đầy đủ vẫn nằm trong learner_state).
+create table if not exists public.lesson_reports (
+  user_id    uuid not null references auth.users(id) on delete cascade,
+  id         text not null,
+  created_at timestamptz not null default now(),
+  day_key    date not null,
+  level      int,
+  day        int,
+  route      text,
+  minutes    int,
+  overall    int,
+  passed     boolean,
+  parts      jsonb,
+  report     jsonb,
+  primary key (user_id, id)
+);
+create index if not exists lesson_reports_user_day on public.lesson_reports (user_id, day_key desc);
+alter table public.lesson_reports enable row level security;
+drop policy if exists "own lessons" on public.lesson_reports;
+create policy "own lessons" on public.lesson_reports
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);

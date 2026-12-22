@@ -117,7 +117,7 @@ QVI: <nghĩa>`;
       const d = await (await fetch(base(P) + '/models', { headers: { Authorization: 'Bearer ' + await bearer(cfg) } })).json(); if (d.error) throw Error(d.error.message || d.error);
       ids = (d.data || []).map(m => m.id);
       if (P === 'openai') { ids = ids.filter(n => /^(gpt|o\d|chatgpt)/.test(n) && !/(audio|realtime|tts|transcribe|image|search|instruct|codex)/.test(n)); ids.sort((a, b) => score(b, /mini/) - score(a, /mini/)); }
-      else if (P === 'groq' || P === 'cloud') { ids = ids.filter(n => !/(whisper|tts|guard|playai|orpheus|prompt|allam|safeguard|compound)/i.test(n)); const pref = n => /gpt-oss-120b/.test(n) ? 4 : /qwen/i.test(n) ? 3 : /gpt-oss/.test(n) ? 2 : /llama|kimi/i.test(n) ? 1 : 0; ids.sort((a, b) => pref(b) - pref(a)); }
+      else if (P === 'groq' || P === 'cloud') { ids = ids.filter(n => !/(whisper|tts|guard|playai|orpheus|prompt|allam|safeguard|compound)/i.test(n)); /* Qwen: mạnh tiếng Trung + Việt, nhanh (tắt suy nghĩ) */ const pref = n => /qwen/i.test(n) ? 4 : /gpt-oss-120b/.test(n) ? 3 : /gpt-oss/.test(n) ? 2 : /llama|kimi/i.test(n) ? 1 : 0; ids.sort((a, b) => pref(b) - pref(a)); }
       else { ids = ids.filter(n => /:free$/.test(n)); ids.sort((a, b) => score(b, /(qwen|deepseek|gemini|llama)/) - score(a, /(qwen|deepseek|gemini|llama)/)); }
     }
     if (!ids.length) throw Error('Khóa hợp lệ nhưng không có model trò chuyện.');
@@ -126,8 +126,10 @@ QVI: <nghĩa>`;
   // Giữ tương thích với Cài đặt: kiểm tra khóa chính.
   A.aiModels = async function () { const ids = await listModels(S.ai); S.ai.models = ids; if (!ids.includes(S.ai.model)) S.ai.model = ids[0]; save(); return ids; };
 
-  /* Xoay vòng: Groq miễn phí cho mỗi model ~100 lượt/ngày và 8.000 token/phút.
-     Hết lượt model này → sang model khác cùng khóa → sang khóa dự phòng → câu hỏi có sẵn. */
+  /* Xoay vòng cho ổn định (xem docs/research/AI-SPEECH-APIS-2026-12.md):
+     - Groq miễn phí: mỗi model ~100 lượt/ngày, 8.000 token/phút → hết lượt model này sang model khác, rồi khóa dự phòng, rồi câu hỏi có sẵn.
+     - 429: nghỉ model đó đúng thời gian máy chủ báo (retry-after). Lỗi tạm (5xx, mất mạng, quá 9 giây chưa có chữ đầu): nghỉ 60 giây, thử model kế.
+     - Đang trả lời mà khựng 10 giây: dùng phần đã nhận (không hỏi lại, tránh cô nói lặp). */
   const cool = () => (S.ai.cool ||= {});
   function waitFrom(msg) { const m = String(msg).match(/try again in\s*(?:(\d+)h)?\s*(?:(\d+)m)?\s*(?:([\d.]+)s)?/i); return m ? ((+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0)) * 1000 + 1000 : 60000; }
   async function ensureModels(cfg) { if (!cfg.models?.length) { cfg.models = await listModels(cfg); save(); } return cfg.models; }
@@ -143,26 +145,52 @@ QVI: <nghĩa>`;
         try { return await callAI(cfg, model, messages, onZh, opt); }
         catch (e) {
           lastErr = e;
-          if (e.status === 429 || /rate limit|quota|exceeded|RESOURCE_EXHAUSTED/i.test(e.message)) { cool()[id] = Date.now() + waitFrom(e.message); save(); continue; }
+          if (e.status === 429 || /rate limit|quota|exceeded|RESOURCE_EXHAUSTED/i.test(e.message)) { cool()[id] = Date.now() + (e.retry ? e.retry * 1000 + 500 : waitFrom(e.message)); save(); continue; }
           if (e.status === 404 || e.status === 400 && /model/i.test(e.message)) { cfg.models = []; save(); continue; }
           if (e.status === 401 || e.status === 403) break; // khóa hỏng → khóa sau
+          if (e.status === 'timeout' || e.status >= 500 || e.name === 'TypeError') { cool()[id] = Date.now() + 60e3; save(); continue; } // lỗi tạm thời → model kế
           throw e;
         }
       }
     }
     throw lastErr || Error('Hết lượt AI hôm nay');
   }
-  const fail = async (r) => { const d = await r.json().catch(() => ({})); const e = Error(d.error?.message || 'HTTP ' + r.status); e.status = r.status; return e; };
+  const fail = async (r) => { const d = await r.json().catch(() => ({})); const e = Error(d.error?.message || 'HTTP ' + r.status); e.status = r.status; e.retry = +r.headers.get('retry-after') || 0; return e; };
+  /** Đọc luồng SSE; pick(json) trả về phần chữ mới. Khựng 10 giây → trả phần đã có. */
+  async function readSSE(r, pick, onChunk, guard) {
+    const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '', out = '';
+    for (;;) {
+      const { value, done } = await rd.read(); if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const lines = buf.split('\n'); buf = lines.pop();
+      for (const l of lines) {
+        if (!l.startsWith('data:')) continue; const j = l.slice(5).trim(); if (!j || j === '[DONE]') continue;
+        try { out += pick(JSON.parse(j)) || ''; } catch { }
+      }
+      if (out) guard(out); onChunk(out);
+    }
+    return out;
+  }
   async function callAI(cfg, model, messages, onZh, opt = {}) {
     const P = cfg.provider, K = cfg.key, sys = opt.sys || system(), MAX = opt.max || 400, TEMP = opt.temp ?? 0.8;
-    const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), opt.timeout || 15000);
+    // Hẹn giờ: chưa có chữ đầu sau `first` ms → bỏ, thử model kế. Đang nhận mà khựng 10 giây → dừng, dùng phần đã có.
+    const ctl = new AbortController(); let why = '', partial = '';
+    let to = setTimeout(() => { why = 'slow'; ctl.abort(); }, opt.first || (P !== 'anthropic' && (opt.onText || onZh) ? 9000 : opt.timeout || 20000));
+    const guard = out => { partial = out; clearTimeout(to); to = setTimeout(() => { why = 'stall'; ctl.abort(); }, 10000); };
+    const zhWatch = out => { opt.onText?.(clean(out)); if (onZh && !zhWatch.fired) { const m = clean(out).match(/(?:^|\n)\s*ZH\s*[:：]\s*([^\n]+)\n/i); if (m) { zhWatch.fired = true; onZh(m[1].trim()); } } };
     try {
       let r, d;
       if (P === 'gemini') {
-        r = await gfetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { signal: ctl.signal, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })), ...(opt.search ? { tools: [{ google_search: {} }] } : {}), generationConfig: { temperature: 0.8, maxOutputTokens: MAX, thinkingConfig: { thinkingBudget: 0 } } }) }, K);
-        if (!r.ok) throw await fail(r); d = await r.json();
-        if (d.candidates?.[0]?.groundingMetadata?.groundingChunks?.length) opt.onSearched?.();
-        return (d.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
+        const body = JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })), ...(opt.search ? { tools: [{ google_search: {} }] } : {}), generationConfig: { temperature: TEMP, maxOutputTokens: MAX, thinkingConfig: { thinkingBudget: 0 } } });
+        if (opt.search) { // tra Google: cần metadata nguồn → gọi một lần
+          r = await gfetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { signal: ctl.signal, method: 'POST', headers: { 'Content-Type': 'application/json' }, body }, K);
+          if (!r.ok) throw await fail(r); d = await r.json();
+          if (d.candidates?.[0]?.groundingMetadata?.groundingChunks?.length) opt.onSearched?.();
+          return (d.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
+        }
+        r = await gfetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, { signal: ctl.signal, method: 'POST', headers: { 'Content-Type': 'application/json' }, body }, K);
+        if (!r.ok) throw await fail(r);
+        return clean(await readSSE(r, j => (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join(''), zhWatch, guard)).trim();
       }
       if (P === 'anthropic') {
         r = await fetch('https://api.anthropic.com/v1/messages', { signal: ctl.signal, method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': K, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify({ model, max_tokens: MAX, system: sys, messages }) });
@@ -172,20 +200,14 @@ QVI: <nghĩa>`;
       // OpenAI/Groq/OpenRouter: nhận từng phần để đọc câu tiếng Trung ngay khi có.
       r = await fetch(base(P) + '/chat/completions', { signal: ctl.signal, method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await bearer(cfg) }, body: JSON.stringify({ model, messages: [{ role: 'system', content: sys }, ...messages], temperature: TEMP, max_tokens: MAX, stream: true, ...(['groq', 'cloud'].includes(P) && /qwen/i.test(model) ? { reasoning_effort: 'none' } : /gpt-oss/.test(model) ? { reasoning_effort: 'low' } : {}) }) });
       if (!r.ok) throw await fail(r);
-      const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '', out = '', fired = false;
-      for (;;) {
-        const { value, done } = await rd.read(); if (done) break;
-        buf += dec.decode(value, { stream: true });
-        const lines = buf.split('\n'); buf = lines.pop();
-        for (const l of lines) {
-          if (!l.startsWith('data:')) continue; const j = l.slice(5).trim(); if (j === '[DONE]') continue;
-          try { out += JSON.parse(j).choices?.[0]?.delta?.content || ''; } catch { }
-        }
-        opt.onText?.(clean(out));
-        if (!fired && onZh) { const m = clean(out).match(/(?:^|\n)\s*ZH\s*[:：]\s*([^\n]+)\n/i); if (m) { fired = true; onZh(m[1].trim()); } }
+      return clean(await readSSE(r, j => j.choices?.[0]?.delta?.content, zhWatch, guard)).trim();
+    } catch (e) {
+      if (ctl.signal.aborted) {
+        if (why === 'stall' && clean(partial).trim().length > 10) return clean(partial).trim(); // khựng giữa chừng: dùng phần đã có
+        const t = Error(why === 'slow' ? 'AI phản hồi chậm' : 'AI trả lời quá lâu'); t.status = 'timeout'; throw t;
       }
-      return clean(out).trim();
-    } catch (e) { if (ctl.signal.aborted) throw Error('AI trả lời quá lâu'); throw e; }
+      throw e;
+    }
     finally { clearTimeout(to); }
   }
   A.ask = (messages, opt) => ask(messages, null, opt); // opt.search: cho Gemini tra Google; opt.onSearched(): gọi khi câu trả lời có nguồn từ Google

@@ -8,6 +8,7 @@
   const A = window.App, { S, save, D } = A;
   S.comp ||= { stt: 'auto', rate: 0.9, barge: false, mode: 'free' };
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/i.test(navigator.userAgent);
   const canRecord = !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
   const whisperReady = () => canRecord && ['groq', 'cloud'].includes(S.ai.provider) && !!S.ai.key;
   /** Chọn bộ nhận giọng: 'browser' | 'whisper' | null */
@@ -15,7 +16,8 @@
     const pref = S.comp.stt;
     if (pref === 'whisper' && whisperReady()) return 'whisper';
     if (pref === 'browser' && A.hasMic) return 'browser';
-    if (whisperReady() && (isIOS || !A.hasMic)) return 'whisper';
+    // iPhone: nhận giọng của trình duyệt lỗi (WebKit 321436). Android: nghe liên tục kêu "bíp" mỗi lần bật lại. → ưu tiên Whisper.
+    if (whisperReady() && (isIOS || isAndroid || !A.hasMic)) return 'whisper';
     return A.hasMic ? 'browser' : whisperReady() ? 'whisper' : null;
   }
 
