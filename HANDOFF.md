@@ -1,6 +1,6 @@
 # Bàn giao cho AI tiếp tục dự án
 
-Cập nhật: 2026-12-18 · nhánh `main` · thư mục `G:\My Drive\000BOSUA\5. Trợ Lý Tiếng Trung` (gốc repo `KietDes/HocTiengTrung`).
+Cập nhật: 2026-12-21 · nhánh `main` · thư mục `G:\My Drive\000BOSUA\5. Trợ Lý Tiếng Trung` (gốc repo `KietDes/HocTiengTrung`).
 
 Người dùng là Kiệt, trao đổi bằng tiếng Việt. Trước mỗi thay đổi xem `git status`; sau mỗi phiên cập nhật `BRAIN.md`.
 
@@ -29,7 +29,8 @@ Mở http://localhost:8765/app/ (cấu hình sẵn trong `.claude/launch.json`, 
 
 ## Còn giới hạn
 
-- Câu ví dụ HSK 3–5 (3.096 câu) chưa có bản dịch tiếng Việt; đang hiện bản dịch tiếng Anh của nguồn.
+- Câu ví dụ HSK 3–5 (3.096 câu) đã rà độ tự nhiên (128 câu thay, có tiếng Việt); các câu còn lại vẫn chưa có bản dịch tiếng Việt, đang hiện tiếng Anh của nguồn.
+- Góp ý người học: bong bóng 💬 trong app; khi được bảo "sửa feedback", xin người dùng bấm 💬 → Sao chép rồi dán vào.
 - Nghĩa HSK 3–5 được chọn tự động (căn theo nghĩa HSK), mới kiểm tra mẫu ngẫu nhiên và các chữ đa âm.
-- Ngữ pháp HSK 3–5 mới có 6 mẫu/cấp.
+- Ngữ pháp có 16 mẫu/cấp; 34 mẫu thêm ngày 2026-12-21 chưa chạy thử trong trình duyệt.
 - Tiến độ chỉ lưu trên một trình duyệt; chuyển máy bằng Xuất/Nhập trong Cài đặt.

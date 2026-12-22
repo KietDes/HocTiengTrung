@@ -9,6 +9,7 @@ Cách chọn nghĩa: HSK cho biết nghĩa NÀO được học ở cấp này (t
 với nghĩa đó, rồi lấy nghĩa tiếng Việt ở CÙNG vị trí trong CVDICT. Như vậy 饭 = "cơm; bữa ăn" chứ không
 phải "người hâm mộ". Nghĩa kiểm tra tay trong data/meaning-overrides.json luôn thắng.
 Dịch câu ví dụ kiểm tra tay: data/example-vi.json (khóa = câu ví dụ tiếng Trung).
+Câu ví dụ thay thế cho câu thiếu tự nhiên: data/example-overrides.json (khóa = câu gốc, "h" = Hán tự).
 """
 from __future__ import annotations
 import csv, gzip, json, re, urllib.request
@@ -154,6 +155,13 @@ def main():
             "e": r.get("example_zh") or "", "ep": r.get("example_pinyin") or "",
             "ev": exvi.get(r.get("example_zh") or "", ""), "ee": r.get("example_en") or "",
         })
+    # Câu ví dụ thay thế (câu gốc thiếu tự nhiên/dịch sai): khóa = câu gốc, khớp thêm Hán tự.
+    exo_p = ROOT / "data" / "example-overrides.json"
+    exo = json.loads(exo_p.read_text(encoding="utf-8")) if exo_p.exists() else {}
+    for x in out:
+        o = exo.get(x["e"])
+        if isinstance(o, dict) and o.get("h") == x["h"]:
+            x.update({k: o[k] for k in ("e", "ep", "ev", "ee") if o.get(k)})
     (ROOT / "data" / "vocab.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     with (ROOT / "data" / "hsk1-5-google-sheet-import.csv").open("w", encoding="utf-8-sig", newline="") as f:
         w = csv.writer(f)

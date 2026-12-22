@@ -34,8 +34,8 @@
   const D = { words: [], byId: {}, byLevel: {}, grammar: [], wordSet: new Set(), ready: null };
   D.ready = (async () => {
     const [w, g] = await Promise.all([
-      fetch('../data/vocab.json?v=21').then(r => { if (!r.ok) throw Error('vocab ' + r.status); return r.json(); }),
-      fetch('../data/grammar.json?v=21').then(r => r.json()).catch(() => []),
+      fetch('../data/vocab.json?v=23').then(r => { if (!r.ok) throw Error('vocab ' + r.status); return r.json(); }),
+      fetch('../data/grammar.json?v=37').then(r => r.json()).catch(() => []),
     ]);
     D.words = w; D.grammar = g;
     for (const x of w) { D.byId[x.id] = x; (D.byLevel[x.lv] ||= []).push(x); D.wordSet.add(x.h); }
@@ -172,22 +172,26 @@
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   let rec = null;
   function stopListen() { try { rec?.abort(); } catch { } rec = null; document.body.classList.remove('listening'); }
-  /** Nghe một câu tiếng Trung. Trả về {text} hoặc {error}. onPartial(text) cho kết quả tạm. */
+  /** Chốt câu đang nghe ngay (giữ phần đã nói). */
+  function finishListen() { try { rec?.stop(); } catch { } }
+  /** Nghe một câu tiếng Trung. Trả về {text} hoặc {error}. onPartial(text) cho kết quả tạm.
+      Nghe liên tục, chỉ chốt khi im lặng QUIET ms (không cắt ngang khi người học ngập ngừng giữa câu). */
+  const QUIET = 2600;
   function listen(onPartial, lang) {
     return new Promise(res => {
       if (!SR) return res({ error: 'unsupported' });
       stopSpeak(); stopListen();
       const r = rec = new SR();
-      r.lang = lang || 'zh-CN'; r.interimResults = true; r.maxAlternatives = 3; r.continuous = false;
+      r.lang = lang || 'zh-CN'; r.interimResults = true; r.maxAlternatives = 3; r.continuous = true;
       let finalText = '', best = '', settled = false, quiet = null, idle = null, lastInterim = '';
       const end = v => { if (settled) return; settled = true; clearTimeout(quiet); clearTimeout(idle); document.body.classList.remove('listening'); if (rec === r) rec = null; res(v); };
-      idle = setTimeout(() => { if (!finalText && rec === r) try { r.stop(); } catch { } }, 9000);
+      idle = setTimeout(() => { if (!lastInterim && rec === r) try { r.stop(); } catch { } }, 10000);
       r.onresult = e => {
-        clearTimeout(quiet); quiet = setTimeout(() => { if (rec === r) try { r.stop(); } catch { } }, 1400);
+        clearTimeout(quiet); quiet = setTimeout(() => { if (rec === r) try { r.stop(); } catch { } }, QUIET);
         let interim = '';
         for (let i = e.resultIndex; i < e.results.length; i++) {
           const x = e.results[i];
-          if (x.isFinal) { finalText += x[0].transcript; best = [...x].map(a => a.transcript); } else interim += x[0].transcript;
+          if (x.isFinal) { const prev = finalText; finalText += x[0].transcript; best = [...x].map(a => prev + a.transcript); } else interim += x[0].transcript;
         }
         lastInterim = finalText + interim; onPartial?.(lastInterim);
       };
@@ -276,23 +280,28 @@
   addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 
   /** Câu hỏi trắc nghiệm dùng chung. opts: {prompt, choices:[{label, ok}], onDone(ok)} */
-  function mcq(box, { prompt, choices, onDone, big = false, audio }) {
+  // say: câu/từ đọc ngay khi trả lời xong (đọc XONG mới sang câu sau, để tiếng không bị lệch sang câu kế tiếp).
+  function mcq(box, { prompt, choices, onDone, big = false, audio, say }) {
     box.innerHTML = `<div class="q-prompt">${prompt}</div><div class="choices ${big ? 'big' : ''}">${choices.map((c, i) => `<button class="choice" data-i="${i}">${c.label}</button>`).join('')}</div><div class="q-fb" aria-live="polite"></div>`;
+    stopSpeak();
     if (audio) speak(audio);
     let done = false;
-    box.querySelectorAll('.choice').forEach(b => b.onclick = () => {
+    box.querySelectorAll('.choice').forEach(b => b.onclick = async () => {
       if (done) return; done = true;
       const c = choices[+b.dataset.i]; beep(c.ok);
       b.classList.add(c.ok ? 'right' : 'wrong');
       if (!c.ok) box.querySelectorAll('.choice').forEach((x, i) => choices[i].ok && x.classList.add('right'));
-      setTimeout(() => onDone(c.ok), c.ok ? 650 : 1500);
+      const min = sleep(c.ok ? 650 : 1500);
+      if (say) { await sleep(150); await Promise.race([speak(say), sleep(3000 + String(say).length * 400)]); }
+      await min;
+      onDone(c.ok);
     });
-    const keys = e => { const n = +e.key; if (n >= 1 && n <= choices.length && document.body.contains(box)) box.querySelectorAll('.choice')[n - 1]?.click(); else if (!document.body.contains(box)) removeEventListener('keydown', keys); };
+    const keys = e => { if (e.target.closest?.('input,textarea,select')) return; const n = +e.key; if (n >= 1 && n <= choices.length && document.body.contains(box)) box.querySelectorAll('.choice')[n - 1]?.click(); else if (!document.body.contains(box)) removeEventListener('keydown', keys); };
     addEventListener('keydown', keys);
   }
 
   /** Tách câu thành cụm từ theo bộ từ vựng (khớp dài nhất). Dùng cho bài xếp câu. */
-  const EXTRA = new Set(['越南', '北京', '上海', '成都', '河内', '广州', '中国人', '越南人', '一下儿', '这家', '那家', '一个', '两个', '三个', '一本', '一杯', '一点', '不是', '不能', '不会', '没有', '多少钱']);
+  const EXTRA = new Set(['越南', '北京', '上海', '成都', '河内', '广州', '中国人', '越南人', '一下儿', '这家', '那家', '一个', '两个', '三个', '一本', '一杯', '一点', '不是', '不能', '不会', '没有', '多少钱', '作业', '宁可', '除非', '何况', '以免', '至于', '而是', '就是']);
   function segment(sentence) {
     const s = String(sentence).replace(/\s+/g, ''); const out = [];
     for (let i = 0; i < s.length;) {
@@ -335,7 +344,7 @@
 
   const App = window.App = {
     $, $$, esc, shuffle, pick, sleep, fmt, dateKey, dayNum, S, D, save, plan, dayTheme, PER_DAY, learned, due, grade, status,
-    speak, stopSpeak, listen, stopListen, micHelp, hasMic: !!SR, compare, hanOnly, plain, toneVariants, beep, toast, modal, closeModal, mcq,
+    speak, stopSpeak, listen, stopListen, finishListen, micHelp, hasMic: !!SR, compare, hanOnly, plain, toneVariants, beep, toast, modal, closeModal, mcq,
     segment, markStreak, streakAlive, pages, go, replaceAll(data) { frozen = true; if (data) localStorage[KEY] = JSON.stringify(data); else localStorage.removeItem(KEY); location.reload(); }, applyTheme, voices: () => voices, voiceReady, currentVoice, get page() { return current; },
   };
 

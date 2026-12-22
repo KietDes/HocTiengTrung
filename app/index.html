@@ -6,8 +6,22 @@
 <meta name="theme-color" content="#0a6cf0">
 <meta name="referrer" content="no-referrer"><!-- giọng Google đọc tiếng Trung từ chối yêu cầu có kèm địa chỉ trang -->
 <title>Trợ lý tiếng Trung</title>
-<link rel="icon" href="assets/tkup-logo.webp">
-<link rel="stylesheet" href="style.css?v=29">
+<meta name="description" content="Trợ lý học tiếng Trung 50 phút mỗi ngày: từ vựng HSK 1–5, luyện nói với AI, chép chữ, ngữ pháp, phát âm.">
+<link rel="icon" href="assets/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Trợ lý tiếng Trung · TKUP">
+<meta property="og:title" content="Trợ lý tiếng Trung">
+<meta property="og:description" content="50 phút mỗi ngày: từ vựng, luyện nói, chép chữ, ngữ pháp, phát âm. HSK 1–5.">
+<meta property="og:url" content="https://kietdes.github.io/HocTiengTrung/app/">
+<meta property="og:image" content="https://kietdes.github.io/HocTiengTrung/app/assets/og-image.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://kietdes.github.io/HocTiengTrung/app/assets/og-image.png">
+<link rel="stylesheet" href="style.css?v=38">
+<link rel="stylesheet" href="companion/companion.css?v=38">
 </head>
 <body>
 <aside class="side">
@@ -15,19 +29,26 @@
   <nav id="nav">
     <a href="#today" data-page="today"><i>🏠</i><span>Hôm nay</span></a>
     <a href="#vocab" data-page="vocab"><i>📚</i><span>Từ vựng</span></a>
-    <a href="#talk" data-page="talk"><i>🎤</i><span>Luyện nói</span></a>
+    <a href="#ai" data-page="ai"><i>🤖</i><span>Trợ lý AI</span></a>
     <a href="#write" data-page="write"><i>✍️</i><span>Chép chữ</span></a>
     <a href="#grammar" data-page="grammar"><i>🧩</i><span>Ngữ pháp</span></a>
     <a href="#sounds" data-page="sounds"><i>🔊</i><span>Phát âm</span></a>
     <a href="#games" data-page="games"><i>🎮</i><span>Trò chơi</span></a>
+    <a href="#progress" data-page="progress"><i>📈</i><span>Tiến độ</span></a>
   </nav>
   <div class="side-foot"><span class="streak" title="Chuỗi ngày học">🔥 <b id="streak">0</b></span><button class="icon" id="theme" title="Đổi sáng/tối">🌙</button><button class="icon" id="settings" title="Cài đặt">⚙️</button></div>
 </aside>
 <main id="view" tabindex="-1"></main>
-<script src="core.js?v=29"></script>
-<script src="session.js?v=29"></script>
-<script src="pages.js?v=29"></script>
-<script src="talk.js?v=29"></script>
-<script src="copy.js?v=29"></script>
+<script src="core.js?v=38"></script>
+<script src="session.js?v=38"></script>
+<script src="pages.js?v=38"></script>
+<script src="talk.js?v=38"></script>
+<script src="copy.js?v=38"></script>
+<script src="feedback.js?v=38"></script>
+<script src="companion/brain.js?v=38"></script>
+<script src="companion/voice.js?v=38"></script>
+<script src="companion/companion.js?v=38"></script>
+<script src="companion/progress.js?v=38"></script>
+<script src="companion/cloud.js?v=38"></script>
 </body>
 </html>

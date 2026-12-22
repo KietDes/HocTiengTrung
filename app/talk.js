@@ -7,6 +7,10 @@
   const { $, esc, pick, sleep, S, save } = A;
   const PROVIDERS = A.PROVIDERS = { groq: 'Groq (miễn phí, khuyên dùng)', openrouter: 'OpenRouter (có model miễn phí)', gemini: 'Google Gemini', anthropic: 'Claude (Anthropic)', openai: 'ChatGPT (OpenAI)' };
   const OAI = { openai: 'https://api.openai.com/v1', groq: 'https://api.groq.com/openai/v1', openrouter: 'https://openrouter.ai/api/v1' };
+  // 'cloud' = máy chủ Supabase Edge Function của chính bạn (giữ khóa AI ở máy chủ). Xem docs/SETUP-COMPANION.md.
+  const base = P => P === 'cloud' ? A.cloud?.aiBase() : OAI[P];
+  const bearer = async cfg => cfg.provider === 'cloud' ? await A.cloud?.token() : cfg.key;
+  A.aiBase = base; A.aiBearer = bearer;
 
   function system() {
     const known = A.learned().slice(-30).map(id => A.D.byId[id]?.h).filter(Boolean).join('、');
@@ -110,10 +114,10 @@ QVI: <nghĩa>`;
       const d = await (await fetch('https://api.anthropic.com/v1/models?limit=100', { headers: { 'x-api-key': K, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' } })).json(); if (d.error) throw Error(d.error.message);
       ids = (d.data || []).map(m => m.id); ids.sort((a, b) => score(b, /haiku/) - score(a, /haiku/));
     } else {
-      const d = await (await fetch(OAI[P] + '/models', { headers: { Authorization: 'Bearer ' + K } })).json(); if (d.error) throw Error(d.error.message || d.error);
+      const d = await (await fetch(base(P) + '/models', { headers: { Authorization: 'Bearer ' + await bearer(cfg) } })).json(); if (d.error) throw Error(d.error.message || d.error);
       ids = (d.data || []).map(m => m.id);
       if (P === 'openai') { ids = ids.filter(n => /^(gpt|o\d|chatgpt)/.test(n) && !/(audio|realtime|tts|transcribe|image|search|instruct|codex)/.test(n)); ids.sort((a, b) => score(b, /mini/) - score(a, /mini/)); }
-      else if (P === 'groq') { ids = ids.filter(n => !/(whisper|tts|guard|playai|orpheus|prompt|allam|safeguard|compound)/i.test(n)); const pref = n => /gpt-oss-120b/.test(n) ? 4 : /qwen/i.test(n) ? 3 : /gpt-oss/.test(n) ? 2 : /llama|kimi/i.test(n) ? 1 : 0; ids.sort((a, b) => pref(b) - pref(a)); }
+      else if (P === 'groq' || P === 'cloud') { ids = ids.filter(n => !/(whisper|tts|guard|playai|orpheus|prompt|allam|safeguard|compound)/i.test(n)); const pref = n => /gpt-oss-120b/.test(n) ? 4 : /qwen/i.test(n) ? 3 : /gpt-oss/.test(n) ? 2 : /llama|kimi/i.test(n) ? 1 : 0; ids.sort((a, b) => pref(b) - pref(a)); }
       else { ids = ids.filter(n => /:free$/.test(n)); ids.sort((a, b) => score(b, /(qwen|deepseek|gemini|llama)/) - score(a, /(qwen|deepseek|gemini|llama)/)); }
     }
     if (!ids.length) throw Error('Khóa hợp lệ nhưng không có model trò chuyện.');
@@ -128,12 +132,13 @@ QVI: <nghĩa>`;
   function waitFrom(msg) { const m = String(msg).match(/try again in\s*(?:(\d+)h)?\s*(?:(\d+)m)?\s*(?:([\d.]+)s)?/i); return m ? ((+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0)) * 1000 + 1000 : 60000; }
   async function ensureModels(cfg) { if (!cfg.models?.length) { cfg.models = await listModels(cfg); save(); } return cfg.models; }
   async function ask(messages, onZh, opt = {}) {
-    const cfgs = [S.ai, S.ai.backup].filter(c => c?.key);
+    const cfgs = [S.ai, S.ai.backup].filter(c => c?.key || c?.provider === 'cloud');
+    if (opt.search) cfgs.sort((a, b) => (b.provider === 'gemini') - (a.provider === 'gemini')); // chỉ Gemini tra được Google
     let lastErr = null;
     for (const cfg of cfgs) {
       let models; try { models = await ensureModels(cfg); } catch (e) { lastErr = e; continue; }
       for (const model of models) {
-        const id = cfg.key.slice(-6) + model;
+        const id = String(cfg.key || 'cloud').slice(-6) + model;
         if ((cool()[id] || 0) > Date.now()) continue;
         try { return await callAI(cfg, model, messages, onZh, opt); }
         catch (e) {
@@ -149,13 +154,14 @@ QVI: <nghĩa>`;
   }
   const fail = async (r) => { const d = await r.json().catch(() => ({})); const e = Error(d.error?.message || 'HTTP ' + r.status); e.status = r.status; return e; };
   async function callAI(cfg, model, messages, onZh, opt = {}) {
-    const P = cfg.provider, K = cfg.key, sys = opt.sys || system(), MAX = opt.max || 400;
+    const P = cfg.provider, K = cfg.key, sys = opt.sys || system(), MAX = opt.max || 400, TEMP = opt.temp ?? 0.8;
     const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), opt.timeout || 15000);
     try {
       let r, d;
       if (P === 'gemini') {
-        r = await gfetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { signal: ctl.signal, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })), generationConfig: { temperature: 0.8, maxOutputTokens: MAX, thinkingConfig: { thinkingBudget: 0 } } }) }, K);
+        r = await gfetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { signal: ctl.signal, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })), ...(opt.search ? { tools: [{ google_search: {} }] } : {}), generationConfig: { temperature: 0.8, maxOutputTokens: MAX, thinkingConfig: { thinkingBudget: 0 } } }) }, K);
         if (!r.ok) throw await fail(r); d = await r.json();
+        if (d.candidates?.[0]?.groundingMetadata?.groundingChunks?.length) opt.onSearched?.();
         return (d.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
       }
       if (P === 'anthropic') {
@@ -164,7 +170,7 @@ QVI: <nghĩa>`;
         return (d.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n').trim();
       }
       // OpenAI/Groq/OpenRouter: nhận từng phần để đọc câu tiếng Trung ngay khi có.
-      r = await fetch(OAI[P] + '/chat/completions', { signal: ctl.signal, method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + K }, body: JSON.stringify({ model, messages: [{ role: 'system', content: sys }, ...messages], temperature: 0.8, max_tokens: MAX, stream: true, ...(P === 'groq' && /qwen/i.test(model) ? { reasoning_effort: 'none' } : /gpt-oss/.test(model) ? { reasoning_effort: 'low' } : {}) }) });
+      r = await fetch(base(P) + '/chat/completions', { signal: ctl.signal, method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await bearer(cfg) }, body: JSON.stringify({ model, messages: [{ role: 'system', content: sys }, ...messages], temperature: TEMP, max_tokens: MAX, stream: true, ...(['groq', 'cloud'].includes(P) && /qwen/i.test(model) ? { reasoning_effort: 'none' } : /gpt-oss/.test(model) ? { reasoning_effort: 'low' } : {}) }) });
       if (!r.ok) throw await fail(r);
       const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '', out = '', fired = false;
       for (;;) {
@@ -175,13 +181,16 @@ QVI: <nghĩa>`;
           if (!l.startsWith('data:')) continue; const j = l.slice(5).trim(); if (j === '[DONE]') continue;
           try { out += JSON.parse(j).choices?.[0]?.delta?.content || ''; } catch { }
         }
+        opt.onText?.(clean(out));
         if (!fired && onZh) { const m = clean(out).match(/(?:^|\n)\s*ZH\s*[:：]\s*([^\n]+)\n/i); if (m) { fired = true; onZh(m[1].trim()); } }
       }
       return clean(out).trim();
     } catch (e) { if (ctl.signal.aborted) throw Error('AI trả lời quá lâu'); throw e; }
     finally { clearTimeout(to); }
   }
-  A.ask = (messages, opt) => ask(messages, null, opt);
+  A.ask = (messages, opt) => ask(messages, null, opt); // opt.search: cho Gemini tra Google; opt.onSearched(): gọi khi câu trả lời có nguồn từ Google
+  A.askStream = ask; // (messages, onZh, {sys, max, temp, timeout, onText})
+  A.talkOffline = (u) => offline(u); A.TALK_BANK = BANK;
   const clean = t => String(t).replace(/<think>[\s\S]*?(<\/think>|$)/g, '');
 
   /* ---------- Câu chưa biết: lưu lại, hôm sau hỏi lại ---------- */
@@ -202,7 +211,7 @@ QVI: <nghĩa>`;
   // Bí: im lặng lâu, hoặc bấm 🇻🇳 rồi nói tiếng Việt điều muốn nói → cô giảng bằng tiếng Việt, cho đọc theo, rồi hỏi lại.
   let hist = [], running = false, token = 0, phase = 'idle', silent = 0;
   const rate = () => S.talk.slow ? 0.7 : Math.max(0.95, S.rate);
-  const PH = { idle: ['▶', 'Bắt đầu'], think: ['…', 'Cô đang nghĩ'], speak: ['🔊', 'Chạm để trả lời luôn'], listen: ['👂', 'Đang nghe… nói đi'], wait: ['🎤', 'Chạm để nói'], vi: ['🇻🇳', 'Nói tiếng Việt điều bạn muốn nói'] };
+  const PH = { idle: ['▶', 'Bắt đầu'], think: ['…', 'Cô đang nghĩ'], speak: ['🔊', 'Chạm để trả lời luôn'], listen: ['👂', 'Đang nghe… nói xong chạm để gửi'], wait: ['🎤', 'Chạm để nói'], vi: ['🇻🇳', 'Nói tiếng Việt điều bạn muốn nói'] };
   function setPhase(p, msg) {
     phase = p; const b = $('#t-big'); if (!b) return;
     b.className = 'talk-big ' + p; b.innerHTML = `<span>${PH[p][0]}</span>`;
@@ -262,7 +271,7 @@ QVI: <nghĩa>`;
   function big() {
     if (!running) return start();
     if (phase === 'speak') { A.stopSpeak(); token++; return listenOnce(); } // ngắt lời
-    if (phase === 'listen' || phase === 'vi') { A.stopListen(); return; } // chạm lần nữa = nói xong
+    if (phase === 'listen' || phase === 'vi') { A.voice ? A.voice.stopHear() : A.stopListen(); return; } // chạm lần nữa = nói xong, gửi ngay
     if (phase === 'wait') return listenOnce();
   }
   function addMsg(role, o) {
@@ -288,7 +297,9 @@ QVI: <nghĩa>`;
   async function hear(t, label) {
     if (!A.hasMic) { $('#t-typerow').hidden = false; setPhase('wait', 'Gõ câu trả lời bên dưới'); status(`<span class="bad">${A.micHelp('unsupported')}</span>`); return null; }
     setPhase('listen', label); status('');
-    const r = await A.listen(p => status(`<span class="han">${esc(p)}</span>`));
+    // Nghe liên tục, chỉ chốt khi im lặng đủ lâu (mặc định 5 giây, đổi ở trang Trợ lý AI). Chạm nút = gửi ngay.
+    const r = A.voice ? await A.voice.hear({ silence: (S.comp?.pause ?? 5) * 1000, onPartial: p => status(`<span class="han">${esc(p)}</span>`), onWait: ms => { const l = $('#t-label'); if (l && alive(t)) l.textContent = ms == null ? (label || PH.listen[1]) : `Gửi sau ${Math.max(1, Math.ceil(ms / 1000))}s… chạm để gửi ngay`; } })
+      : await A.listen(p => status(`<span class="han">${esc(p)}</span>`));
     if (!alive(t)) return null;
     if (r.error && r.error !== 'silent') status(`<span class="bad">${A.micHelp(r.error)}</span>`);
     return r.error ? null : r.text;

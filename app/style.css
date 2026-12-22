@@ -238,6 +238,16 @@ span.st-new,span.st-learn,span.st-known{background:none;font-weight:700}
 
 /* Điện thoại */
 .wtabs{margin-bottom:12px}
+.cp-tophead{display:flex;align-items:center;gap:8px}
+/* Nhãn ẩn: hiện khi rê chuột, khi focus bằng bàn phím, hoặc khi đang được chọn trên màn hình cảm ứng */
+.tip{position:relative}
+.tip-l{position:absolute;left:0;top:calc(100% + 6px);z-index:20;width:max-content;max-width:min(260px,70vw);padding:6px 10px;border-radius:10px;background:var(--navy);color:#fff;font-size:.8rem;font-weight:400;line-height:1.35;text-align:left;white-space:normal;display:none;pointer-events:none}
+/* Nhãn của thẻ chủ đề neo vào cả hàng thẻ để không tràn mép phải */
+.chips:has(>.tip){position:relative}.chip.tip{position:static}
+.tip:hover>.tip-l,.tip:focus-visible>.tip-l{display:block}
+@media (hover:none){.tip:hover>.tip-l{display:none}.chip.tip.on>.tip-l{position:static;display:block;width:auto;max-width:none;padding:2px 0 0;background:none;color:inherit}}
+.chip.ai{border-color:var(--blue2)}
+.spin>span:first-child{display:inline-block;animation:cp-spin 1s linear infinite}@keyframes cp-spin{to{transform:rotate(360deg)}}
 .cp-saved{display:flex;flex-direction:column;gap:8px}
 .cp-item{display:flex;gap:8px;align-items:center}
 .cp-open{flex:1;display:flex;flex-direction:column;gap:3px;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);cursor:pointer}
@@ -283,3 +293,25 @@ span.st-new,span.st-learn,span.st-known{background:none;font-weight:700}
   .talk-big{width:68px;height:68px}
 }
 @media print{.side,.ses-top{display:none}}
+
+/* Cách viết (thứ tự nét) trên thẻ từ */
+.wc-sk{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:6px 0}.wc-sk[hidden]{display:none}
+.wc-sk .sk{position:relative;display:inline-block;border:1px solid var(--line);border-radius:8px;background:var(--paper);line-height:0}
+.wc-sk .sk .hw-grid{position:absolute;inset:0;width:100%;height:100%;stroke:var(--line);stroke-dasharray:3 3;fill:none;pointer-events:none}
+.write-side .wc-sk{justify-content:flex-start}
+.row.between{justify-content:space-between}.grow{flex:1}
+details.peek{margin:0 0 10px;text-align:left}details.peek summary{cursor:pointer;color:var(--blue);font-weight:600;font-size:.92rem}
+details.peek .gcard{border:1px dashed var(--line);border-radius:12px;padding:10px;margin-top:6px}
+.ses-foot{display:flex;gap:12px;align-items:center;justify-content:space-between}
+
+/* Bong bóng góp ý */
+#fb-btn{position:fixed;right:16px;bottom:16px;z-index:45;width:52px;height:52px;border-radius:50%;border:0;background:var(--blue);color:#fff;font-size:1.4rem;box-shadow:0 6px 20px rgba(10,108,240,.35);cursor:pointer}
+#fb-btn b{position:absolute;top:-4px;right:-4px;background:var(--bad);color:#fff;border-radius:999px;font-size:.72rem;min-width:20px;height:20px;line-height:20px;padding:0 5px}
+#fb-panel{position:fixed;right:16px;bottom:78px;z-index:55;width:min(380px,calc(100vw - 32px));max-height:min(70vh,560px);overflow:auto;background:var(--paper);border:1px solid var(--line);border-radius:16px;box-shadow:0 14px 40px rgba(0,0,0,.25);padding:12px 14px}
+#fb-panel .fb-head{display:flex;justify-content:space-between;align-items:center}#fb-panel .x{border:0;background:none;font-size:1.6rem;color:var(--muted);cursor:pointer}
+#fb-panel textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--paper);color:var(--ink);font:inherit;resize:vertical}
+#fb-panel .fb-ctx{margin:4px 0 8px}
+.fb-item{border-top:1px solid var(--line);padding:8px 0}.fb-item.done{opacity:.55}.fb-item.done>div:nth-child(2){text-decoration:line-through}
+.fb-act{font-size:.85rem}.fb-foot{border-top:1px solid var(--line);padding-top:8px;margin-bottom:0}
+@media (max-width:760px){#fb-btn{bottom:76px;right:10px;width:46px;height:46px}#fb-panel{bottom:130px;right:10px}}
+#view{padding-bottom:84px}

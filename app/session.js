@@ -48,6 +48,26 @@
     s.onload = () => res(window.HanziWriter); s.onerror = () => { hwLoad = null; rej(Error('Không tải được bộ viết chữ (cần Internet).')); };
     document.head.appendChild(s);
   });
+  /** Hiện cách viết (thứ tự nét) của các chữ Hán trong `text`, tự lặp lại sau mỗi `gap` ms cho tới khi phần tử bị gỡ khỏi trang. */
+  A.strokeShow = async (el, text, { size = 84, gap = 2000, loop = true } = {}) => {
+    const chars = [...String(text || '')].filter(c => /[\u4e00-\u9fff]/.test(c));
+    if (!el || !chars.length) return;
+    el.classList.add('strokes');
+    el.innerHTML = chars.map(() => `<span class="sk"><svg class="hw-grid" viewBox="0 0 100 100"><path d="M0 0L100 100M100 0L0 100M50 0V100M0 50H100" /></svg></span>`).join('');
+    let HW; try { HW = await A.loadHW(); } catch { el.innerHTML = ''; return; }
+    if (!el.isConnected) return;
+    const color = getComputedStyle(document.body).getPropertyValue('--ink').trim() || '#111';
+    const ws = chars.map((c, i) => HW.create(el.children[i], c, { width: size, height: size, padding: 4, strokeColor: color, radicalColor: '#0a6cf0', outlineColor: '#d5deea', showOutline: true, showCharacter: false, strokeAnimationSpeed: 1, delayBetweenStrokes: 220 }));
+    const on = () => el.isConnected;
+    for (;;) {
+      for (const w of ws) { if (!on()) return; if (el.hidden) { await sleep(400); continue; } await w.animateCharacter().catch(() => { }); }
+      if (!loop || !on()) return;
+      await sleep(gap);
+      if (!on()) return;
+      ws.forEach(w => w.hideCharacter());
+      await sleep(250);
+    }
+  };
   /** Luyện một chữ: xem nét → tô theo mẫu → viết không mẫu. Trả về {mistakes, ok}. */
   A.practiceChar = async (box, ch, { size = 260, onStage } = {}) => {
     const HW = await A.loadHW();
@@ -83,10 +103,11 @@
     if (mode === 'h2p' && !/[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]/.test(w.p)) mode = 'h2m';
     const ds = distract(w), all = shuffle([w, ...ds]);
     const hanChoices = all.map(x => ({ label: `<span class="han">${esc(x.h)}</span>`, ok: x === w }));
-    if (mode === 'h2m') return { prompt: `<div class="q-han">${esc(w.h)}</div><p class="muted">Nghĩa của từ này là gì?</p>`, choices: all.map(x => ({ label: esc(short(x.m)), ok: x === w })) };
-    if (mode === 'm2h') return { prompt: `<div class="q-mean">${esc(short(w.m))}</div><p class="muted">Chọn chữ Hán đúng</p>`, choices: hanChoices, big: true };
-    if (mode === 'a2h') return { prompt: `${sayBtn(w.h, '🔊 Nghe lại')}<p class="muted">Nghe và chọn chữ đúng</p>`, choices: hanChoices, big: true, audio: w.h };
-    return { prompt: `<div class="q-han">${esc(w.h)}</div><p class="muted">Pinyin đúng là gì? (chú ý thanh điệu)</p>`, choices: A.toneVariants(w.p).map(p => ({ label: esc(p), ok: p === w.p })) };
+    // say: đọc đáp án ngay lúc trả lời (không đọc lúc câu sau đã hiện).
+    if (mode === 'h2m') return { say: w.h, prompt: `<div class="q-han">${esc(w.h)}</div><p class="muted">Nghĩa của từ này là gì?</p>`, choices: all.map(x => ({ label: esc(short(x.m)), ok: x === w })) };
+    if (mode === 'm2h') return { say: w.h, prompt: `<div class="q-mean">${esc(short(w.m))}</div><p class="muted">Chọn chữ Hán đúng</p>`, choices: hanChoices, big: true };
+    if (mode === 'a2h') return { say: w.h, prompt: `${sayBtn(w.h, '🔊 Nghe lại')}<p class="muted">Nghe và chọn chữ đúng</p>`, choices: hanChoices, big: true, audio: w.h };
+    return { say: w.h, prompt: `<div class="q-han">${esc(w.h)}</div><p class="muted">Pinyin đúng là gì? (chú ý thanh điệu)</p>`, choices: A.toneVariants(w.p).map(p => ({ label: esc(p), ok: p === w.p })) };
   }
   const ask = (box, q) => new Promise(res => A.mcq(box, { ...q, onDone: res }));
 
@@ -135,6 +156,7 @@
   A.session = {
     running: false,
     pause() { if (this.running) { this.running = false; save(); } },
+    where() { return ses ? `Buổi học HSK ${ses.level} ngày ${ses.day} › ${STEPS[ses.step].name}` : ''; },
   };
 
   /* ---------- Màn hình buổi học ---------- */
@@ -149,9 +171,10 @@
       </div>
       <div class="step-head"><h2>${STEPS[ses.step].icon} ${STEPS[ses.step].name}</h2><p class="muted">${STEPS[ses.step].why}</p></div>
       <div id="step" class="card step-body"></div>
-      <div class="ses-foot"><button class="link" id="ses-skip">Bỏ qua phần này</button></div>
+      <div class="ses-foot"><button class="btn ghost sm" id="ses-look">📖 Xem lại bài</button><button class="link" id="ses-skip">Bỏ qua phần này</button></div>
     </div>`;
     $('#ses-pause').onclick = pauseOverlay;
+    $('#ses-look').onclick = lookBack;
     $('#ses-skip').onclick = () => {
       if (!confirm('Bỏ qua phần này? Giáo viên sẽ ghi lại và trừ điểm thái độ.')) return;
       ses.skip.push(STEPS[ses.step].key); ses.left[ses.step] = 0; endStep();
@@ -160,7 +183,25 @@
     ctx = { dead: false, timeUp: ses.left[ses.step] <= 0, el: $('#step') };
     drawClock(); startTimer();
     const run = RUN[STEPS[ses.step].key];
-    run(ctx).then(() => { if (!ctx.dead) endStep(); }).catch(e => { console.error(e); if (!ctx.dead) { A.toast('Lỗi trong phần này: ' + esc(e.message)); endStep(); } });
+    // Dùng ngữ cảnh RIÊNG của phần này: phần cũ (bị bỏ qua) kết thúc muộn không được làm kết thúc phần mới.
+    const mine = ctx;
+    run(mine).then(() => { if (!mine.dead) endStep(); }).catch(e => { console.error(e); if (!mine.dead) { A.toast('Lỗi trong phần này: ' + esc(e.message)); endStep(); } });
+  }
+  /** Xem lại nội dung đã học của phần đang làm (không ảnh hưởng điểm). */
+  function lookBack() {
+    const key = STEPS[ses.step].key;
+    if (key === 'sound') {
+      const l = PY[ses.day - 1];
+      if (!l) return A.toast('Phần này luyện thanh điệu bằng từ đã học. Bấm 🔊 Nghe lại để nghe từ.');
+      return A.modal(`<h3>${l.t}</h3><p class="tip">${l.tip}</p><div class="sound-grid">${l.items.map(([p, h]) => `<button class="sound" data-say="${h}" data-rate="0.7"><b>${p}</b><span class="han">${h}</span></button>`).join('')}</div>`);
+    }
+    if (key === 'grammar') {
+      const gl = D.grammar.filter(g => g.hsk === ses.level), g = gl.length ? gl[(ses.day - 1) % gl.length] : null;
+      if (g) return A.modal(grammarCard(g, true));
+    }
+    const list = key === 'review' ? (ctx?.seen || []).map(id => D.byId[id]).filter(Boolean) : words();
+    if (!list.length) return A.toast('Chưa có từ nào để xem lại.');
+    A.wordModal(list.at(-1), list);
   }
   function pauseOverlay() {
     A.stopSpeak(); A.stopListen();
@@ -234,7 +275,7 @@
         info.textContent = queue.length ? `Còn ${queue.length} từ đến hạn ôn hôm nay.` : extra ? 'Đã ôn hết từ đến hạn. Luyện thêm các từ yếu cho đến hết giờ.' : 'Ôn lại các từ vừa sai.';
         const ok = await ask(q, wordQ(w, MODES[n++ % 4]));
         if (c.dead) return;
-        A.speak(w.h);
+        c.seen = [...new Set([...(c.seen || []), id])]; // chỉ từ đã trả lời xong mới hiện ở "Xem lại bài"
         score(ok);
         if (!graded.has(id)) { graded.add(id); if (!extra || !ok) A.grade(id, ok); }
         if (!ok) { miss(id); again.push(id); }
@@ -246,24 +287,31 @@
       const card = (w, i) => `<div class="wcard">
         <div class="wc-top"><span class="muted">Từ ${i + 1}/${ws.length} · ${esc(w.t)}${w.pos ? ' · ' + esc(w.pos) : ''}</span>${sayBtn(w.h, '🔊')}${sayBtn(w.h, '🐢', 0.55)}</div>
         <div class="wc-han">${esc(w.h)}</div><div class="wc-py">${esc(w.p)}</div>
+        <div class="wc-sk" title="Cách viết: thứ tự nét, tự lặp lại"></div>
         <div class="wc-mean">${esc(w.m)}</div>${w.mx ? `<div class="muted small">Nghĩa khác: ${esc(w.mx)}</div>` : ''}
         ${w.cl ? `<div class="small">Lượng từ đi kèm: <b class="han">${esc(w.cl)}</b></div>` : ''}
         ${w.e ? `<div class="wc-ex">${sayBtn(w.e, '🔊')}<div><div class="han">${esc(w.e)}</div><div class="py small">${esc(w.ep)}</div><div class="muted small">${esc(w.ev || ('EN: ' + w.ee))}</div></div></div>` : ''}
       </div>`;
-      // Học theo nhóm 5 từ: xem thẻ → kiểm tra ngay nhóm đó.
+      // Học theo nhóm 5 từ: xem thẻ → kiểm tra ngay nhóm đó. Nút ◀ xem lại thẻ trước (cả thẻ nhóm trước).
+      let shown = 0;
       for (let g = 0; g < ws.length; g += 5) {
         const group = ws.slice(g, g + 5);
-        for (let i = 0; i < group.length; i++) {
-          const w = group[i];
-          c.el.innerHTML = card(w, g + i) + `<div class="row end"><span class="muted small">Đọc to từ và câu ví dụ 2 lần rồi mới bấm tiếp.</span><button class="btn" id="nx">Tiếp ▶</button></div>`;
-          (async () => { await A.speak(w.h); await sleep(400); if (!c.dead && w.e) await A.speak(w.e); })();
-          await new Promise(r => { c.el.querySelector('#nx').onclick = r; });
+        let k = g;
+        while (k < g + group.length) {
+          const w = ws[k], me = ++shown;
+          c.el.innerHTML = card(w, k) + `<div class="row end"><button class="btn ghost" id="pv" ${k ? '' : 'disabled'}>◀ Từ trước</button><span class="muted small grow">Đọc to từ và câu ví dụ 2 lần rồi mới bấm tiếp.</span><button class="btn" id="nx">Tiếp ▶</button></div>`;
+          A.strokeShow(c.el.querySelector('.wc-sk'), w.h);
+          // Chỉ đọc câu ví dụ nếu vẫn đang ở đúng thẻ này (bấm Tiếp nhanh thì không đọc câu của thẻ cũ).
+          (async () => { await A.speak(w.h); await sleep(400); if (!c.dead && me === shown && w.e) await A.speak(w.e); })();
+          const step = await new Promise(r => { c.el.querySelector('#nx').onclick = () => r(1); c.el.querySelector('#pv').onclick = () => r(-1); });
           if (c.dead) return;
           if (!S.words[w.id]) { S.words[w.id] = { box: 0, due: A.dayNum(), ok: 0, bad: 0 }; save(); }
+          k = Math.max(0, k + step);
         }
+        shown++; A.stopSpeak();
         for (const w of shuffle(group)) {
           const ok = await ask(c.el, wordQ(w, pick(['a2h', 'm2h', 'h2m'])));
-          if (c.dead) return; A.speak(w.h); score(ok); if (!ok) miss(w.id);
+          if (c.dead) return; score(ok); if (!ok) miss(w.id);
           A.grade(w.id, ok);
         }
       }
@@ -273,7 +321,7 @@
         const wrong = ws.filter(w => ses.miss.includes(w.id));
         const w = wrong.length && Math.random() < 0.6 ? pick(wrong) : ws[n % ws.length];
         const ok = await ask(c.el, wordQ(w, MODES[(n++) % 4]));
-        if (c.dead) return; A.speak(w.h); score(ok); if (!ok) miss(w.id);
+        if (c.dead) return; score(ok); if (!ok) miss(w.id);
       }
     },
 
@@ -288,13 +336,17 @@
         c.el.innerHTML = `<div class="write-layout"><div><div id="hw"></div></div><div class="write-side">
           <div class="muted small">Chữ ${i % chars.length + 1}/${chars.length}${round > 1 ? ' · vòng ' + round : ''}</div>
           <div class="wc-py">${esc(w?.p || '')}</div><div class="wc-mean">${esc(short(w?.m))}</div><div class="han big-word">${esc(w?.h || ch)}</div>
+          <div class="wc-sk" id="wdemo" title="Thứ tự nét, lặp lại mỗi 2 giây"></div>
           <ol class="stages"><li data-s="watch">Xem thứ tự nét</li><li data-s="trace">Tô theo nét mờ</li><li data-s="memory">Tự viết, không nhìn mẫu</li></ol>
           <p class="tip small">Viết bằng chuột/ngón tay. Sai nét sẽ báo đỏ. Vừa viết vừa đọc to.</p>
-          <button class="btn ghost sm" data-say="${esc(w?.h || ch)}">🔊 Nghe</button> <button class="btn ghost sm" id="wskip">Bỏ qua chữ này</button></div></div>`;
+          <button class="btn ghost sm" data-say="${esc(w?.h || ch)}">🔊 Nghe</button> <button class="btn ghost sm" id="wprev" ${i ? '' : 'disabled'}>◀ Chữ trước</button> <button class="btn ghost sm" id="wskip">Bỏ qua chữ này</button></div></div>`;
         A.speak(w?.h || ch);
-        const skip = new Promise(r => c.el.querySelector('#wskip').onclick = () => r({ ok: false, mistakes: 9, skipped: true }));
-        const res = await Promise.race([skip, A.practiceChar(c.el.querySelector('#hw'), ch, { size: Math.min(300, innerWidth - 60), onStage: s => c.el.querySelectorAll('.stages li').forEach(li => li.classList.toggle('on', li.dataset.s === s)) })]);
+        const demo = c.el.querySelector('#wdemo');
+        A.strokeShow(demo, ch, { size: 110 });
+        const skip = new Promise(r => { c.el.querySelector('#wskip').onclick = () => r({ ok: false, mistakes: 9, skipped: true }); c.el.querySelector('#wprev').onclick = () => r({ prev: true }); });
+        const res = await Promise.race([skip, A.practiceChar(c.el.querySelector('#hw'), ch, { size: Math.min(300, innerWidth - 60), onStage: s => { demo.hidden = s === 'memory'; c.el.querySelectorAll('.stages li').forEach(li => li.classList.toggle('on', li.dataset.s === s)); } })]);
         if (c.dead) return;
+        if (res.prev) { i = Math.max(0, i - 1); continue; }
         if (res.skipped) { score(false); if (w) miss(w.id); i++; continue; }
         score(res.ok); if (!res.ok && w) miss(w.id);
         A.beep(res.ok); A.toast(res.ok ? `✅ Viết đúng chữ ${ch}` : `❌ Chữ ${ch}: ${res.mistakes} lỗi nét. Viết lại cho đúng.`, 1800);
@@ -314,9 +366,8 @@
         await new Promise(r => { c.el.querySelector('#gq').onclick = r; });
         let right = 0;
         for (const [s, opts, ans, vi] of g.q) {
-          const ok = await ask(c.el, { prompt: `<div class="q-sent han">${esc(s).replace('___', '<u>　　</u>')}</div><p class="muted">${esc(vi)}</p>`, choices: opts.map((o, i) => ({ label: `<span class="han">${esc(o)}</span>`, ok: i === ans })) });
+          const ok = await ask(c.el, { say: s.replace('___', opts[ans]), prompt: peek(g) + `<div class="q-sent han">${esc(s).replace('___', '<u>　　</u>')}</div><p class="muted">${esc(vi)}</p>`, choices: opts.map((o, i) => ({ label: `<span class="han">${esc(o)}</span>`, ok: i === ans })) });
           if (c.dead) return; score(ok); if (ok) right++;
-          A.speak(s.replace('___', opts[ans]));
         }
         if (right === g.q.length) { S.grammar[g.p] = true; save(); }
       }
@@ -325,7 +376,7 @@
       let k = 0;
       while (!c.dead && !c.timeUp && sents.length) {
         const s = sents[k++ % sents.length];
-        const ok = await orderSentence(c, s);
+        const ok = await orderSentence(c, s, c.el, g);
         if (c.dead) return; score(ok);
       }
     },
@@ -352,23 +403,27 @@
       ${g.ex.map(([zh, py, vi]) => `<div class="wc-ex">${sayBtn(zh)}<div><div class="han">${esc(zh)}</div><div class="py small">${esc(py)}</div><div class="muted small">${esc(vi)}</div></div></div>`).join('')}</div>`;
   }
   A.grammarCard = grammarCard;
+  /** Ô "Xem lại công thức" gập/mở, đặt trên mỗi câu bài tập ngữ pháp. */
+  const peek = g => g ? `<details class="peek"><summary>📖 Xem lại công thức</summary>${grammarCard(g, true)}</details>` : '';
+  A.grammarPeek = peek;
 
   /** Bài xếp câu. Trả về Promise<boolean>. */
-  function orderSentence(c, s, box = c.el) {
+  function orderSentence(c, s, box = c.el, g = null) {
     return new Promise(res => {
       const toks = A.segment(s.zh);
       if (toks.length < 2) return res(true);
       let order = shuffle(toks.map((t, i) => ({ t, i })));
       if (order.every((x, i) => x.i === i)) order.reverse();
       const picked = [];
-      box.innerHTML = `<p class="muted">Xếp thành câu đúng:</p><div class="q-mean">${esc(s.vi)}</div>
+      box.innerHTML = `${peek(g)}<p class="muted">Xếp thành câu đúng:</p><div class="q-mean">${esc(s.vi)}</div>
         <div class="answer-line" id="ans"></div><div class="tokens" id="toks"></div>
         <div class="row"><button class="btn ghost sm" id="hint">🔊 Nghe gợi ý</button><button class="btn ghost sm" id="clr">Xóa</button><button class="btn" id="chk" disabled>Kiểm tra</button></div><div class="q-fb"></div>`;
       const draw = () => {
         box.querySelector('#ans').innerHTML = picked.map((x, j) => `<button class="tok on han" data-j="${j}">${esc(x.t)}</button>`).join('') || '<span class="muted small">Bấm các cụm từ bên dưới theo đúng thứ tự</span>';
         box.querySelector('#toks').innerHTML = order.map((x, j) => picked.includes(x) ? `<span class="tok ghost han">${esc(x.t)}</span>` : `<button class="tok han" data-k="${j}">${esc(x.t)}</button>`).join('');
         box.querySelector('#chk').disabled = picked.length !== toks.length;
-        box.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { picked.push(order[+b.dataset.k]); draw(); });
+        // Chọn cụm nào thì đọc cụm đó (dễ nhớ mặt chữ + âm).
+        box.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const x = order[+b.dataset.k]; picked.push(x); draw(); const t = x.t.replace(/[，。！？、；：,.!?]/g, ''); if (t) A.speak(t); });
         box.querySelectorAll('[data-j]').forEach(b => b.onclick = () => { picked.splice(+b.dataset.j, 1); draw(); });
       };
       draw();
@@ -404,8 +459,9 @@
       const model = async () => { await A.speak(s.zh, slow()); if (!c.dead && !finished && S.talk.auto && A.hasMic && !A.micBlocked) mic(); };
       box.querySelector('#sp-listen').onclick = model;
       const mic = async () => {
+        if (document.body.classList.contains('listening')) return A.finishListen(); // đang nghe: chạm lần nữa = nói xong
         if (!A.hasMic || A.micBlocked) { fb.innerHTML = `<p class="bad">${A.micHelp(A.micBlocked ? 'blocked' : 'unsupported')}</p><p class="small">Tạm thời tự chấm: nghe mẫu, đọc to 3 lần rồi bấm.</p><div class="row center"><button class="btn" id="self-ok">Tôi đã đọc rõ ✓</button><button class="btn ghost" id="self-no">Chưa đọc được ✗</button></div>`; fb.querySelector('#self-ok').onclick = () => { best = 70; done(); }; fb.querySelector('#self-no').onclick = () => { best = 30; done(); }; return; }
-        box.querySelector('#sp-mic').textContent = '👂 Đang nghe… nói đi'; heard.textContent = '';
+        box.querySelector('#sp-mic').textContent = '👂 Đang nghe… nói xong chạm để chấm'; heard.textContent = '';
         const r = await A.listen(t => heard.textContent = t);
         if (c.dead || finished) return;
         box.querySelector('#sp-mic').textContent = '🎤 Đọc lại';

@@ -1,0 +1,1275 @@
+{
+ "_note": "Câu ví dụ thay thế. Khóa = câu ví dụ gốc (tiếng Trung); h = từ áp dụng. scripts/build_vocabulary.py tự áp.",
+ "他过生日，我们去看他。": {
+  "h": "过",
+  "e": "今天他过生日，我们一起去吃饭。",
+  "ep": "Jīntiān tā guò shēngrì, wǒmen yìqǐ qù chīfàn.",
+  "ev": "Hôm nay anh ấy đón sinh nhật, chúng tôi cùng đi ăn.",
+  "ee": "It's his birthday today, so we're going out to eat together.",
+  "why": "Câu cũ \"sinh nhật mà đi thăm\" vô lý"
+ },
+ "不客气，你多吃一点儿。": {
+  "h": "不客气",
+  "e": "谢谢你！——不客气。",
+  "ep": "Xièxie nǐ! — Bú kèqi.",
+  "ev": "Cảm ơn bạn! — Không có gì.",
+  "ee": "Thank you! — You're welcome.",
+  "why": "Câu cũ dùng nghĩa \"đừng khách sáo\" (mời ăn), không đúng nghĩa \"không có chi\""
+ },
+ "没关系，明天再说。": {
+  "h": "没关系",
+  "e": "对不起！——没关系。",
+  "ep": "Duìbuqǐ! — Méi guānxi.",
+  "ev": "Xin lỗi! — Không sao đâu.",
+  "ee": "Sorry! — It's okay.",
+  "why": "Câu cũ \"không sao, mai nói tiếp\" thiếu ngữ cảnh, không phải cách dùng điển hình"
+ },
+ "我从中国来，学汉语。": {
+  "h": "从",
+  "e": "他从中国来，是我们的老师。",
+  "ep": "Tā cóng Zhōngguó lái, shì wǒmen de lǎoshī.",
+  "ev": "Thầy ấy đến từ Trung Quốc, là giáo viên của chúng tôi.",
+  "ee": "He comes from China and is our teacher.",
+  "why": "Câu cũ \"tôi đến từ Trung Quốc, học tiếng Hán\" vô lý với người học Việt"
+ },
+ "车站很近，我们打车吧。": {
+  "h": "打车",
+  "e": "车站很远，我们打车吧。",
+  "ep": "Chēzhàn hěn yuǎn, wǒmen dǎchē ba.",
+  "ev": "Bến xe xa lắm, chúng ta bắt taxi nhé.",
+  "ee": "The station is far, let's take a taxi.",
+  "why": "Câu cũ \"bến xe gần nên bắt taxi\" ngược logic"
+ },
+ "中国离这里很远。": {
+  "h": "远",
+  "e": "我家离公司很远。",
+  "ep": "Wǒ jiā lí gōngsī hěn yuǎn.",
+  "ev": "Nhà tôi cách công ty rất xa.",
+  "ee": "My home is far from the company.",
+  "why": "\"Trung Quốc rất xa\" không đúng với người Việt (Trung Quốc ngay cạnh)"
+ },
+ "再过两个小时下课。": {
+  "h": "时",
+  "e": "上课时不要说话。",
+  "ep": "Shàngkè shí búyào shuōhuà.",
+  "ev": "Trong giờ học đừng nói chuyện.",
+  "ee": "Don't talk during class.",
+  "why": "Câu cũ chỉ có 小时, không minh họa từ 时 (lúc)"
+ },
+ "这些苹果很大，它们很便宜。": {
+  "h": "它们",
+  "e": "我家有两只小狗，它们都很喜欢玩。",
+  "ep": "Wǒ jiā yǒu liǎng zhī xiǎo gǒu, tāmen dōu hěn xǐhuan wán.",
+  "ev": "Nhà tôi có hai con chó nhỏ, chúng đều rất thích chơi.",
+  "ee": "We have two puppies; they both love to play.",
+  "why": "Dùng 它们 cho quả táo nghe không tự nhiên"
+ },
+ "你好，我们去看电影。": {
+  "h": "你",
+  "e": "你今天忙吗？",
+  "ep": "Nǐ jīntiān máng ma?",
+  "ev": "Hôm nay bạn có bận không?",
+  "ee": "Are you busy today?",
+  "why": "Câu cũ \"Chào bạn, chúng ta đi xem phim\" ghép rời rạc"
+ },
+ "茶很热，我很喜欢。": {
+  "h": "热",
+  "e": "今天太热了，我们去游泳吧。",
+  "ep": "Jīntiān tài rè le, wǒmen qù yóuyǒng ba.",
+  "ev": "Hôm nay nóng quá, chúng ta đi bơi đi.",
+  "ee": "It's too hot today, let's go swimming.",
+  "why": "Câu cũ \"trà rất nóng, tôi rất thích\" gượng"
+ },
+ "没有水，我们不能做饭。": {
+  "h": "水",
+  "e": "天很热，多喝点儿水。",
+  "ep": "Tiān hěn rè, duō hē diǎnr shuǐ.",
+  "ev": "Trời nóng lắm, uống nhiều nước vào nhé.",
+  "ee": "It's hot, drink more water.",
+  "why": "Câu cũ \"không có nước không nấu cơm được\" gượng, ít dùng"
+ },
+ "请他来我家吃饭。": {
+  "h": "请",
+  "e": "我请朋友来我家吃饭。",
+  "ep": "Wǒ qǐng péngyou lái wǒ jiā chīfàn.",
+  "ev": "Tôi mời bạn bè đến nhà ăn cơm.",
+  "ee": "I invite friends over to my place for dinner.",
+  "why": "Câu cũ thiếu chủ ngữ, \"Mời anh ấy...\" nghe cụt"
+ },
+ "请进，老师来了。": {
+  "h": "进",
+  "e": "请进，请坐。",
+  "ep": "Qǐng jìn, qǐng zuò.",
+  "ev": "Mời vào, mời ngồi.",
+  "ee": "Please come in and have a seat.",
+  "why": "Câu cũ \"Mời vào, thầy giáo đến rồi\" không hợp lý"
+ },
+ "洗手间在学校里面。": {
+  "h": "洗手间",
+  "e": "请问，洗手间在哪儿？",
+  "ep": "Qǐngwèn, xǐshǒujiān zài nǎr?",
+  "ev": "Xin hỏi, nhà vệ sinh ở đâu?",
+  "ee": "Excuse me, where is the restroom?",
+  "why": "Câu cũ \"nhà vệ sinh ở trong trường\" không thực tế"
+ },
+ "上课四十分钟。": {
+  "h": "分钟",
+  "e": "我每天跑步三十分钟。",
+  "ep": "Wǒ měitiān pǎobù sānshí fēnzhōng.",
+  "ev": "Mỗi ngày tôi chạy bộ ba mươi phút.",
+  "ee": "I run for thirty minutes every day.",
+  "why": "\"上课四十分钟\" là câu cụt, không tự nhiên"
+ },
+ "课有两个小时。": {
+  "h": "小时",
+  "e": "我每天学两个小时汉语。",
+  "ep": "Wǒ měitiān xué liǎng ge xiǎoshí Hànyǔ.",
+  "ev": "Mỗi ngày tôi học tiếng Trung hai tiếng.",
+  "ee": "I study Chinese for two hours every day.",
+  "why": "\"课有两个小时\" không tự nhiên"
+ },
+ "一百个学生在这里上课。": {
+  "h": "百",
+  "e": "我们学校有一百个老师。",
+  "ep": "Wǒmen xuéxiào yǒu yìbǎi ge lǎoshī.",
+  "ev": "Trường chúng tôi có một trăm giáo viên.",
+  "ee": "Our school has a hundred teachers.",
+  "why": "\"一百个学生在这里上课\" chủ ngữ số lượng không xác định, không tự nhiên"
+ },
+ "这个周我们考试。": {
+  "h": "周",
+  "e": "这周我们考试。",
+  "ep": "Zhè zhōu wǒmen kǎoshì.",
+  "ev": "Tuần này chúng tôi thi.",
+  "ee": "We have exams this week.",
+  "why": "\"这个周\" sai cách nói, phải là \"这周\""
+ },
+ "妈妈正在做饭。": {
+  "h": "正",
+  "e": "妈妈正做饭呢。",
+  "ep": "Māma zhèng zuòfàn ne.",
+  "ev": "Mẹ đang nấu cơm.",
+  "ee": "Mom is cooking right now.",
+  "why": "Câu cũ dùng 正在, không minh họa riêng từ 正"
+ },
+ "我的房间很小，桌子很大。": {
+  "h": "房间",
+  "e": "我的房间不大，但是很舒服。",
+  "ep": "Wǒ de fángjiān bú dà, dànshì hěn shūfu.",
+  "ev": "Phòng tôi không to nhưng rất thoải mái.",
+  "ee": "My room isn't big, but it's comfortable.",
+  "why": "Câu cũ \"phòng nhỏ, bàn to\" ghép vô nghĩa"
+ },
+ "没事，我的手机还在。": {
+  "h": "没事",
+  "e": "没事，我不累。",
+  "ep": "Méishì, wǒ bú lèi.",
+  "ev": "Không sao, tôi không mệt.",
+  "ee": "It's fine, I'm not tired.",
+  "why": "\"Không sao, điện thoại vẫn còn\" thiếu ngữ cảnh, khó hiểu"
+ },
+ "我星期六坐车去上学。": {
+  "h": "车",
+  "e": "我每天坐车去上班。",
+  "ep": "Wǒ měitiān zuò chē qù shàngbān.",
+  "ev": "Hằng ngày tôi đi xe đi làm.",
+  "ee": "I take the bus/car to work every day.",
+  "why": "\"Thứ bảy đi xe đến trường\" không hợp lý"
+ },
+ "我坐火车去学校。": {
+  "h": "火车",
+  "e": "我们坐火车去北京。",
+  "ep": "Wǒmen zuò huǒchē qù Běijīng.",
+  "ev": "Chúng tôi đi tàu hỏa đến Bắc Kinh.",
+  "ee": "We're taking the train to Beijing.",
+  "why": "\"Đi tàu hỏa đến trường\" không thực tế"
+ },
+ "下雨了，我不能去学校。": {
+  "h": "雨",
+  "e": "外边雨很大，别出去了。",
+  "ep": "Wàibian yǔ hěn dà, bié chūqù le.",
+  "ev": "Bên ngoài mưa to lắm, đừng ra ngoài nữa.",
+  "ee": "It's raining hard outside, don't go out.",
+  "why": "Câu cũ \"mưa nên không đến trường được\" không hợp lý"
+ },
+ "谢谢你的苹果。": {
+  "h": "谢谢",
+  "e": "谢谢你来看我。",
+  "ep": "Xièxie nǐ lái kàn wǒ.",
+  "ev": "Cảm ơn bạn đã đến thăm tôi.",
+  "ee": "Thank you for coming to see me.",
+  "why": "\"谢谢你的苹果\" gượng, không tự nhiên"
+ },
+ "我看一下你的手机。": {
+  "h": "一下",
+  "e": "请你等一下。",
+  "ep": "Qǐng nǐ děng yíxià.",
+  "ev": "Bạn đợi một chút nhé.",
+  "ee": "Please wait a moment.",
+  "why": "\"Tôi xem điện thoại của bạn một chút\" bất lịch sự, không đời thường"
+ },
+ "你昨天在做什么？": {
+  "h": "做",
+  "e": "你在做什么？",
+  "ep": "Nǐ zài zuò shénme?",
+  "ev": "Bạn đang làm gì thế?",
+  "ee": "What are you doing?",
+  "why": "\"你昨天在做什么\" pha trộn thì, nên dùng câu hỏi tự nhiên hơn"
+ },
+ "小猫很好玩儿。": {
+  "h": "好玩儿",
+  "e": "小猫很好玩儿。",
+  "ep": "Xiǎo māo hěn hǎowánr.",
+  "ev": "Con mèo nhỏ chơi vui lắm.",
+  "ee": "The little cat is great fun.",
+  "why": "Bản dịch thêm \"rất đáng yêu\" thừa"
+ },
+ "我打电话叫出租车。": {
+  "h": "叫",
+  "e": "我打电话叫出租车。",
+  "ep": "Wǒ dǎ diànhuà jiào chūzūchē.",
+  "ev": "Tôi gọi điện đặt taxi.",
+  "ee": "I phone for a taxi.",
+  "why": "Bản dịch \"gọi điện thoại gọi taxi\" lủng củng"
+ },
+ "星期天我们不去上班。": {
+  "h": "星期天",
+  "e": "星期天我们不去上班。",
+  "ep": "Xīngqītiān wǒmen bú qù shàngbān.",
+  "ev": "Chủ nhật chúng tôi không đi làm.",
+  "ee": "We do not go to work on Sundays.",
+  "why": "Phiên âm dính \"búqù\" — tách thành \"bú qù\""
+ },
+ "小朋友们在唱歌。": {
+  "h": "小朋友",
+  "e": "小朋友们在唱歌。",
+  "ep": "Xiǎopéngyoumen zài chàng gē.",
+  "ev": "Các bạn nhỏ đang hát.",
+  "ee": "The children are singing.",
+  "why": "Phiên âm sai: 朋友 đọc péngyou (thanh nhẹ)"
+ },
+ "我的汉语水平差一点儿。": {
+  "h": "差",
+  "e": "我们还差两个人，再等一下吧。",
+  "ep": "Wǒmen hái chà liǎng ge rén, zài děng yíxià ba.",
+  "ev": "Chúng ta còn thiếu hai người, đợi thêm chút nhé.",
+  "ee": "We're still two people short; let's wait a bit.",
+  "why": "Câu gốc dùng 差 nghĩa 'kém', không phải 'thiếu'"
+ },
+ "根据天气，我们星期天出发。": {
+  "h": "根据",
+  "e": "根据经理的要求，我们明天开会。",
+  "ep": "Gēnjù jīnglǐ de yāoqiú, wǒmen míngtiān kāihuì.",
+  "ev": "Theo yêu cầu của giám đốc, ngày mai chúng ta họp.",
+  "ee": "According to the manager's request, we'll have a meeting tomorrow.",
+  "why": "'根据天气' rồi chọn ngày xuất phát nghe gượng"
+ },
+ "明天下午有一个班会。": {
+  "h": "会",
+  "e": "下午三点我们有个会。",
+  "ep": "Xiàwǔ sān diǎn wǒmen yǒu ge huì.",
+  "ev": "Ba giờ chiều chúng tôi có một cuộc họp.",
+  "ee": "We have a meeting at three this afternoon.",
+  "why": "会 chỉ nằm trong từ ghép 班会"
+ },
+ "我们星期天或者星期日去公园。": {
+  "h": "或者",
+  "e": "我们星期六或者星期天去公园。",
+  "ep": "Wǒmen xīngqīliù huòzhě xīngqītiān qù gōngyuán.",
+  "ev": "Chúng tôi đi công viên vào thứ Bảy hoặc Chủ nhật.",
+  "ee": "We'll go to the park on Saturday or Sunday.",
+  "why": "星期天 và 星期日 là cùng một ngày; bản dịch Anh sai"
+ },
+ "一年有四个季。": {
+  "h": "季",
+  "e": "这家饭馆每一季都换菜单。",
+  "ep": "Zhè jiā fànguǎn měi yí jì dōu huàn càidān.",
+  "ev": "Nhà hàng này mỗi mùa đều đổi thực đơn.",
+  "ee": "This restaurant changes its menu every season.",
+  "why": "'一年有四个季' không tự nhiên (nên là 四季/四个季节)"
+ },
+ "这个苹果三块钱五角。": {
+  "h": "角",
+  "e": "这瓶水两块五角。",
+  "ep": "Zhè píng shuǐ liǎng kuài wǔ jiǎo.",
+  "ev": "Chai nước này hai tệ năm hào.",
+  "ee": "This bottle of water costs two yuan fifty.",
+  "why": "'三块钱五角' sai cách nói giá"
+ },
+ "请你用汉语说三个句子。": {
+  "h": "句",
+  "e": "请你用汉语说三句话。",
+  "ep": "Qǐng nǐ yòng Hànyǔ shuō sān jù huà.",
+  "ev": "Bạn hãy nói ba câu bằng tiếng Trung.",
+  "ee": "Please say three sentences in Chinese.",
+  "why": "句 chỉ nằm trong từ 句子"
+ },
+ "请把银行卡放好。": {
+  "h": "卡",
+  "e": "这张卡可以在超市用。",
+  "ep": "Zhè zhāng kǎ kěyǐ zài chāoshì yòng.",
+  "ev": "Thẻ này có thể dùng ở siêu thị.",
+  "ee": "This card can be used at the supermarket.",
+  "why": "卡 chỉ nằm trong 银行卡; (nghĩa m 'dừng·chặn' là qiǎ, nên sửa m thành 'thẻ')"
+ },
+ "这个本子五块钱零一毛。": {
+  "h": "毛",
+  "e": "这只猫的毛很长。",
+  "ep": "Zhè zhī māo de máo hěn cháng.",
+  "ev": "Lông của con mèo này rất dài.",
+  "ee": "This cat's fur is very long.",
+  "why": "'五块钱零一毛' không tự nhiên, và không khớp nghĩa 'lông'"
+ },
+ "前年来过一个客人。": {
+  "h": "前年",
+  "e": "前年我去过一次上海。",
+  "ep": "Qiánnián wǒ qùguo yí cì Shànghǎi.",
+  "ev": "Năm kia tôi đã đi Thượng Hải một lần.",
+  "ee": "I went to Shanghai once the year before last.",
+  "why": "'前年来过一个客人' thiếu ngữ cảnh, câu cụt"
+ },
+ "请帮我扫一下房间。": {
+  "h": "扫",
+  "e": "请帮我扫一下房间。",
+  "ep": "Qǐng bāng wǒ sǎo yíxià fángjiān.",
+  "ev": "Làm ơn giúp tôi quét phòng một chút.",
+  "ee": "Please help me sweep the room.",
+  "why": "Pinyin sai: ghi sǎoyìsǎo nhưng chữ là 扫一下"
+ },
+ "喝牛奶要用勺子。": {
+  "h": "勺子",
+  "e": "请再给我一个勺子。",
+  "ep": "Qǐng zài gěi wǒ yí ge sháozi.",
+  "ev": "Làm ơn cho tôi thêm một cái thìa.",
+  "ee": "Please give me another spoon.",
+  "why": "Uống sữa không dùng thìa, phi logic"
+ },
+ "请试这个新菜。": {
+  "h": "试",
+  "e": "这件衣服你可以先试一下。",
+  "ep": "Zhè jiàn yīfu nǐ kěyǐ xiān shì yíxià.",
+  "ev": "Bạn có thể mặc thử chiếc áo này trước.",
+  "ee": "You can try this piece of clothing on first.",
+  "why": "'请试这个新菜' không tự nhiên (món ăn dùng 尝)"
+ },
+ "他的努力受到大家的欢迎。": {
+  "h": "受到",
+  "e": "这个节目受到了大家的欢迎。",
+  "ep": "Zhège jiémù shòudàole dàjiā de huānyíng.",
+  "ev": "Chương trình này được mọi người yêu thích.",
+  "ee": "This program was well received by everyone.",
+  "why": "'努力受到欢迎' sai kết hợp từ"
+ },
+ "箱子里都是书。": {
+  "h": "箱子",
+  "e": "箱子里都是书。",
+  "ep": "Xiāngzi lǐ dōu shì shū.",
+  "ev": "Trong thùng toàn là sách.",
+  "ee": "The box is full of books.",
+  "why": "Bản dịch Anh sai ngữ pháp"
+ },
+ "这个课文有三十页。": {
+  "h": "页",
+  "e": "这本书有三百页。",
+  "ep": "Zhè běn shū yǒu sānbǎi yè.",
+  "ev": "Cuốn sách này có ba trăm trang.",
+  "ee": "This book has three hundred pages.",
+  "why": "Bài khóa 30 trang là phi thực tế"
+ },
+ "天气影响我的学习。": {
+  "h": "影响",
+  "e": "晚上玩手机会影响睡觉。",
+  "ep": "Wǎnshang wán shǒujī huì yǐngxiǎng shuìjiào.",
+  "ev": "Buổi tối chơi điện thoại sẽ ảnh hưởng đến giấc ngủ.",
+  "ee": "Using your phone at night affects your sleep.",
+  "why": "'天气影响我的学习' gượng, không đời thường"
+ },
+ "他越过了那条河。": {
+  "h": "越",
+  "e": "雨越下越大了。",
+  "ep": "Yǔ yuè xià yuè dà le.",
+  "ev": "Mưa càng lúc càng to.",
+  "ee": "The rain is getting heavier and heavier.",
+  "why": "Câu gốc dùng 越过 (vượt sông), không phải 越…越"
+ },
+ "他在医院住院一个星期。": {
+  "h": "住院",
+  "e": "他住院一个星期了。",
+  "ep": "Tā zhùyuàn yí ge xīngqī le.",
+  "ev": "Anh ấy nằm viện được một tuần rồi.",
+  "ee": "He has been in hospital for a week.",
+  "why": "'在医院住院' thừa ý"
+ },
+ "他嘴上说着，心里想着。": {
+  "h": "嘴",
+  "e": "他嘴上说没事，心里很难过。",
+  "ep": "Tā zuǐ shàng shuō méi shì, xīnlǐ hěn nánguò.",
+  "ev": "Ngoài miệng anh ấy nói không sao, trong lòng rất buồn.",
+  "ee": "He says he's fine, but inside he's very sad.",
+  "why": "Câu gốc khó hiểu, dịch sai"
+ },
+ "最近他常常加班。": {
+  "h": "最近",
+  "e": "最近他常常加班。",
+  "ep": "Zuìjìn tā chángcháng jiābān.",
+  "ev": "Gần đây anh ấy thường xuyên tăng ca.",
+  "ee": "Recently he has often worked overtime.",
+  "why": "Pinyin sai dấu: Zùijìn → Zuìjìn"
+ },
+ "大部分人都会说汉语。": {
+  "h": "部分",
+  "e": "这份报告的第一部分已经写完了。",
+  "ep": "Zhè fèn bàogào de dìyī bùfen yǐjīng xiě wán le.",
+  "ev": "Phần thứ nhất của bản báo cáo này đã viết xong rồi.",
+  "ee": "The first part of this report has been written.",
+  "why": "部分 chỉ nằm trong 大部分, và câu 'đa số người đều nói tiếng Trung' sai thực tế"
+ },
+ "他迟到了，必须重写作业。": {
+  "h": "重",
+  "e": "文件有错，我得重写一遍。",
+  "ep": "Wénjiàn yǒu cuò, wǒ děi chóngxiě yí biàn.",
+  "ev": "Tài liệu có lỗi, tôi phải viết lại một lần.",
+  "ee": "The document has errors, so I have to rewrite it.",
+  "why": "Logic sai: đến muộn thì phải viết lại bài tập"
+ },
+ "因此，大家都很高兴。": {
+  "h": "此",
+  "e": "请在此签名。",
+  "ep": "Qǐng zài cǐ qiānmíng.",
+  "ev": "Xin ký tên ở đây.",
+  "ee": "Please sign here.",
+  "why": "此 chỉ nằm trong từ 因此"
+ },
+ "同学们从中学会了很多。": {
+  "h": "从中",
+  "e": "我看了客户的意见，从中发现了不少问题。",
+  "ep": "Wǒ kànle kèhù de yìjiàn, cóngzhōng fāxiànle bù shǎo wèntí.",
+  "ev": "Tôi đã xem ý kiến khách hàng và từ đó phát hiện ra khá nhiều vấn đề.",
+  "ee": "I read the customers' feedback and found quite a few problems in it.",
+  "why": "Thiếu ngữ cảnh, 从中学 dễ bị hiểu nhầm là 'từ trường trung học'"
+ },
+ "请留下对方的电话号码。": {
+  "h": "对方",
+  "e": "我给对方发了邮件，还没收到回复。",
+  "ep": "Wǒ gěi duìfāng fāle yóujiàn, hái méi shōudào huífù.",
+  "ev": "Tôi đã gửi email cho phía bên kia nhưng vẫn chưa nhận được trả lời.",
+  "ee": "I emailed the other party but haven't received a reply yet.",
+  "why": "Câu lạ: 'hãy để lại số điện thoại của đối phương'"
+ },
+ "这个办法很好。": {
+  "h": "法",
+  "e": "我明天有事，没法参加会议。",
+  "ep": "Wǒ míngtiān yǒu shì, méifǎ cānjiā huìyì.",
+  "ev": "Mai tôi có việc, không có cách nào tham gia cuộc họp được.",
+  "ee": "I have something on tomorrow, so there's no way I can attend the meeting.",
+  "why": "法 chỉ nằm trong từ 办法"
+ },
+ "各地的人都说汉语。": {
+  "h": "各",
+  "e": "各部门的负责人下午开会。",
+  "ep": "Gè bùmén de fùzérén xiàwǔ kāihuì.",
+  "ev": "Người phụ trách các phòng ban họp vào buổi chiều.",
+  "ee": "The heads of each department have a meeting this afternoon.",
+  "why": "各 nằm trong 各地 (là từ riêng), và 'người khắp nơi đều nói tiếng Trung' sai thực tế"
+ },
+ "冬天很冷，我们要生火。": {
+  "h": "火",
+  "e": "这家奶茶店最近特别火。",
+  "ep": "Zhè jiā nǎichá diàn zuìjìn tèbié huǒ.",
+  "ev": "Quán trà sữa này dạo gần đây cực kỳ hot.",
+  "ee": "This milk tea shop has been really popular lately.",
+  "why": "'Mùa đông lạnh nên phải nhóm lửa' không thực tế ở Việt Nam"
+ },
+ "这是我学的基本内容。": {
+  "h": "基本",
+  "e": "这些都是工作的基本要求。",
+  "ep": "Zhèxiē dōu shì gōngzuò de jīběn yāoqiú.",
+  "ev": "Đây đều là những yêu cầu cơ bản của công việc.",
+  "ee": "These are all basic requirements of the job.",
+  "why": "Câu gượng: 'đây là nội dung cơ bản tôi học'"
+ },
+ "他的汉语基本上很好。": {
+  "h": "基本上",
+  "e": "这个方案基本上没问题了。",
+  "ep": "Zhège fāng'àn jīběnshang méi wèntí le.",
+  "ev": "Phương án này về cơ bản không còn vấn đề gì nữa.",
+  "ee": "This plan is basically fine now.",
+  "why": "基本上 + 很好 không tự nhiên"
+ },
+ "前面的加油站可以停车。": {
+  "h": "加油站",
+  "e": "车快没油了，前面就有个加油站。",
+  "ep": "Chē kuài méi yóu le, qiánmiàn jiù yǒu ge jiāyóuzhàn.",
+  "ev": "Xe sắp hết xăng rồi, phía trước có cây xăng.",
+  "ee": "The car is almost out of gas; there's a gas station just ahead.",
+  "why": "Logic lạ: cây xăng để đỗ xe"
+ },
+ "这两个杯子有一个是假的。": {
+  "h": "假",
+  "e": "这个包这么便宜，肯定是假的。",
+  "ep": "Zhège bāo zhème piányi, kěndìng shì jiǎ de.",
+  "ev": "Cái túi này rẻ thế, chắc chắn là hàng giả.",
+  "ee": "This bag is so cheap, it must be fake.",
+  "why": "Câu lạ: 'một trong hai cái cốc là giả'"
+ },
+ "他将要来中国留学。": {
+  "h": "将",
+  "e": "会议将在下午三点开始。",
+  "ep": "Huìyì jiāng zài xiàwǔ sān diǎn kāishǐ.",
+  "ev": "Cuộc họp sẽ bắt đầu lúc ba giờ chiều.",
+  "ee": "The meeting will start at three in the afternoon.",
+  "why": "Câu dùng 将要 (từ riêng), không dùng 将 đơn lẻ"
+ },
+ "镜子里有一个人。": {
+  "h": "镜子",
+  "e": "出门前她照了照镜子。",
+  "ep": "Chūmén qián tā zhàole zhào jìngzi.",
+  "ev": "Trước khi ra ngoài cô ấy soi gương một chút.",
+  "ee": "She took a look in the mirror before going out.",
+  "why": "Câu vô nghĩa: 'trong gương có một người'"
+ },
+ "请把茶凉一下再喝。": {
+  "h": "凉",
+  "e": "天凉了，出门多穿件衣服。",
+  "ep": "Tiān liáng le, chūmén duō chuān jiàn yīfu.",
+  "ev": "Trời trở lạnh rồi, ra ngoài mặc thêm áo nhé.",
+  "ee": "It's getting cool; wear an extra layer when you go out.",
+  "why": "凉 dùng làm động từ 'để nguội' đọc liàng, pinyin liáng sai"
+ },
+ "今天气温是零下十摄氏度。": {
+  "h": "零下",
+  "e": "北京的冬天常常是零下。",
+  "ep": "Běijīng de dōngtiān chángcháng shì língxià.",
+  "ev": "Mùa đông ở Bắc Kinh thường dưới 0 độ.",
+  "ee": "Winters in Beijing are often below zero.",
+  "why": "'Hôm nay âm 10 độ' không thực tế ở Việt Nam"
+ },
+ "这是这个月的最后一个周末。": {
+  "h": "末",
+  "e": "请在本月末之前交报告。",
+  "ep": "Qǐng zài běn yuè mò zhīqián jiāo bàogào.",
+  "ev": "Vui lòng nộp báo cáo trước cuối tháng này.",
+  "ee": "Please hand in the report before the end of this month.",
+  "why": "末 chỉ xuất hiện trong 周末"
+ },
+ "他的年龄比妹妹大五岁。": {
+  "h": "年龄",
+  "e": "这份工作对年龄没有要求。",
+  "ep": "Zhè fèn gōngzuò duì niánlíng méiyǒu yāoqiú.",
+  "ev": "Công việc này không yêu cầu về độ tuổi.",
+  "ee": "This job has no age requirement.",
+  "why": "'年龄比妹妹大五岁' so sánh lủng củng"
+ },
+ "这是一种有名气的牌子。": {
+  "h": "牌",
+  "e": "这辆车是什么牌的？",
+  "ep": "Zhè liàng chē shì shénme pái de?",
+  "ev": "Chiếc xe này là hiệu gì?",
+  "ee": "What brand is this car?",
+  "why": "牌 chỉ nằm trong 牌子; '有名气的牌子' gượng"
+ },
+ "锻炼起到了健康的作用。": {
+  "h": "起到",
+  "e": "这个广告起到了很好的作用。",
+  "ep": "Zhège guǎnggào qǐdàole hěn hǎo de zuòyòng.",
+  "ev": "Quảng cáo này đã phát huy tác dụng rất tốt.",
+  "ee": "This ad had a very good effect.",
+  "why": "'起到了健康的作用' sai kết hợp từ"
+ },
+ "他生气了，不说话。": {
+  "h": "气",
+  "e": "别气了，他不是故意的。",
+  "ep": "Bié qì le, tā bú shì gùyì de.",
+  "ev": "Đừng giận nữa, anh ấy không cố ý đâu.",
+  "ee": "Don't be angry, he didn't do it on purpose.",
+  "why": "气 chỉ nằm trong 生气"
+ },
+ "他的力气很大，比以前强多了。": {
+  "h": "强",
+  "e": "她的工作能力很强。",
+  "ep": "Tā de gōngzuò nénglì hěn qiáng.",
+  "ev": "Năng lực làm việc của cô ấy rất mạnh.",
+  "ee": "She is very capable at work.",
+  "why": "câu lặp ý, bản dịch Anh lủng củng"
+ },
+ "因为下雨，会议取消了。": {
+  "h": "取消",
+  "e": "因为下雨，明天的活动取消了。",
+  "ep": "Yīnwèi xià yǔ, míngtiān de huódòng qǔxiāo le.",
+  "ev": "Vì trời mưa nên hoạt động ngày mai bị hủy.",
+  "ee": "Because of the rain, tomorrow's event was canceled.",
+  "why": "họp trong nhà mà hủy vì mưa thì vô lý"
+ },
+ "市场上的东西很多，很热闹。": {
+  "h": "热闹",
+  "e": "周末的市场人很多，很热闹。",
+  "ep": "Zhōumò de shìchǎng rén hěn duō, hěn rènao.",
+  "ev": "Chợ cuối tuần rất đông người, rất náo nhiệt.",
+  "ee": "The market is crowded and lively on weekends.",
+  "why": "'nhiều hàng nên náo nhiệt' sai logic"
+ },
+ "他全身都是汗。": {
+  "h": "身",
+  "e": "他今天穿了一身新衣服。",
+  "ep": "Tā jīntiān chuānle yì shēn xīn yīfu.",
+  "ev": "Hôm nay anh ấy mặc một bộ đồ mới.",
+  "ee": "He is wearing a new outfit today.",
+  "why": "身 chỉ nằm trong 全身"
+ },
+ "他在一个北方的省工作。": {
+  "h": "省",
+  "e": "他在北方的一个省工作。",
+  "ep": "Tā zài běifāng de yí ge shěng gōngzuò.",
+  "ev": "Anh ấy làm việc ở một tỉnh phía Bắc.",
+  "ee": "He works in a province in the north.",
+  "why": "trật tự '一个北方的省' không tự nhiên"
+ },
+ "这个问题实际上很简单。": {
+  "h": "实际",
+  "e": "这个计划不太实际。",
+  "ep": "Zhège jìhuà bú tài shíjì.",
+  "ev": "Kế hoạch này không thực tế lắm.",
+  "ee": "This plan isn't very practical.",
+  "why": "实际 chỉ nằm trong 实际上 (từ riêng)"
+ },
+ "这个城市是一个国家的首都。": {
+  "h": "首都",
+  "e": "河内是越南的首都。",
+  "ep": "Hénèi shì Yuènán de shǒudū.",
+  "ev": "Hà Nội là thủ đô của Việt Nam.",
+  "ee": "Hanoi is the capital of Vietnam.",
+  "why": "câu vô nghĩa 'thủ đô của một nước'"
+ },
+ "这些书的数量很大。": {
+  "h": "数",
+  "e": "这个数不对，请再算一下。",
+  "ep": "Zhège shù bú duì, qǐng zài suàn yíxià.",
+  "ev": "Con số này không đúng, vui lòng tính lại.",
+  "ee": "This number is wrong, please calculate again.",
+  "why": "数 chỉ nằm trong 数量"
+ },
+ "随着时间的变化，他的汉语进步了。": {
+  "h": "随着",
+  "e": "随着天气变冷，买外套的人多了。",
+  "ep": "Suízhe tiānqì biàn lěng, mǎi wàitào de rén duō le.",
+  "ev": "Khi trời trở lạnh, người mua áo khoác nhiều hơn.",
+  "ee": "As the weather gets colder, more people buy coats.",
+  "why": "'随着时间的变化' không tự nhiên"
+ },
+ "这两个杯子同样大小。": {
+  "h": "同样",
+  "e": "这个方法对你同样有用。",
+  "ep": "Zhège fāngfǎ duì nǐ tóngyàng yǒuyòng.",
+  "ev": "Cách này cũng hữu ích với bạn như vậy.",
+  "ee": "This method is equally useful for you.",
+  "why": "'同样大小' không tự nhiên (nên 一样大)"
+ },
+ "书里有很多图片。": {
+  "h": "图",
+  "e": "请看这张图，很清楚。",
+  "ep": "Qǐng kàn zhè zhāng tú, hěn qīngchu.",
+  "ev": "Mời xem hình này, rất rõ ràng.",
+  "ee": "Please look at this chart; it's very clear.",
+  "why": "图 chỉ nằm trong 图片"
+ },
+ "他是为大家服务的医生。": {
+  "h": "为",
+  "e": "大家选他为小组长。",
+  "ep": "Dàjiā xuǎn tā wéi xiǎozǔzhǎng.",
+  "ev": "Mọi người bầu anh ấy làm trưởng nhóm.",
+  "ee": "Everyone chose him as group leader.",
+  "why": "câu dùng 为 wèi (vì), không phải wéi (làm)"
+ },
+ "这种药的味道很苦。": {
+  "h": "味",
+  "e": "这个菜没什么味，再放点儿盐吧。",
+  "ep": "Zhège cài méi shénme wèi, zài fàng diǎnr yán ba.",
+  "ev": "Món này nhạt quá, cho thêm chút muối đi.",
+  "ee": "This dish has little flavor; add some salt.",
+  "why": "味 chỉ nằm trong 味道"
+ },
+ "他的答案无人反对。": {
+  "h": "无",
+  "e": "这种饮料无糖，很健康。",
+  "ep": "Zhè zhǒng yǐnliào wú táng, hěn jiànkāng.",
+  "ev": "Loại đồ uống này không đường, rất tốt cho sức khỏe.",
+  "ee": "This drink is sugar-free and very healthy.",
+  "why": "'答案无人反对' gượng"
+ },
+ "他学习很用心。": {
+  "h": "心",
+  "e": "我们经理心很好，常常帮助大家。",
+  "ep": "Wǒmen jīnglǐ xīn hěn hǎo, chángcháng bāngzhù dàjiā.",
+  "ev": "Quản lý của chúng tôi tốt bụng, thường giúp đỡ mọi người.",
+  "ee": "Our manager is kind-hearted and often helps everyone.",
+  "why": "心 chỉ nằm trong 用心"
+ },
+ "书太重，压得他走不动。": {
+  "h": "压",
+  "e": "别把蛋糕压坏了。",
+  "ep": "Bié bǎ dàngāo yā huài le.",
+  "ev": "Đừng đè hỏng cái bánh kem.",
+  "ee": "Don't squash the cake.",
+  "why": "sách đè đến không đi nổi là phi thực tế"
+ },
+ "他的房间都是烟味。": {
+  "h": "烟",
+  "e": "他一天抽一包烟。",
+  "ep": "Tā yì tiān chōu yì bāo yān.",
+  "ev": "Anh ấy hút một bao thuốc mỗi ngày.",
+  "ee": "He smokes a pack of cigarettes a day.",
+  "why": "烟 chỉ nằm trong 烟味"
+ },
+ "他花了整个星期准备考试。": {
+  "h": "整",
+  "e": "现在是八点整，我们开会吧。",
+  "ep": "Xiànzài shì bā diǎn zhěng, wǒmen kāihuì ba.",
+  "ev": "Bây giờ là đúng 8 giờ, chúng ta họp thôi.",
+  "ee": "It's eight o'clock sharp; let's start the meeting.",
+  "why": "整 chỉ nằm trong 整个 (từ riêng)"
+ },
+ "他的身体变得正常了。": {
+  "h": "正常",
+  "e": "他的体温已经正常了。",
+  "ep": "Tā de tǐwēn yǐjīng zhèngcháng le.",
+  "ev": "Nhiệt độ cơ thể anh ấy đã bình thường rồi.",
+  "ee": "His temperature is back to normal.",
+  "why": "'身体变得正常了' không tự nhiên"
+ },
+ "他指着地图告诉路。": {
+  "h": "指",
+  "e": "他指着地图告诉我怎么走。",
+  "ep": "Tā zhǐzhe dìtú gàosu wǒ zěnme zǒu.",
+  "ev": "Anh ấy chỉ vào bản đồ chỉ đường cho tôi.",
+  "ee": "He pointed at the map and told me how to get there.",
+  "why": "'告诉路' sai ngữ pháp"
+ },
+ "他的汉语非常准确。": {
+  "h": "准确",
+  "e": "他的发音非常准确。",
+  "ep": "Tā de fāyīn fēicháng zhǔnquè.",
+  "ev": "Phát âm của anh ấy rất chuẩn.",
+  "ee": "His pronunciation is very accurate.",
+  "why": "'汉语非常准确' không tự nhiên"
+ },
+ "他自小时起就爱读书。": {
+  "h": "自",
+  "e": "这家店自今天起打八折。",
+  "ep": "Zhè jiā diàn zì jīntiān qǐ dǎ bā zhé.",
+  "ev": "Cửa hàng này giảm 20% kể từ hôm nay.",
+  "ee": "This shop is 20% off starting today.",
+  "why": "'自小时起' không tự nhiên, dễ nhầm 小时"
+ },
+ "大家都喜欢大自然。": {
+  "h": "自然",
+  "e": "你笑得很自然，这张照片很好看。",
+  "ep": "Nǐ xiào de hěn zìrán, zhè zhāng zhàopiàn hěn hǎokàn.",
+  "ev": "Bạn cười rất tự nhiên, bức ảnh này rất đẹp.",
+  "ee": "You smile very naturally; this photo looks great.",
+  "why": "自然 chỉ nằm trong 大自然"
+ },
+ "他大约八点左右到家。": {
+  "h": "左右",
+  "e": "他晚上八点左右到家。",
+  "ep": "Tā wǎnshang bā diǎn zuǒyòu dào jiā.",
+  "ev": "Anh ấy về đến nhà khoảng 8 giờ tối.",
+  "ee": "He gets home at around eight in the evening.",
+  "why": "'大约…左右' thừa, sai chuẩn"
+ },
+ "他心里不安，晚上睡不着。": {
+  "h": "安",
+  "e": "公司安了一台新空调。",
+  "ep": "Gōngsī ānle yì tái xīn kōngtiáo.",
+  "ev": "Công ty đã lắp một cái điều hòa mới.",
+  "ee": "The company installed a new air conditioner.",
+  "why": "安 chỉ xuất hiện trong 不安; dùng 安 độc lập (lắp đặt)"
+ },
+ "红绿灯是交通标志。": {
+  "h": "标志",
+  "e": "这是我们公司的新标志。",
+  "ep": "Zhè shì wǒmen gōngsī de xīn biāozhì.",
+  "ev": "Đây là logo mới của công ty chúng tôi.",
+  "ee": "This is our company's new logo.",
+  "why": "Đèn giao thông là tín hiệu (信号灯), không phải 交通标志"
+ },
+ "这两个字很难分别。": {
+  "h": "别",
+  "e": "他别了家人，去北京工作了。",
+  "ep": "Tā biéle jiārén, qù Běijīng gōngzuò le.",
+  "ev": "Anh ấy từ biệt gia đình, lên Bắc Kinh làm việc.",
+  "ee": "He said goodbye to his family and went to work in Beijing.",
+  "why": "别 chỉ xuất hiện trong 分别"
+ },
+ "熬夜对身体不利。": {
+  "h": "不利",
+  "e": "熬夜对身体不利。",
+  "ep": "Áoyè duì shēntǐ búlì.",
+  "ev": "Thức khuya không tốt cho sức khỏe.",
+  "ee": "Staying up late is bad for your health.",
+  "why": "Pinyin sai biến điệu: 不利 phải là búlì"
+ },
+ "车速超过了限制。": {
+  "h": "超",
+  "e": "这次活动超了预算。",
+  "ep": "Zhè cì huódòng chāole yùsuàn.",
+  "ev": "Sự kiện lần này đã vượt ngân sách.",
+  "ee": "This event went over budget.",
+  "why": "超 chỉ xuất hiện trong 超过"
+ },
+ "游泳池里人很多。": {
+  "h": "池",
+  "e": "池里有很多小鱼。",
+  "ep": "Chí lǐ yǒu hěn duō xiǎo yú.",
+  "ev": "Trong ao có rất nhiều cá nhỏ.",
+  "ee": "There are lots of little fish in the pond.",
+  "why": "池 chỉ xuất hiện trong 游泳池"
+ },
+ "他要处理好这件事。": {
+  "h": "处",
+  "e": "他和同事处得很好。",
+  "ep": "Tā hé tóngshì chǔ de hěn hǎo.",
+  "ev": "Anh ấy hòa hợp rất tốt với đồng nghiệp.",
+  "ee": "He gets along very well with his colleagues.",
+  "why": "处 chỉ xuất hiện trong 处理"
+ },
+ "他在咨询处工作。": {
+  "h": "处",
+  "e": "这篇文章有两处错误。",
+  "ep": "Zhè piān wénzhāng yǒu liǎng chù cuòwù.",
+  "ev": "Bài viết này có hai chỗ sai.",
+  "ee": "There are two mistakes in this article.",
+  "why": "处 chỉ xuất hiện trong 咨询处"
+ },
+ "这张单子要填两份。": {
+  "h": "单",
+  "e": "客户今天下了一个大单。",
+  "ep": "Kèhù jīntiān xiàle yí ge dà dān.",
+  "ev": "Hôm nay khách hàng đã đặt một đơn hàng lớn.",
+  "ee": "The client placed a big order today.",
+  "why": "单 chỉ trong 单子; 'điền hai bản' gượng"
+ },
+ "杯子摔在地上断了。": {
+  "h": "断",
+  "e": "手机充电线断了。",
+  "ep": "Shǒujī chōngdiànxiàn duàn le.",
+  "ev": "Dây sạc điện thoại bị đứt rồi.",
+  "ee": "The phone charging cable is broken.",
+  "why": "Cốc vỡ dùng 碎/破, không dùng 断"
+ },
+ "这条路方向反了。": {
+  "h": "反",
+  "e": "你的衣服穿反了。",
+  "ep": "Nǐ de yīfu chuān fǎn le.",
+  "ev": "Bạn mặc ngược áo rồi.",
+  "ee": "You've put your clothes on inside out.",
+  "why": "'Hướng con đường bị ngược' vô nghĩa"
+ },
+ "这个广场很大，样子很方正。": {
+  "h": "方",
+  "e": "这张桌子是方的。",
+  "ep": "Zhè zhāng zhuōzi shì fāng de.",
+  "ev": "Cái bàn này hình vuông.",
+  "ee": "This table is square.",
+  "why": "方 chỉ xuất hiện trong 方正"
+ },
+ "水和土构成了这片土地。": {
+  "h": "构成",
+  "e": "这份报告由三部分构成。",
+  "ep": "Zhè fèn bàogào yóu sān bùfen gòuchéng.",
+  "ev": "Bản báo cáo này gồm ba phần.",
+  "ee": "This report is made up of three parts.",
+  "why": "'Nước và đất cấu thành mảnh đất' phi lý"
+ },
+ "节日的鼓声很响。": {
+  "h": "鼓",
+  "e": "他在台上打鼓。",
+  "ep": "Tā zài tái shàng dǎ gǔ.",
+  "ev": "Anh ấy đang đánh trống trên sân khấu.",
+  "ee": "He is playing the drums on stage.",
+  "why": "鼓 chỉ xuất hiện trong 鼓声"
+ },
+ "这条马路很宽广。": {
+  "h": "广",
+  "e": "这个广告的影响很广。",
+  "ep": "Zhège guǎnggào de yǐngxiǎng hěn guǎng.",
+  "ev": "Quảng cáo này có ảnh hưởng rất rộng.",
+  "ee": "This ad has a very wide influence.",
+  "why": "广 chỉ xuất hiện trong 宽广"
+ },
+ "这片草地非常广大。": {
+  "h": "广大",
+  "e": "这款产品受到广大用户的欢迎。",
+  "ep": "Zhè kuǎn chǎnpǐn shòudào guǎngdà yònghù de huānyíng.",
+  "ev": "Sản phẩm này được đông đảo người dùng yêu thích.",
+  "ee": "This product is popular with a wide range of users.",
+  "why": "'草地非常广大' không tự nhiên; 广大 thường đi với người dùng/quần chúng"
+ },
+ "听到这个消息，他哈了一声笑了。": {
+  "h": "哈",
+  "e": "哈，这个广告太有意思了！",
+  "ep": "Hā, zhège guǎnggào tài yǒu yìsi le!",
+  "ev": "Ha, quảng cáo này thú vị quá!",
+  "ee": "Ha, this ad is so funny!",
+  "why": "'他哈了一声笑了' không tự nhiên"
+ },
+ "他在银行工作。": {
+  "h": "行",
+  "e": "他在广告这一行做了十年。",
+  "ep": "Tā zài guǎnggào zhè yì háng zuòle shí nián.",
+  "ev": "Anh ấy đã làm trong ngành quảng cáo mười năm.",
+  "ee": "He has worked in the advertising business for ten years.",
+  "why": "行 háng chỉ xuất hiện trong 银行"
+ },
+ "服务是重要的工作行业。": {
+  "h": "行业",
+  "e": "我在广告行业工作。",
+  "ep": "Wǒ zài guǎnggào hángyè gōngzuò.",
+  "ev": "Tôi làm việc trong ngành quảng cáo.",
+  "ee": "I work in the advertising industry.",
+  "why": "'服务是重要的工作行业' không tự nhiên"
+ },
+ "他很好学，每天都读书。": {
+  "h": "好",
+  "e": "他很好面子，不喜欢被批评。",
+  "ep": "Tā hěn hào miànzi, bù xǐhuan bèi pīpíng.",
+  "ev": "Anh ấy rất sĩ diện, không thích bị phê bình.",
+  "ee": "He cares a lot about face and doesn't like being criticized.",
+  "why": "好 hào chỉ xuất hiện trong từ ghép 好学"
+ },
+ "这本书的厚度不小。": {
+  "h": "厚度",
+  "e": "这种纸的厚度刚好。",
+  "ep": "Zhè zhǒng zhǐ de hòudù gānghǎo.",
+  "ev": "Độ dày của loại giấy này vừa đúng.",
+  "ee": "The thickness of this paper is just right.",
+  "why": "'厚度不小' gượng, không tự nhiên"
+ },
+ "早上空气好，适合呼吸新鲜空气。": {
+  "h": "呼吸",
+  "e": "我们出去呼吸一下新鲜空气吧。",
+  "ep": "Wǒmen chūqù hūxī yíxià xīnxiān kōngqì ba.",
+  "ev": "Chúng ta ra ngoài hít thở không khí trong lành đi.",
+  "ee": "Let's go out and get some fresh air.",
+  "why": "Câu lặp ý, gượng (空气好…呼吸新鲜空气)"
+ },
+ "他的头发花白，有点儿发灰。": {
+  "h": "灰",
+  "e": "桌子上有一层灰。",
+  "ep": "Zhuōzi shàng yǒu yì céng huī.",
+  "ev": "Trên bàn có một lớp bụi.",
+  "ee": "There's a layer of dust on the table.",
+  "why": "'头发花白，有点儿发灰' lặp ý, gượng"
+ },
+ "周末的集市人很多。": {
+  "h": "集",
+  "e": "每个周末这里都有集。",
+  "ep": "Měi ge zhōumò zhèlǐ dōu yǒu jí.",
+  "ev": "Cuối tuần nào ở đây cũng có phiên chợ.",
+  "ee": "There is a market fair here every weekend.",
+  "why": "集 chỉ xuất hiện trong 集市"
+ },
+ "学校为老人举办了纪念活动。": {
+  "h": "纪念",
+  "e": "公司举办活动纪念成立十周年。",
+  "ep": "Gōngsī jǔbàn huódòng jìniàn chénglì shí zhōunián.",
+  "ev": "Công ty tổ chức sự kiện kỷ niệm 10 năm thành lập.",
+  "ee": "The company held an event to mark its tenth anniversary.",
+  "why": "'Trường tổ chức tưởng niệm cho ông cụ' vô lý, khó hiểu"
+ },
+ "学汉语需要练习技能。": {
+  "h": "技能",
+  "e": "做市场工作需要很多沟通技能。",
+  "ep": "Zuò shìchǎng gōngzuò xūyào hěn duō gōutōng jìnéng.",
+  "ev": "Làm marketing cần nhiều kỹ năng giao tiếp.",
+  "ee": "Marketing work requires a lot of communication skills.",
+  "why": "'Học tiếng Trung cần luyện kỹ năng' mơ hồ, gượng"
+ },
+ "他的手指甲有点儿长。": {
+  "h": "甲",
+  "e": "甲公司和乙公司签了合同。",
+  "ep": "Jiǎ gōngsī hé yǐ gōngsī qiānle hétong.",
+  "ev": "Công ty A và công ty B đã ký hợp đồng.",
+  "ee": "Company A and Company B signed a contract.",
+  "why": "甲 chỉ nằm trong từ 指甲, không dùng nghĩa 'thứ nhất/A'"
+ },
+ "这条路比那条较近。": {
+  "h": "较",
+  "e": "这条路较近，我们走这条吧。",
+  "ep": "Zhè tiáo lù jiào jìn, wǒmen zǒu zhè tiáo ba.",
+  "ev": "Đường này tương đối gần, mình đi đường này nhé.",
+  "ee": "This road is relatively close, let's take it.",
+  "why": "'比…较近' sai ngữ pháp (比 không đi với 较)"
+ },
+ "这些货都放在大库里。": {
+  "h": "库",
+  "e": "这款产品库里还有货吗？",
+  "ep": "Zhè kuǎn chǎnpǐn kù lǐ hái yǒu huò ma?",
+  "ev": "Sản phẩm này trong kho còn hàng không?",
+  "ee": "Is this product still in stock in the warehouse?",
+  "why": "'大库' không tự nhiên"
+ },
+ "他的老婆是医生。": {
+  "h": "老婆",
+  "e": "他的老婆是医生。",
+  "ep": "Tā de lǎopo shì yīshēng.",
+  "ev": "Vợ anh ấy là bác sĩ.",
+  "ee": "His wife is a doctor.",
+  "why": "Pinyin 老婆 phải là lǎopo (thanh nhẹ)"
+ },
+ "搬这个桌子需要力气。": {
+  "h": "力",
+  "e": "他用了很大的力才把门打开。",
+  "ep": "Tā yòngle hěn dà de lì cái bǎ mén dǎkāi.",
+  "ev": "Anh ấy phải dùng rất nhiều sức mới mở được cửa.",
+  "ee": "He had to use a lot of force to open the door.",
+  "why": "力 chỉ nằm trong từ 力气"
+ },
+ "这个决定对双方都有利益。": {
+  "h": "利益",
+  "e": "这个方案符合双方的利益。",
+  "ep": "Zhège fāng'àn fúhé shuāngfāng de lìyì.",
+  "ev": "Phương án này phù hợp với lợi ích của cả hai bên.",
+  "ee": "This plan serves the interests of both sides.",
+  "why": "'对双方都有利益' không tự nhiên"
+ },
+ "今天的雨量很大。": {
+  "h": "量",
+  "e": "这家店的菜，量很大。",
+  "ep": "Zhè jiā diàn de cài, liàng hěn dà.",
+  "ev": "Món ăn của quán này rất nhiều (khẩu phần lớn).",
+  "ee": "The dishes at this restaurant come in big portions.",
+  "why": "量 chỉ nằm trong từ 雨量"
+ },
+ "他当面跟我说了对不起。": {
+  "h": "面",
+  "e": "我中午吃了一碗面。",
+  "ep": "Wǒ zhōngwǔ chīle yì wǎn miàn.",
+  "ev": "Trưa nay tôi ăn một bát mì.",
+  "ee": "I had a bowl of noodles for lunch.",
+  "why": "面 chỉ nằm trong từ 当面"
+ },
+ "这座建筑是上个年代建的。": {
+  "h": "年代",
+  "e": "这首歌是八十年代的。",
+  "ep": "Zhè shǒu gē shì bāshí niándài de.",
+  "ev": "Bài hát này là của thập niên 80.",
+  "ee": "This song is from the eighties.",
+  "why": "'上个年代' không tự nhiên"
+ },
+ "这件商品质量很好。": {
+  "h": "品",
+  "e": "这杯茶要慢慢品。",
+  "ep": "Zhè bēi chá yào mànmàn pǐn.",
+  "ev": "Tách trà này phải thưởng thức từ từ.",
+  "ee": "This tea should be savored slowly.",
+  "why": "品 chỉ nằm trong từ 商品"
+ },
+ "山上的青草又软又香。": {
+  "h": "青",
+  "e": "雨后，山上的树更青了。",
+  "ep": "Yǔ hòu, shān shang de shù gèng qīng le.",
+  "ev": "Sau mưa, cây trên núi càng xanh hơn.",
+  "ee": "After the rain, the trees on the mountain look even greener.",
+  "why": "青 chỉ nằm trong từ 青草"
+ },
+ "热的时候，用手给孩子扇风。": {
+  "h": "扇",
+  "e": "会议室太热，他拿文件扇了扇。",
+  "ep": "Huìyìshì tài rè, tā ná wénjiàn shānle shān.",
+  "ev": "Phòng họp nóng quá, anh ấy cầm tập tài liệu quạt quạt.",
+  "ee": "The meeting room was too hot, so he fanned himself with a document.",
+  "why": "'Dùng tay quạt cho con' gượng"
+ },
+ "他这次来上海是办商务。": {
+  "h": "商务",
+  "e": "他这次去上海是为了商务合作。",
+  "ep": "Tā zhè cì qù Shànghǎi shì wèile shāngwù hézuò.",
+  "ev": "Lần này anh ấy đi Thượng Hải là để hợp tác kinh doanh.",
+  "ee": "He went to Shanghai this time for business cooperation.",
+  "why": "'办商务' không tự nhiên"
+ },
+ "进这个大楼要检查身份证。": {
+  "h": "身份",
+  "e": "他以客户的身份参加了会议。",
+  "ep": "Tā yǐ kèhù de shēnfèn cānjiāle huìyì.",
+  "ev": "Anh ấy tham dự cuộc họp với tư cách khách hàng.",
+  "ee": "He attended the meeting as a client.",
+  "why": "身份 chỉ nằm trong từ 身份证"
+ },
+ "长尾巴是兔子的特征。": {
+  "h": "特征",
+  "e": "长耳朵是兔子的特征。",
+  "ep": "Cháng ěrduo shì tùzi de tèzhēng.",
+  "ev": "Tai dài là đặc điểm của thỏ.",
+  "ee": "Long ears are a rabbit's distinguishing feature.",
+  "why": "Sai thực tế: thỏ đuôi ngắn, không phải đuôi dài"
+ },
+ "妈妈替我买了一件新衣服。": {
+  "h": "替",
+  "e": "同事生病了，我替他去开会。",
+  "ep": "Tóngshì shēngbìng le, wǒ tì tā qù kāihuì.",
+  "ev": "Đồng nghiệp bị ốm, tôi đi họp thay anh ấy.",
+  "ee": "My colleague is sick, so I'm going to the meeting in his place.",
+  "why": "Câu cũ không thể hiện nghĩa 'thay cho', bản dịch mất nghĩa"
+ },
+ "我们在同一所学校学习。": {
+  "h": "同一",
+  "e": "我们在同一所学校学习。",
+  "ep": "Wǒmen zài tóngyī suǒ xuéxiào xuéxí.",
+  "ev": "Chúng tôi học cùng một trường.",
+  "ee": "We study at the same school.",
+  "why": "Pinyin: 同一 đọc tóngyī"
+ },
+ "学校统一安排考试时间。": {
+  "h": "统一",
+  "e": "学校统一安排考试时间。",
+  "ep": "Xuéxiào tǒngyī ānpái kǎoshì shíjiān.",
+  "ev": "Nhà trường sắp xếp thống nhất thời gian thi.",
+  "ee": "The school sets a unified exam schedule.",
+  "why": "Pinyin: 统一 đọc tǒngyī"
+ },
+ "这本书是为儿童写的。": {
+  "h": "为",
+  "e": "他被评为优秀员工。",
+  "ep": "Tā bèi píng wéi yōuxiù yuángōng.",
+  "ev": "Anh ấy được bình chọn là nhân viên xuất sắc.",
+  "ee": "He was voted an outstanding employee.",
+  "why": "Câu gốc dùng 为 đọc wèi (vì/cho), không phải wéi (là, với tư cách)."
+ },
+ "她是家里唯一的女儿。": {
+  "h": "唯一",
+  "e": "她是家里唯一的女儿。",
+  "ep": "Tā shì jiā lǐ wéiyī de nǚ'ér.",
+  "ev": "Cô ấy là con gái duy nhất trong nhà.",
+  "ee": "She is the only daughter in the family.",
+  "why": "Pinyin: 唯一 đọc wéiyī"
+ },
+ "他出生在一个小县城。": {
+  "h": "县",
+  "e": "这个县有很多工厂。",
+  "ep": "Zhège xiàn yǒu hěn duō gōngchǎng.",
+  "ev": "Huyện này có nhiều nhà máy.",
+  "ee": "This county has many factories.",
+  "why": "县 chỉ nằm trong từ 县城"
+ },
+ "红色在中国象征快乐。": {
+  "h": "象征",
+  "e": "红色在中国象征好运。",
+  "ep": "Hóngsè zài Zhōngguó xiàngzhēng hǎoyùn.",
+  "ev": "Ở Trung Quốc, màu đỏ tượng trưng cho may mắn.",
+  "ee": "In China, red symbolizes good luck.",
+  "why": "Màu đỏ tượng trưng may mắn/hỷ sự, 'vui vẻ' không tự nhiên"
+ },
+ "这个城市有一亿多人。": {
+  "h": "亿",
+  "e": "越南有一亿多人。",
+  "ep": "Yuènán yǒu yí yì duō rén.",
+  "ev": "Việt Nam có hơn một trăm triệu dân.",
+  "ee": "Vietnam has more than a hundred million people.",
+  "why": "Phi thực tế: không thành phố nào có hơn 100 triệu dân"
+ },
+ "他原来的工作是一名医生。": {
+  "h": "原",
+  "e": "原计划下周开会，现在改到明天了。",
+  "ep": "Yuán jìhuà xià zhōu kāihuì, xiànzài gǎidào míngtiān le.",
+  "ev": "Theo kế hoạch ban đầu tuần sau mới họp, giờ đổi sang ngày mai rồi.",
+  "ee": "The meeting was originally planned for next week, but now it's moved to tomorrow.",
+  "why": "原 chỉ nằm trong từ 原来"
+ },
+ "这件事很糟，我们得想办法。": {
+  "h": "糟",
+  "e": "这件事很糟，我们得想办法。",
+  "ep": "Zhè jiàn shì hěn zāo, wǒmen děi xiǎng bànfǎ.",
+  "ev": "Chuyện này tệ quá, chúng ta phải nghĩ cách thôi.",
+  "ee": "This matter is bad; we need to think of a solution.",
+  "why": "Pinyin: 得 ở đây đọc děi"
+ },
+ "今年来我们学校的学生增了不少。": {
+  "h": "增",
+  "e": "公司员工已增至三百人。",
+  "ep": "Gōngsī yuángōng yǐ zēngzhì sānbǎi rén.",
+  "ev": "Nhân viên công ty đã tăng lên ba trăm người.",
+  "ee": "The company's staff has grown to three hundred.",
+  "why": "'学生增了不少' gượng, người bản xứ không nói vậy"
+ },
+ "书店赠了他一本新词典。": {
+  "h": "赠",
+  "e": "买满两百元赠一个杯子。",
+  "ep": "Mǎimǎn liǎngbǎi yuán zèng yí gè bēizi.",
+  "ev": "Mua đủ 200 tệ được tặng một chiếc cốc.",
+  "ee": "Spend 200 yuan and get a free cup.",
+  "why": "'书店赠了他' không tự nhiên; 赠 hay dùng trong khuyến mãi"
+ },
+ "火车还有五分钟就到站台了。": {
+  "h": "站台",
+  "e": "我在三号站台等你。",
+  "ep": "Wǒ zài sān hào zhàntái děng nǐ.",
+  "ev": "Tôi đợi bạn ở sân ga số 3.",
+  "ee": "I'll wait for you on platform 3.",
+  "why": "'到站台' không tự nhiên (phải là 到站/进站)"
+ },
+ "我忘了账号，不能上网了。": {
+  "h": "账号",
+  "e": "请把你的微信账号发给我。",
+  "ep": "Qǐng bǎ nǐ de Wēixìn zhànghào fā gěi wǒ.",
+  "ev": "Gửi cho tôi tài khoản WeChat của bạn nhé.",
+  "ee": "Please send me your WeChat account.",
+  "why": "Vô lý: quên tài khoản thì không đăng nhập được, không phải không lên mạng được"
+ },
+ "老师指导学生写作文。": {
+  "h": "指导",
+  "e": "老师指导学生写作文。",
+  "ep": "Lǎoshī zhǐdǎo xuéshēng xiě zuòwén.",
+  "ev": "Thầy giáo hướng dẫn học sinh viết bài văn.",
+  "ee": "The teacher guides the students in writing essays.",
+  "why": "Pinyin tách sai: xiě zuòwén"
+ },
+ "从我家至学校要走十分钟。": {
+  "h": "至",
+  "e": "从我家至学校要走十分钟。",
+  "ep": "Cóng wǒ jiā zhì xuéxiào yào zǒu shí fēnzhōng.",
+  "ev": "Từ nhà tôi đến trường phải đi bộ mười phút.",
+  "ee": "It takes ten minutes to walk from my home to school.",
+  "why": "Pinyin tách sai: shí fēnzhōng (không phải shífēn)"
+ },
+ "中华文化有很长的历史。": {
+  "h": "中华",
+  "e": "中华文化有很长的历史。",
+  "ep": "Zhōnghuá wénhuà yǒu hěn cháng de lìshǐ.",
+  "ev": "Văn hóa Trung Hoa có lịch sử rất lâu đời.",
+  "ee": "Chinese culture has a very long history.",
+  "why": "Pinyin: 长 ở đây đọc cháng"
+ },
+ "春天，我们把种子种在地里。": {
+  "h": "种子",
+  "e": "春天，我们把种子种在地里。",
+  "ep": "Chūntiān, wǒmen bǎ zhǒngzi zhòng zài dì lǐ.",
+  "ev": "Mùa xuân, chúng tôi gieo hạt xuống đất.",
+  "ee": "In spring, we plant seeds in the ground.",
+  "why": "Pinyin: 种 (gieo) đọc zhòng, 地 đọc dì"
+ },
+ "他一把抓住了我的手。": {
+  "h": "抓",
+  "e": "他一把抓住了我的手。",
+  "ep": "Tā yì bǎ zhuā zhùle wǒ de shǒu。",
+  "ev": "Anh ấy chộp lấy tay tôi.",
+  "ee": "He grabbed my hand in one quick move.",
+  "why": "Dịch sai: 一把 là 'chộp một cái', không phải 'bằng một tay'"
+ },
+ "父母都希望子女过得幸福。": {
+  "h": "子女",
+  "e": "父母都希望子女过得幸福。",
+  "ep": "Fùmǔ dōu xīwàng zǐnǚ guò de xìngfú.",
+  "ev": "Cha mẹ nào cũng mong con cái sống hạnh phúc.",
+  "ee": "Parents all hope their children live happily.",
+  "why": "Pinyin: 过 phải tách riêng 'guò'"
+ },
+ "这个村子里住着两个不同的族。": {
+  "h": "族",
+  "e": "我是上班族，每天坐地铁上班。",
+  "ep": "Wǒ shì shàngbānzú, měitiān zuò dìtiě shàngbān.",
+  "ev": "Tôi là dân công sở, ngày nào cũng đi tàu điện ngầm đi làm.",
+  "ee": "I'm an office worker and take the subway to work every day.",
+  "why": "'两个不同的族' không tự nhiên; 族 là hậu tố"
+ }
+}

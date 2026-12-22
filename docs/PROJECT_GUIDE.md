@@ -11,6 +11,8 @@ Web tĩnh (GitHub Pages), không có máy chủ. Tiến độ lưu trong `localS
 | `app/session.js` | Buổi học 50 phút (6 phần, đồng hồ, tạm dừng, học tiếp), bảng đánh giá của giáo viên, trang Hôm nay, 13 bài phát âm (`App.PY`), viết chữ (`App.practiceChar`). |
 | `app/pages.js` | Từ vựng, Chép chữ, Ngữ pháp, Phát âm, Trò chơi, Cài đặt. |
 | `app/talk.js` | Luyện nói tự do: AI (Groq/OpenRouter/Gemini/Claude/OpenAI, gọi thẳng từ trình duyệt bằng khóa của người dùng) hoặc bộ câu hỏi có sẵn. |
+| `app/companion/*` | AI Chinese Companion: `brain.js` (System Prompt, bộ nhớ, báo cáo), `voice.js` (Whisper, chấm phát âm), `companion.js` (trang #ai, 6 chế độ), `progress.js` (#progress, kiểm tra đầu vào, đo thời gian), `cloud.js` (Supabase). Chi tiết: `docs/SETUP-COMPANION.md`. |
+| `supabase/` | Schema SQL + Edge Function `companion-ai` (tùy chọn). |
 | `app/style.css` | Toàn bộ giao diện; màu TKUP ở `:root`. Dưới 760px chuyển sang thanh điều hướng dưới. |
 | `scripts/build_vocabulary.py` | Dựng `data/vocab.json` + CSV từ nguồn mở. |
 

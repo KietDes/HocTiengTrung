@@ -1,3 +1,5 @@
+<p align="center"><img src="app/assets/avatar-512.png" alt="TKUP" width="140"></p>
+
 # Trợ lý tiếng Trung của Kiệt
 
 Web tự học tiếng Trung HSK 1–5 cho người Việt. Mỗi ngày một buổi học **đúng 50 phút**, đi từ dễ đến khó; cuối buổi giáo viên chấm điểm và chỉ ra chỗ phải sửa.
@@ -22,9 +24,15 @@ Web tự học tiếng Trung HSK 1–5 cho người Việt. Mỗi ngày một bu
 - **Dưới 60 điểm phải học lại ngày đó.** Học từ 40 phút trở lên mới được tính vào chuỗi ngày 🔥.
 - Số từ mới mỗi ngày: HSK 1–2: 10 · HSK 3: 12 · HSK 4: 15 · HSK 5: 20. Lộ trình: HSK 1 = 30 ngày, HSK 2 = 20, HSK 3 = 42, HSK 4 = 67, HSK 5 = 80.
 
+## 🤖 Trợ lý AI (AI Chinese Companion)
+
+Cô giáo AI nói chuyện bằng giọng nói, có trí nhớ về bạn, chấm điểm sau mỗi buổi. 6 chế độ: Trò chuyện tự do · Học cùng cô giáo · Đóng vai tình huống · Luyện phát âm (chấm từng chữ, chỉ lỗi thanh điệu) · Phản xạ nhanh · Luyện thi nói HSK 1–6. Có kiểm tra trình độ đầu vào, tự điều chỉnh độ khó, tự lưu từ mới trong hội thoại vào ôn tập, trang 📈 Tiến độ (biểu đồ tuần/tháng, 6 kỹ năng, lỗi hay gặp). Tùy chọn Supabase để đăng nhập, đồng bộ nhiều máy và giữ khóa AI ở máy chủ.
+
+Cài đặt và vận hành: [docs/SETUP-COMPANION.md](docs/SETUP-COMPANION.md) · Kiến trúc: [docs/COMPANION-ARCHITECTURE.md](docs/COMPANION-ARCHITECTURE.md).
+
 ## Các mục khác
 
-Từ vựng (tra cứu, lọc theo trạng thái, từ khó) · Luyện nói tự do (Tự động / Bấm mới nói, Chậm / Nhanh) · Chép chữ (học viết, kiểm tra trí nhớ) · Ngữ pháp · Phát âm · Trò chơi (Ghép đôi tốc độ, Mưa chữ, Tai thính) · ⚙️ Cài đặt (cấp độ, giọng, tốc độ, khóa AI, xuất/nhập tiến độ).
+Từ vựng (tra cứu, lọc theo trạng thái, từ khó) · Luyện nói nhanh (`#talk`, Tự động / Bấm mới nói, Chậm / Nhanh) · Chép chữ (học viết, kiểm tra trí nhớ) · Ngữ pháp · Phát âm · Trò chơi (Ghép đôi tốc độ, Mưa chữ, Tai thính) · ⚙️ Cài đặt (cấp độ, giọng, tốc độ, khóa AI, xuất/nhập tiến độ).
 
 ## Luyện nói với AI (không bắt buộc)
 
@@ -42,8 +50,12 @@ Rồi mở http://localhost:8000/app/. Không mở thẳng file HTML (trình duy
 
 - `data/vocab.json`: 3.596 từ HSK 1–5 (chuẩn HSK 2025: 300 / 199 / 500 / 999 / 1.598). Nghĩa tiếng Việt được chọn đúng nghĩa HSK dạy ở cấp đó. 500 câu ví dụ HSK 1–2 đã dịch tay.
 - Sửa nghĩa: `data/meaning-overrides.json`. Thêm/sửa dịch câu ví dụ: `data/example-vi.json`. Sau đó chạy `python scripts/build_vocabulary.py`.
-- `data/grammar.json`: 46 mẫu ngữ pháp (HSK 1–2: 14 mẫu/cấp; HSK 3–5: 6 mẫu/cấp).
+- `data/grammar.json`: 80 mẫu ngữ pháp (16 mẫu/cấp, mỗi mẫu 2 câu trắc nghiệm + 2 bài xếp câu).
 - Nguồn và giấy phép: [data/SOURCES.md](data/SOURCES.md).
+
+## Khóa Sheet từ vựng và nhật ký tiến độ (tùy chọn)
+
+`sheets/HanHoc.gs`: khóa Sheet từ vựng (chỉ chủ sở hữu sửa), cố định dòng tiêu đề, và ghi mỗi ngày một dòng tiến độ vào tab "Tiến độ cá nhân" của một file riêng tư. Dán thành tệp thứ hai trong dự án mail nhắc học rồi chạy `setupSheet`; các bước nằm ở đầu file.
 
 ## Mail nhắc học 12:00 & 21:00
 

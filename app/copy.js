@@ -56,6 +56,27 @@ Mỗi phần tử trong "w" là một TỪ (không phải từng chữ): [chữ 
     return { title: String(j.title || ''), tvi: String(j.tvi || ''), topic, sents };
   }
 
+  /* ---------- Cập nhật chủ đề bằng AI ---------- */
+  const hasAI = () => !!(S.ai.key || S.ai.backup?.key || S.ai.provider === 'cloud');
+  const fresh = () => S.copyTopics?.list || [];
+  async function newTopics() {
+    let web = false;
+    const today = new Date().toLocaleDateString('vi-VN');
+    const sys = `Bạn gợi ý chủ đề bài chép chữ tiếng Trung cho Kiệt, người Việt làm truyền thông/marketing, thích du lịch, thể thao, nấu ăn, trồng cây, đang học HSK ${S.level}. Hôm nay là ${today}.
+Đưa ra 6 chủ đề MỚI, cụ thể, viết được bằng từ HSK 1–${S.level}, thuộc 6 lĩnh vực khác nhau. Nếu có công cụ tìm kiếm thì dựa trên chuyện đang được quan tâm ở Trung Quốc và Việt Nam trong tháng này; nếu không thì chọn chuyện đời thường hợp mùa, KHÔNG bịa tin tức. Tránh chính trị, tai nạn, đời tư người nổi tiếng.
+Chỉ trả về JSON hợp lệ, không markdown: {"topics":[{"t":"<chủ đề tiếng Việt, tối đa 6 từ>","d":"<một câu tiếng Việt, tối đa 20 từ: bài sẽ kể gì>"}]}`;
+    const old = [...TOPICS, ...fresh().map(x => x.t)].join('; ');
+    const txt = await A.ask([{ role: 'user', content: `Không lặp lại: ${old}.` }], { sys, max: 1500, timeout: 30000, search: true, onSearched: () => { web = true; } });
+    const j = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
+    const seen = new Set(TOPICS), list = [];
+    for (const x of Array.isArray(j.topics) ? j.topics : []) {
+      const t = String(x?.t || '').trim().slice(0, 60); if (!t || seen.has(t)) continue;
+      seen.add(t); list.push({ t, d: String(x.d || '').trim().slice(0, 160) });
+    }
+    if (!list.length) throw Error('AI không đưa ra chủ đề nào.');
+    S.copyTopics = { at: Date.now(), web, list: list.slice(0, 6) }; save();
+  }
+
   const chars = p => p.sents.flatMap(s => s.w.flatMap(x => [...x[0]].filter(isHan)));
   const countHan = p => chars(p).length;
 
@@ -68,8 +89,10 @@ Mỗi phần tử trong "w" là một TỪ (không phải từng chữ): [chữ 
         return `<div class="cp-item"><button class="cp-open" data-open="${i}"><b class="han">${esc(p.title)}</b><span class="muted small">${esc(p.topic)} · ${n} chữ · đã chép ${done}/${n}</span><span class="cp-bar"><i style="width:${n ? done / n * 100 : 0}%"></i></span></button><button class="btn ghost sm" data-del="${i}" title="Xóa">🗑</button></div>`;
       }).join('')}</div></div>` : ''}
       <div class="card pad"><h3>✨ Tạo bài mới</h3>
-        <div class="small muted">Chủ đề</div><div class="chips" id="cp-topic">${TOPICS.map(t => `<button class="chip ${t === topic ? 'on' : ''}" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>
-        <div class="row" style="margin:6px 0 10px"><input class="input" id="cp-own" placeholder="Hoặc tự gõ chủ đề, ví dụ: quay video cho quán cà phê" value="${TOPICS.includes(topic) ? '' : esc(topic)}"></div>
+        <div class="cp-tophead"><span class="small muted">Chủ đề</span><button class="icon tip" id="cp-new" aria-label="Cập nhật chủ đề bằng AI"><span id="cp-new-i">🔄</span><span class="tip-l" aria-hidden="true">Cập nhật chủ đề bằng AI</span></button></div>
+        <div class="chips" id="cp-topic">${fresh().map(x => `<button class="chip tip ai ${x.t === topic ? 'on' : ''}" data-t="${esc(x.t)}">✨ ${esc(x.t)}${x.d ? `<span class="tip-l">${esc(x.d)}</span>` : ''}</button>`).join('')}${TOPICS.map(t => `<button class="chip ${t === topic ? 'on' : ''}" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+        <p class="small muted" id="cp-tmsg">${fresh().length ? `✨ ${S.copyTopics.web ? 'AI chọn sau khi tra Google' : 'AI tự gợi ý, không tra tin trên mạng'} · ${new Date(S.copyTopics.at).toLocaleDateString('vi-VN')}` : ''}</p>
+        <div class="row" style="margin:6px 0 10px"><input class="input" id="cp-own" placeholder="Hoặc tự gõ chủ đề, ví dụ: quay video cho quán cà phê" value="${TOPICS.includes(topic) || fresh().some(x => x.t === topic) ? '' : esc(topic)}"></div>
         <div class="small muted">Số chữ</div><div class="chips" id="cp-len">${LENS.map(n => `<button class="chip ${n === len ? 'on' : ''}" data-n="${n}">${n} chữ</button>`).join('')}</div>
         <button class="btn big" id="cp-make" style="margin-top:10px">${S.ai.key ? '✨ AI viết bài cho tôi' : '📄 Lấy bài mẫu'}</button>
         ${S.ai.key ? '' : '<p class="small muted">Chưa bật AI nên dùng 36 bài mẫu có sẵn. Bật AI ở trang Luyện nói để có bài mới theo chủ đề bất kỳ.</p>'}
@@ -80,6 +103,17 @@ Mỗi phần tử trong "w" là một TỪ (không phải từng chữ): [chữ 
     $('#cp-own').oninput = e => { const v = e.target.value.trim(); if (v) { topic = v; box.querySelectorAll('#cp-topic .chip').forEach(x => x.classList.remove('on')); } };
     $('#cp-len').onclick = e => { const b = e.target.closest('[data-n]'); if (!b) return; len = +b.dataset.n; box.querySelectorAll('#cp-len .chip').forEach(x => x.classList.toggle('on', x === b)); };
     $('#cp-make').onclick = make;
+    $('#cp-new').onclick = async () => {
+      const b = $('#cp-new'), m = $('#cp-tmsg');
+      if (!hasAI()) { m.textContent = 'Cần bật AI trước: dán khóa Groq hoặc Gemini miễn phí trong ⚙️ Cài đặt.'; return; }
+      b.disabled = true; b.classList.add('spin'); m.textContent = 'Đang tìm chủ đề mới…';
+      try {
+        await newTopics();
+        if (!box.isConnected) return;
+        const own = $('#cp-own').value; // giữ chữ đang gõ dở khi vẽ lại
+        A.renderCopy(box); if (own) { $('#cp-own').value = own; $('#cp-own').oninput({ target: $('#cp-own') }); }
+      } catch (e) { if (b.isConnected) { b.disabled = false; b.classList.remove('spin'); m.innerHTML = `<span class="bad">Chưa cập nhật được: ${esc(e.message.slice(0, 120))}. Chủ đề cũ vẫn dùng được.</span>`; } }
+    };
     box.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { cur = saved[+b.dataset.open]; show(); });
     box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
       const p = saved[+b.dataset.del]; if (!confirm(`Xóa bài "${p.title}"?`)) return;
@@ -152,9 +186,11 @@ Mỗi phần tử trong "w" là một TỪ (không phải từng chữ): [chữ 
       const x = all[i];
       st.innerHTML = `<div class="cp-write"><div class="hw-wrap"><svg class="hw-grid" viewBox="0 0 100 100"><path d="M0 0L100 100M100 0L0 100M50 0V100M0 50H100"/></svg><div class="hw" id="cp-hw"></div></div>
         <div class="cp-side"><div class="muted small">Chữ ${i + 1}/${all.length}</div><div class="han big-word">${esc(x.h)}</div><button class="cp-py big" data-say="${esc(x.h)}">${esc(x.p)}</button><div class="small">${esc(x.m)}</div>
+        <div class="wc-sk" id="cp-demo" title="Thứ tự nét, lặp lại mỗi 2 giây" ${hide ? 'hidden' : ''}></div>
         <div class="row"><button class="btn ghost sm" id="cp-hide">${hide ? '👁 Hiện mẫu' : '🙈 Ẩn mẫu'}</button><button class="btn ghost sm" id="cp-skip">Bỏ qua ›</button><button class="btn ghost sm" id="cp-stop">⏸ Dừng</button></div></div></div>`;
       document.querySelectorAll('.cp-c').forEach(c => c.classList.toggle('now', +c.dataset.k === i));
       document.querySelector(`.cp-c[data-k="${i}"]`)?.scrollIntoView({ block: 'nearest' });
+      if (!hide) A.strokeShow($('#cp-demo'), x.c, { size: 100 });
       const size = Math.min(260, st.clientWidth - 20);
       const wr = HW.create($('#cp-hw'), x.c, { width: size, height: size, padding: 8, showCharacter: false, showOutline: !hide, strokeColor: color, outlineColor: '#cfd8e6', drawingColor: '#0a6cf0', drawingWidth: 20 });
       const r = await new Promise(res => {

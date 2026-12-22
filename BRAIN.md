@@ -148,9 +148,9 @@ Cấu trúc: `app/` (web), `app/ai.js` (AI giao tiếp), `app/brand.css` (bộ n
 ## VIỆC HOÃN SANG TUẦN SAU (ưu tiên từ trên xuống)
 0. Kiểm tra tay nghĩa HSK 3–5 (bắt đầu từ chữ đơn), thêm vào `data/meaning-overrides.json`.
 1. ~~Email nhắc học~~ ĐÃ VIẾT `scripts/reminder.gs` (2026-12-15) — chờ người dùng dán vào script.new và chạy `setup()`.
-2. Khóa Sheet từ vựng: cùng script đặt protection (chỉ chủ sở hữu sửa), freeze header, định dạng cột; tạo tab riêng "Tiến độ cá nhân" (sheet riêng tư) nếu muốn đồng bộ tiến độ.
-3. Nút "Cập nhật chủ đề" dùng AI (Gemini + Google Search grounding) tạo bài mới có nhãn ẩn (hiện khi hover), lưu localStorage/Sheet.
-4. ~~Ngữ pháp~~ ĐÃ CÓ 30 mẫu (6/cấp) — có thể mở rộng thêm 15–20 mẫu/cấp lên ~15–20 mẫu/cấp có bài tập; thêm bài đọc/tin tức theo cấp.
+2. ĐÃ VIẾT `sheets/HanHoc.gs` (2026-12-21), chờ người dùng dán và chạy `setupSheet`. Yêu cầu gốc: khóa Sheet từ vựng: cùng script đặt protection (chỉ chủ sở hữu sửa), freeze header, định dạng cột; tạo tab riêng "Tiến độ cá nhân" (sheet riêng tư) nếu muốn đồng bộ tiến độ.
+3. ĐÃ LÀM ở trang Chép chữ (2026-12-21), chưa thử trong trình duyệt. Yêu cầu gốc: nút "Cập nhật chủ đề" dùng AI (Gemini + Google Search grounding) tạo bài mới có nhãn ẩn (hiện khi hover), lưu localStorage/Sheet.
+4. ~~Ngữ pháp~~ ĐÃ CÓ 80 mẫu, 16/cấp, có bài tập (2026-12-21). Còn lại: thêm bài đọc/tin tức theo cấp.
 5. 20+ video nghe: liên kết YouTube theo chủ đề (chưa làm vì phải kiểm chứng từng video).
 6. Dọn mã cũ trùng lặp trong `app/app.js` (các trang bị `features.js` ghi đè) và tách `features.js` thành module theo trang.
 7. Kiểm tra trên điện thoại thật.
@@ -232,3 +232,47 @@ Người dùng (iPhone) báo phần nói chậm, giật, nút lộn xộn.
 - Giới hạn Groq miễn phí: mỗi model 100 lượt/ngày, 8.000 token/phút. `ask()` xoay vòng gpt-oss-120b → qwen3.8-27b → gpt-oss-20b, rồi sang khóa dự phòng (`S.ai.backup`, ô nhập ở mục 🤖 trang nói, nhận Gemini hoặc Groq khác), cuối cùng là bộ câu hỏi có sẵn. Model hết lượt bị tạm khóa theo thời gian Groq báo.
 - Chép chữ có thêm thẻ "📄 Chép đoạn văn" (`app/copy.js`): chọn chủ đề (9 sẵn hoặc tự gõ) + số chữ (30–200) → AI viết bài JSON từng từ [chữ, pinyin, nghĩa]; không có AI thì dùng 36 bài mẫu `data/copy-passages.json` (khôi phục từ bản cũ). Chạm pinyin để nghe, chạm chữ để chép từ chữ đó; tô theo nét mờ, có Ẩn mẫu. Lưu tối đa 3 bài (`S.copies`, nhớ vị trí chép); bài thứ 4 phải chọn bài để xóa.
 - Mail nhắc học (`scripts/reminder.gs`) làm lại: trigger mỗi phút, gửi đúng 12:00/21:00 (giờ VN), khóa theo ngày+giờ để không gửi trùng, trễ quá 10 phút thì bỏ. Web gửi tiến độ (`App.syncMail`, `S.mailHook`) sang `doPost` của Apps Script khi mở trang Hôm nay và khi học xong. Nội dung theo tình huống: đã qua bài / trượt / chuỗi sắp mất (21:00 đếm số tiếng còn lại) / bỏ N ngày / chưa học buổi nào; kèm 3 số liệu, 7 ô điểm tuần, 10 từ hôm nay, từ sai, lời cô. Người dùng phải dán lại script, chạy `setup` và triển khai Web app rồi dán link vào ⚙️ Cài đặt.
+
+
+## Phiên 2026-12-19 — AI Chinese Companion
+Người dùng yêu cầu: AI vừa là giáo viên, bạn bản xứ, người đồng hành; 6 chế độ; cá nhân hóa; đánh giá 6 kỹ năng; dashboard; Supabase; bảo mật khóa. Chọn hướng **mở rộng app tĩnh hiện tại** (không chuyển Next.js) + **Groq miễn phí**.
+- Thêm `app/companion/` (brain, voice, companion, progress, cloud, css) và `supabase/` (schema.sql + Edge Function companion-ai). Menu: "Luyện nói" → "🤖 Trợ lý AI" (#ai), thêm "📈 Tiến độ" (#progress). Trang cũ #talk vẫn còn ("Luyện nói nhanh").
+- `talk.js`: thêm `A.askStream` (onText từng phần, temp), nhà cung cấp `cloud` (Edge Function), `A.talkOffline`, `A.TALK_BANK`.
+- System Prompt mới: bộ nhớ người học (hồ sơ, lỗi hay gặp, từ đang học, kỹ năng yếu, âm hay sai, 3 buổi gần nhất), độ khó 1–5 tự chỉnh, chính sách sửa lỗi (FIX chỉ khi sai nghĩa/lặp lại; còn lại recast + LOG), định dạng EXPLAIN/ZH/PY/VI/FIX/NATURAL/NEW/LOG/MEM/DONE.
+- Báo cáo cuối buổi: AI chấm JSON (6 kỹ năng, lỗi, cách nói tự nhiên, từ, ghi nhớ, bài tiếp theo) trộn 60/40 với số đo của app (độ rõ Whisper, chấm đọc theo, thời gian phản hồi, độ dài câu, số lần nhờ giúp). Không có AI thì chỉ dùng số đo.
+- Chấm phát âm: căn chỉnh Levenshtein câu mẫu/câu nhận được + pinyin từng chữ (từ vocab.json) → sai thanh / phụ âm đầu / vần / bỏ sót. Ghi `S.mem.sounds`.
+- Micro bị chặn/không có → tự chuyển gõ phím (không tính điểm phát âm).
+- Đã kiểm tra trong trình duyệt: mọi trang cũ mở không lỗi; Phản xạ nhanh (không AI) → báo cáo; Kiểm tra đầu vào đủ 3 phần; Trò chuyện tự do với AI giả lập stream → Bí rồi → đọc theo → hỏi lại → báo cáo, lưu lỗi/ghi nhớ/từ; biểu đồ Tiến độ; Cài đặt có mục Supabase. CHƯA kiểm tra: gọi Groq thật, Whisper thật, micro thật, Supabase thật (môi trường không có khóa/micro).
+
+### Việc tiếp theo
+1. Thử thật với khóa Groq trên Chrome máy tính và iPhone (Whisper).
+2. Nếu muốn đồng bộ nhiều máy: làm theo `docs/SETUP-COMPANION.md` mục 3.
+3. Chấm thanh điệu bằng cao độ (pitch) từ âm thanh thu được — chính xác hơn so với suy từ chữ nhận được.
+
+## Phiên 2026-12-19 (2) — Chờ người học nói xong
+- Người dùng báo: chưa nói xong (mới nghỉ ~1 giây) AI đã trả lời/đổi chủ đề. Nguyên nhân: nhận giọng của trình duyệt chạy `continuous=false` và chốt câu sau 1,4 giây im lặng.
+- `voice.js → hearBrowser`: nghe liên tục, trình duyệt tự dừng thì tự mở lại và nối tiếp; chỉ chốt khi im lặng đủ `S.comp.pause` giây (mặc định **5**, chọn 2/3/5/8 ở màn chuẩn bị hoặc nút ⏳ trong phòng nói). Whisper dùng cùng ngưỡng. Lúc đang chờ: quả cầu chuyển cam, nhãn "Gửi sau Ns… chạm để gửi ngay"; chạm nút = gửi ngay phần đã nói.
+- Đọc theo (phát âm) giữ 1,8 giây; Phản xạ nhanh 1,2 giây. Trang Luyện nói nhanh (#talk) cũng dùng cách nghe mới.
+- Kiểm tra bằng bộ nhận giọng giả lập: hai đoạn cách nhau 2 giây được gộp, gửi sau 5 giây im lặng; chạm nút gửi ngay. Chưa thử micro thật.
+
+## Phiên 2026-12-21 — Việc hoãn (chạy tự động theo lịch, người dùng vắng mặt)
+- **Mail (a)**: không tạo bản mới. `scripts/reminder.gs` (18/12) đã thay yêu cầu cũ; thêm script gửi mail thứ hai sẽ gửi trùng. Khác yêu cầu cũ: lấy 10 từ hôm nay từ tiến độ web thay cho 1 từ ngẫu nhiên từ Sheet, câu nhắc đổi theo tình huống.
+- **Sheet (b)**: `sheets/HanHoc.gs`, dán làm tệp thứ hai trong dự án mail. `setupSheet` = khóa mọi tab của Sheet từ vựng (chỉ chủ sở hữu), cố định và tô tiêu đề, tạo file riêng "Hán Học - Tiến độ cá nhân", mỗi giờ ghi một dòng/ngày từ thuộc tính `progress` mà `doPost` của reminder.gs đã nhận. Tiến độ KHÔNG đặt trong Sheet từ vựng vì Sheet đó ai có link cũng xem được. Sheet thuộc `kiet.nt@share4happy.com`: chạy bằng tài khoản khác thì phần khóa báo lỗi, phần tiến độ vẫn chạy.
+- **Chủ đề AI (c)**: Chép chữ → Chép đoạn văn có nút 🔄, nhãn hiện khi rê chuột/focus. AI đưa 6 chủ đề (`S.copyTopics`), mô tả ẩn trong nhãn của từng thẻ. `A.ask` có thêm `opt.search` (ưu tiên khóa Gemini, bật google_search) và `opt.onSearched`; Groq không tra mạng, giao diện ghi rõ điều đó.
+- **Ngữ pháp (d)**: thêm 34 mẫu, đủ 16 mẫu/cấp (80 mẫu). `EXTRA` trong core.js thêm 8 từ để bài xếp câu không cắt vụn (宁可, 除非…). Phiên bản `?v=37`.
+- **Kiểm tra**: chỉ kiểm tra tĩnh: JSON đúng cấu trúc, tên mẫu không trùng, đúng 16/cấp, pinyin đối chiếu kho từ, ngoặc/chuỗi trong JS và .gs cân bằng, không có khóa API. CHƯA chạy trong trình duyệt (phiên tự động không được duyệt mở máy chủ xem trước), CHƯA gọi AI thật, CHƯA chạy script trên Google. Chưa commit.
+- Khi có người: mở `hanhoc`, thử Ngữ pháp đủ 5 cấp (mỗi cấp chỉ 16 mẫu của cấp đó), một bài mới, nút 🔄 (không khóa / có khóa / lỗi mạng), chế độ tối, điện thoại.
+
+## Phiên 2026-12-22 — sửa theo góp ý khi học
+
+- Lỗi đọc lệch câu (câu 2 nghe từ của câu 1): app đọc đáp án câu vừa làm đúng lúc câu sau hiện ra. Nay `App.mcq({say})` đọc đáp án ngay khi trả lời, đọc xong mới sang câu. Áp cho Ôn từ, Từ mới, Ngữ pháp (buổi học và trang Ngữ pháp). Thẻ từ mới không còn đọc câu ví dụ của thẻ cũ khi bấm Tiếp nhanh.
+- Lỗi cũ: bấm "Bỏ qua phần này" làm phần SAU cũng kết thúc ngay (promise phần cũ dùng biến `ctx` chung). Đã sửa trong `renderSession`.
+- Quay lại: ◀ Từ trước (thẻ từ mới, kể cả nhóm trước), ◀ Chữ trước (chép chữ ở buổi học và trang Chép chữ), ◀ ▶ trong cửa sổ chi tiết từ, nút "📖 Xem lại bài" ở mọi phần buổi học, "📖 Xem lại công thức" trên mỗi câu bài tập ngữ pháp.
+- Cách viết: `App.strokeShow(el, text)` hiện thứ tự nét, tự lặp lại mỗi 2 giây (thẻ từ mới, chi tiết từ, chép chữ, chép đoạn văn; ẩn khi đang tự viết không mẫu).
+- Ngữ pháp xếp câu: chọn cụm nào đọc cụm đó.
+- Luyện nói: `App.listen` nghe liên tục, chỉ chốt sau 2,6 giây im lặng; chạm nút mic lần nữa = nói xong. Trợ lý AI: ngưỡng phát hiện giọng (Whisper) không còn bị đẩy cao do tiếng ồn đầu; chế độ Phát âm chờ 3 giây.
+- Bong bóng góp ý 💬 (`app/feedback.js`): luôn hiện góc phải dưới, tự ghi trang, phần buổi học, nội dung đang hiện, ngày giờ phút; lưu `S.feedback`; "Sao chép lỗi chưa sửa" ra markdown để dán cho AI.
+- Câu ví dụ: `data/example-overrides.json` (khóa = câu gốc, `h` = từ) thay 159 câu: 31 câu HSK 1–2 + 128 câu HSK 3–5 (đã rà đủ 3.096 câu). Lỗi hay gặp: từ chỉ nằm trong từ ghép (此 trong 因此), câu phi logic (这个城市有一亿多人), sai ngữ pháp (比…较), sai pinyin (老婆 lǎopo, 中华文化有很长). Câu thay có bản dịch tiếng Việt. Build script áp tự động.
+- Nghĩa sửa: 卡#3 = thẻ · bị kẹt; 元旦#5 = Tết Dương lịch (meaning-overrides.json).
+- Nhận diện: logo TKUP làm favicon, apple-touch-icon, manifest (thêm vào màn hình chính), ảnh chia sẻ `app/assets/og-image.png` (thẻ og:/twitter:), trang gốc index.html đổi tên từ "Hán Học". README có logo. Ảnh Social preview của repo phải tự tải trong Settings của GitHub.
+- Micro chưa thử được trong khung trình duyệt của app Claude (bị chặn): cần thử trên Chrome/Edge.

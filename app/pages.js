@@ -8,16 +8,22 @@
   const ST = { new: ['Chưa học', 'st-new'], learning: ['Đang học', 'st-learn'], known: ['Đã thuộc', 'st-known'] };
 
   /* ---------- Chi tiết một từ ---------- */
-  function wordModal(w) {
+  // list: danh sách từ đang xem (để bấm ◀ ▶ chuyển từ trước/sau).
+  function wordModal(w, list = null) {
     const st = A.status(w.id), hard = S.hard.includes(w.id);
+    const k = list ? list.indexOf(w) : -1;
     const box = A.modal(`<div class="wcard">
-      <div class="wc-top"><span class="muted">HSK ${w.lv} · ${esc(w.t)}${w.pos ? ' · ' + esc(w.pos) : ''} · <span class="${ST[st][1]}">${ST[st][0]}</span></span></div>
-      <div class="wc-han">${esc(w.h)}</div><div class="wc-py">${esc(w.p)}</div><div class="wc-mean">${esc(w.m)}</div>
+      <div class="wc-top"><span class="muted">${w.lv ? 'HSK ' + w.lv : 'Từ hội thoại'} · ${esc(w.t)}${w.pos ? ' · ' + esc(w.pos) : ''} · <span class="${ST[st][1]}">${ST[st][0]}</span></span></div>
+      <div class="wc-han">${esc(w.h)}</div><div class="wc-py">${esc(w.p)}</div><div class="wc-sk" title="Cách viết: thứ tự nét, tự lặp lại"></div><div class="wc-mean">${esc(w.m)}</div>
       ${w.mx ? `<div class="muted small">Nghĩa khác: ${esc(w.mx)}</div>` : ''}${w.cl ? `<div class="small">Lượng từ: <b class="han">${esc(w.cl)}</b></div>` : ''}
       ${w.e ? `<div class="wc-ex"><button class="icon" data-say="${esc(w.e)}">🔊</button><div><div class="han">${esc(w.e)}</div><div class="py small">${esc(w.ep)}</div><div class="muted small">${esc(w.ev || 'EN: ' + w.ee)}</div></div></div>` : ''}
-      <div class="row"><button class="btn" data-say="${esc(w.h)}">🔊 Nghe</button><button class="btn ghost" data-say="${esc(w.h)}" data-rate="0.55">🐢 Chậm</button><button class="btn ghost" id="wm-write">✍️ Tập viết</button><button class="btn ghost" id="wm-hard">${hard ? '★ Bỏ khỏi từ khó' : '☆ Đánh dấu từ khó'}</button></div></div>`);
+      <div class="row"><button class="btn" data-say="${esc(w.h)}">🔊 Nghe</button><button class="btn ghost" data-say="${esc(w.h)}" data-rate="0.55">🐢 Chậm</button><button class="btn ghost" id="wm-write">✍️ Tập viết</button><button class="btn ghost" id="wm-hard">${hard ? '★ Bỏ khỏi từ khó' : '☆ Đánh dấu từ khó'}</button></div>
+      ${k >= 0 ? `<div class="row between"><button class="btn ghost" id="wm-prev" ${k ? '' : 'disabled'}>◀ Từ trước</button><span class="muted small">${k + 1}/${list.length}</span><button class="btn ghost" id="wm-next" ${k < list.length - 1 ? '' : 'disabled'}>Từ sau ▶</button></div>` : ''}</div>`);
     A.speak(w.h);
-    box.querySelector('#wm-hard').onclick = () => { S.hard = hard ? S.hard.filter(x => x !== w.id) : [...S.hard, w.id]; save(); wordModal(w); };
+    A.strokeShow(box.querySelector('.wc-sk'), w.h);
+    box.querySelector('#wm-prev')?.addEventListener('click', () => wordModal(list[k - 1], list));
+    box.querySelector('#wm-next')?.addEventListener('click', () => wordModal(list[k + 1], list));
+    box.querySelector('#wm-hard').onclick = () => { S.hard = hard ? S.hard.filter(x => x !== w.id) : [...S.hard, w.id]; save(); wordModal(w, list); };
     box.querySelector('#wm-write').onclick = () => { A.closeModal(); writeQueue = [w]; if (location.hash === '#write') A.go('write'); else location.hash = '#write'; };
   }
   A.wordModal = wordModal;
@@ -51,7 +57,7 @@
         const days = A.plan(vocabLevel), cur = S.days[vocabLevel] || 1;
         list.innerHTML = days.map((ws, i) => { const shown = ws.filter(ok); return shown.length ? `<h4 class="day-h ${i + 1 === cur ? 'cur' : ''}">Ngày ${i + 1} · ${esc(A.dayTheme(ws))}${i + 1 === cur ? ' · hôm nay' : ''}</h4><div class="vgrid">${shown.map(row).join('')}</div>` : ''; }).join('') || '<p class="muted">Chưa có từ nào trong mục này.</p>';
       };
-      list.onclick = e => { const b = e.target.closest('.vrow'); if (b) wordModal(D.byId[+b.dataset.id]); };
+      list.onclick = e => { const b = e.target.closest('.vrow'); if (b) wordModal(D.byId[+b.dataset.id], [...list.querySelectorAll('.vrow')].map(x => D.byId[+x.dataset.id])); };
       $('#lv').onclick = e => { const b = e.target.closest('[data-l]'); if (!b) return; vocabLevel = +b.dataset.l; $$('#lv .tab').forEach(t => t.classList.toggle('on', t === b)); draw(); };
       $('#vf').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; vocabFilter = b.dataset.f; $$('#vf .chip').forEach(t => t.classList.toggle('on', t === b)); draw(); };
       let t; $('#vq').oninput = () => { clearTimeout(t); t = setTimeout(draw, 180); };
@@ -101,26 +107,30 @@
     const token = Symbol(); stage._t = token;
     try { await A.loadHW(); } catch (e) { stage.innerHTML = `<p class="bad">${esc(e.message)}</p>`; return; }
     let good = 0, total = 0;
-    for (const w of ws) {
-      for (const ch of [...w.h].filter(c => /[\u4e00-\u9fff]/.test(c))) {
-        if (stage._t !== token || !document.body.contains(stage)) return;
-        stage.innerHTML = `<div class="write-layout"><div id="hw"></div><div class="write-side"><div class="han big-word">${writeMode === 'memory' ? '？' : esc(w.h)}</div><div class="wc-py">${esc(w.p)}</div><div class="wc-mean">${esc(short(w.m))}</div>
-          <p class="muted small">${writeMode === 'memory' ? 'Tự viết chữ theo âm và nghĩa. Sai 3 nét sẽ có gợi ý.' : 'Xem nét → tô → tự viết.'}</p><button class="btn ghost sm" data-say="${esc(w.h)}">🔊 Nghe</button> <button class="btn ghost sm" id="wskip">Bỏ qua chữ này</button></div></div>`;
-        A.speak(w.h);
-        let res;
-        const skip = new Promise(r => stage.querySelector('#wskip').onclick = () => r({ ok: false, skipped: true }));
-        if (writeMode === 'memory') {
-          const HW = window.HanziWriter;
-          const el = stage.querySelector('#hw'); el.innerHTML = '<div class="hw-wrap"><svg class="hw-grid" viewBox="0 0 100 100"><path d="M0 0L100 100M100 0L0 100M50 0V100M0 50H100"/></svg><div class="hw"></div></div>';
-          const color = getComputedStyle(document.body).getPropertyValue('--ink').trim();
-          const wr = HW.create(el.querySelector('.hw'), ch, { width: 280, height: 280, padding: 10, showCharacter: false, showOutline: false, strokeColor: color, drawingColor: '#e0383e', drawingWidth: 22 });
-          res = await Promise.race([skip, new Promise(r => wr.quiz({ showHintAfterMisses: 3, onComplete: d => r({ ok: d.totalMistakes <= 2, mistakes: d.totalMistakes }) }))]);
-          if (!res.skipped) { wr.showCharacter(); await sleep(700); }
-        } else res = await Promise.race([skip, A.practiceChar(stage.querySelector('#hw'), ch, { size: 280 })]);
-        total++; if (res.ok) good++;
-        A.beep(res.ok); A.toast(res.skipped ? 'Đã bỏ qua.' : res.ok ? `✅ ${ch} đúng` : `❌ ${ch}: ${res.mistakes} lỗi nét`, 1500);
-        await sleep(600);
-      }
+    const items = ws.flatMap(w => [...w.h].filter(c => /[\u4e00-\u9fff]/.test(c)).map(ch => ({ w, ch })));
+    for (let i = 0; i < items.length; i++) {
+      const { w, ch } = items[i];
+      if (stage._t !== token || !document.body.contains(stage)) return;
+      const mem = writeMode === 'memory';
+      stage.innerHTML = `<div class="write-layout"><div id="hw"></div><div class="write-side"><div class="muted small">Chữ ${i + 1}/${items.length}</div><div class="han big-word">${mem ? '？' : esc(w.h)}</div><div class="wc-py">${esc(w.p)}</div><div class="wc-mean">${esc(short(w.m))}</div>
+        ${mem ? '' : '<div class="wc-sk" id="wdemo" title="Thứ tự nét, lặp lại mỗi 2 giây"></div>'}
+        <p class="muted small">${mem ? 'Tự viết chữ theo âm và nghĩa. Sai 3 nét sẽ có gợi ý.' : 'Xem nét → tô → tự viết. Hình nhỏ lặp lại thứ tự nét mỗi 2 giây.'}</p><button class="btn ghost sm" data-say="${esc(w.h)}">🔊 Nghe</button> <button class="btn ghost sm" id="wprev" ${i ? '' : 'disabled'}>◀ Chữ trước</button> <button class="btn ghost sm" id="wskip">Bỏ qua chữ này</button></div></div>`;
+      A.speak(w.h);
+      const demo = stage.querySelector('#wdemo'); if (demo) A.strokeShow(demo, ch, { size: 110 });
+      let res;
+      const skip = new Promise(r => { stage.querySelector('#wskip').onclick = () => r({ ok: false, skipped: true }); stage.querySelector('#wprev').onclick = () => r({ prev: true }); });
+      if (mem) {
+        const HW = window.HanziWriter;
+        const el = stage.querySelector('#hw'); el.innerHTML = '<div class="hw-wrap"><svg class="hw-grid" viewBox="0 0 100 100"><path d="M0 0L100 100M100 0L0 100M50 0V100M0 50H100"/></svg><div class="hw"></div></div>';
+        const color = getComputedStyle(document.body).getPropertyValue('--ink').trim();
+        const wr = HW.create(el.querySelector('.hw'), ch, { width: 280, height: 280, padding: 10, showCharacter: false, showOutline: false, strokeColor: color, drawingColor: '#e0383e', drawingWidth: 22 });
+        res = await Promise.race([skip, new Promise(r => wr.quiz({ showHintAfterMisses: 3, onComplete: d => r({ ok: d.totalMistakes <= 2, mistakes: d.totalMistakes }) }))]);
+        if (!res.skipped && !res.prev) { wr.showCharacter(); await sleep(700); }
+      } else res = await Promise.race([skip, A.practiceChar(stage.querySelector('#hw'), ch, { size: 280, onStage: s => { if (demo) demo.hidden = s === 'memory'; } })]);
+      if (res.prev) { i = Math.max(-1, i - 2); continue; }
+      total++; if (res.ok) good++;
+      A.beep(res.ok); A.toast(res.skipped ? 'Đã bỏ qua.' : res.ok ? `✅ ${ch} đúng` : `❌ ${ch}: ${res.mistakes} lỗi nét`, 1500);
+      await sleep(600);
     }
     if (stage._t === token) stage.innerHTML = `<h3>Xong! Đúng ${good}/${total} chữ.</h3><p class="muted">${good === total ? 'Tốt. Ngày mai viết lại không nhìn mẫu để chắc chắn.' : 'Chữ sai hãy viết thêm 5 lần ra giấy.'}</p>`;
   }
@@ -151,10 +161,10 @@
     let right = 0;
     for (const [s, opts, ans, vi] of g.q) {
       if (st._t !== token) return;
-      const ok = await new Promise(r => A.mcq(st, { prompt: `<div class="q-sent han">${esc(s).replace('___', '<u>　　</u>')}</div><p class="muted">${esc(vi)}</p>`, choices: opts.map((o, i) => ({ label: `<span class="han">${esc(o)}</span>`, ok: i === ans })), onDone: r }));
-      if (ok) right++; A.speak(s.replace('___', opts[ans]));
+      const ok = await new Promise(r => A.mcq(st, { say: s.replace('___', opts[ans]), prompt: A.grammarPeek(g) + `<div class="q-sent han">${esc(s).replace('___', '<u>　　</u>')}</div><p class="muted">${esc(vi)}</p>`, choices: opts.map((o, i) => ({ label: `<span class="han">${esc(o)}</span>`, ok: i === ans })), onDone: r }));
+      if (ok) right++;
     }
-    for (const [zh, py, vi] of g.ex) { if (st._t !== token) return; if (await A.orderSentence(c, { zh, py, vi })) right++; }
+    for (const [zh, py, vi] of g.ex) { if (st._t !== token) return; if (await A.orderSentence(c, { zh, py, vi }, st, g)) right++; }
     if (right === g.q.length + g.ex.length) { S.grammar[g.p] = true; save(); }
     if (st._t === token) st.innerHTML = `<h3>Kết quả: ${right}/${g.q.length + g.ex.length}</h3><p>${right === g.q.length + g.ex.length ? '✅ Nắm được mẫu này. Hãy tự đặt 2 câu và đọc to.' : '❌ Chưa chắc. Đọc lại công thức và làm lại.'}</p><button class="btn ghost" id="gagain">Làm lại</button>`;
     st.querySelector('#gagain')?.addEventListener('click', () => lesson(g));
