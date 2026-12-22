@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0a6cf0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Tiếng Trung">
 <meta name="referrer" content="no-referrer"><!-- giọng Google đọc tiếng Trung từ chối yêu cầu có kèm địa chỉ trang -->
 <title>Trợ lý tiếng Trung</title>
 <meta name="description" content="Trợ lý học tiếng Trung 50 phút mỗi ngày: từ vựng HSK 1–5, luyện nói với AI, chép chữ, ngữ pháp, phát âm.">
@@ -20,8 +24,8 @@
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://kietdes.github.io/HocTiengTrung/app/assets/og-image.png">
-<link rel="stylesheet" href="style.css?v=38">
-<link rel="stylesheet" href="companion/companion.css?v=38">
+<link rel="stylesheet" href="style.css?v=39">
+<link rel="stylesheet" href="companion/companion.css?v=39">
 </head>
 <body>
 <aside class="side">
@@ -32,23 +36,24 @@
     <a href="#ai" data-page="ai"><i>🤖</i><span>Trợ lý AI</span></a>
     <a href="#write" data-page="write"><i>✍️</i><span>Chép chữ</span></a>
     <a href="#grammar" data-page="grammar"><i>🧩</i><span>Ngữ pháp</span></a>
-    <a href="#sounds" data-page="sounds"><i>🔊</i><span>Phát âm</span></a>
-    <a href="#games" data-page="games"><i>🎮</i><span>Trò chơi</span></a>
-    <a href="#progress" data-page="progress"><i>📈</i><span>Tiến độ</span></a>
+    <a class="x" href="#sounds" data-page="sounds"><i>🔊</i><span>Phát âm</span></a>
+    <a class="x" href="#games" data-page="games"><i>🎮</i><span>Trò chơi</span></a>
+    <a class="x" href="#progress" data-page="progress"><i>📈</i><span>Tiến độ</span></a>
+    <button type="button" class="nav-more" id="nav-more" aria-expanded="false"><i>☰</i><span>Thêm</span></button>
   </nav>
   <div class="side-foot"><span class="streak" title="Chuỗi ngày học">🔥 <b id="streak">0</b></span><button class="icon" id="theme" title="Đổi sáng/tối">🌙</button><button class="icon" id="settings" title="Cài đặt">⚙️</button></div>
 </aside>
 <main id="view" tabindex="-1"></main>
-<script src="core.js?v=38"></script>
-<script src="session.js?v=38"></script>
-<script src="pages.js?v=38"></script>
-<script src="talk.js?v=38"></script>
-<script src="copy.js?v=38"></script>
-<script src="feedback.js?v=38"></script>
-<script src="companion/brain.js?v=38"></script>
-<script src="companion/voice.js?v=38"></script>
-<script src="companion/companion.js?v=38"></script>
-<script src="companion/progress.js?v=38"></script>
-<script src="companion/cloud.js?v=38"></script>
+<script src="core.js?v=39"></script>
+<script src="session.js?v=39"></script>
+<script src="pages.js?v=39"></script>
+<script src="talk.js?v=39"></script>
+<script src="copy.js?v=39"></script>
+<script src="feedback.js?v=39"></script>
+<script src="companion/brain.js?v=39"></script>
+<script src="companion/voice.js?v=39"></script>
+<script src="companion/companion.js?v=39"></script>
+<script src="companion/progress.js?v=39"></script>
+<script src="companion/cloud.js?v=39"></script>
 </body>
 </html>

@@ -91,7 +91,7 @@ body[data-theme=dark] .chart .bar path{fill:#3d6fb3}body[data-theme=dark] .chart
 @media (max-width:760px){
   .c-modes{grid-template-columns:1fr 1fr}
   .c-scen,.c-opts,.grid2{grid-template-columns:1fr}
-  .c-room{height:calc(100dvh - 140px)}
+  .c-room{height:calc(100dvh - var(--top) - var(--bot) - 24px)}
   .c-stage{grid-template-columns:auto 1fr auto;padding:10px 8px}
   .c-mid{min-width:0}
   .c-orb{width:74px;height:74px}

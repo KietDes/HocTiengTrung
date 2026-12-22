@@ -332,6 +332,9 @@
     App.session?.pause?.();
     name = pages[name] ? name : 'today'; current = name;
     $$('#nav a').forEach(a => a.classList.toggle('active', a.dataset.page === name));
+    // Điện thoại: mục phụ (Phát âm, Trò chơi, Tiến độ) nằm sau nút "Thêm".
+    $('.side')?.classList.toggle('more', false); $('#nav-more')?.setAttribute('aria-expanded', 'false');
+    $('#nav-more')?.classList.toggle('active', !!$(`#nav a.x[data-page="${name}"]`));
     const view = $('#view'); view.innerHTML = '<p class="muted pad">Đang tải…</p>';
     await D.ready.catch(e => { view.innerHTML = `<div class="card pad"><h2>Không tải được dữ liệu</h2><p>${esc(e.message)}. Hãy mở trang qua web (GitHub Pages) hoặc chạy <code>python -m http.server</code> trong thư mục dự án.</p></div>`; throw e; });
     document.title = (pages[name].title || '') + ' · Trợ lý tiếng Trung';
@@ -352,6 +355,8 @@
     applyTheme();
     $('#theme').onclick = () => { S.theme = S.theme === 'dark' ? 'light' : 'dark'; save(); applyTheme(); };
     $('#settings').onclick = () => App.openSettings?.();
+    $('#nav-more')?.addEventListener('click', e => { const on = $('.side').classList.toggle('more'); e.currentTarget.setAttribute('aria-expanded', on); });
+    document.addEventListener('click', e => { if (!e.target.closest('.side')) $('.side')?.classList.toggle('more', false); });
     const upd = () => { $('#streak').textContent = streakAlive(); };
     upd(); setInterval(upd, 60000);
     // Trình duyệt chặn âm thanh đến lần chạm đầu tiên; mở khóa sớm.
