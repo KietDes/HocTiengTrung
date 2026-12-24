@@ -31,7 +31,7 @@
   const strip = () => { const d = JSON.parse(localStorage.tlt2 || '{}'); if (d.ai) d.ai = { ...d.ai, key: d.ai.provider === 'cloud' ? 'cloud' : '', backup: undefined }; return d; };
   let lastSent = '', busy = false, pulled = false;
   async function push(force) {
-    if (!user || busy || !pulled) return; const raw = localStorage.tlt2 || ''; if (!force && raw === lastSent) return;
+    if (!user || busy || !pulled || window.App?.sync?.on) return; /* đã bật đồng bộ GitHub: đường Supabase cũ đứng yên, không gộp chồng lên nhau */ const raw = localStorage.tlt2 || ''; if (!force && raw === lastSent) return;
     busy = true;
     try {
       const now = new Date().toISOString();
@@ -40,7 +40,7 @@
     } catch (e) { setBadge('err', e.message); } finally { busy = false; }
   }
   async function pull() {
-    if (!user) return;
+    if (!user || window.App?.sync?.on) return;
     const { data, error } = await sb.from('learner_state').select('data,updated_at').eq('user_id', user.id).maybeSingle();
     if (error) { setBadge('err', error.message); return A.toast('Đồng bộ lỗi: ' + esc(error.message)); }
     const first = !pulled; pulled = true;

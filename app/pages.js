@@ -43,12 +43,16 @@
       const row = w => { const st = A.status(w.id); return `<button class="vrow" data-id="${w.id}"><span class="han">${esc(w.h)}</span><span class="py">${esc(w.p)}</span><span class="vm">${esc(short(w.m))}</span><i class="dot ${ST[st][1]}" title="${ST[st][0]}"></i>${S.hard.includes(w.id) ? '<b class="star">★</b>' : ''}</button>`; };
       const ok = w => vocabFilter === 'all' || (vocabFilter === 'hard' ? S.hard.includes(w.id) : A.status(w.id) === vocabFilter);
       const draw = () => {
+        if (!$('#vq')) return; /* đã sang trang khác trước khi lệnh tìm (trễ một nhịp) kịp chạy */
         const q = $('#vq').value.trim();
         if (q) {
           const qp = A.plain(q), ql = q.toLowerCase();
+          /* Gõ nghĩa tiếng Việt KHÔNG DẤU (hoc, cam on) cũng tìm được: trên điện thoại hay gõ không dấu. Xếp sau các kết quả khớp có dấu / pinyin. */
+          const bare = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd'), asc = /^[a-z ]+$/.test(ql) && ql.length > 1;
           const hits = D.words.map(w => {
             const senses = (w.m + ' · ' + w.mx).toLowerCase().split(/[·;,]/).map(s => s.trim());
-            const r = w.h === q ? 0 : A.plain(w.p) === qp ? 1 : senses.includes(ql) ? 2 : w.h.includes(q) ? 3 : A.plain(w.p).startsWith(qp) && qp.length > 1 ? 4 : senses.some(s => s.includes(ql)) && ql.length > 1 ? 5 : 9;
+            let r = w.h === q ? 0 : A.plain(w.p) === qp ? 1 : senses.includes(ql) ? 2 : w.h.includes(q) ? 3 : A.plain(w.p).startsWith(qp) && qp.length > 1 ? 4 : senses.some(s => s.includes(ql)) && ql.length > 1 ? 5 : 9;
+            if (r === 9 && asc) { const bs = senses.map(bare); r = bs.includes(ql) ? 6 : ql.length > 2 && bs.some(s => (' ' + s + ' ').includes(' ' + ql + ' ')) ? 7 : 9; }
             return [r, w];
           }).filter(x => x[0] < 9).sort((a, b) => a[0] - b[0] || a[1].lv - b[1].lv).slice(0, 60);
           list.innerHTML = hits.length ? `<p class="muted small">${hits.length} kết quả trên mọi cấp</p><div class="vgrid">${hits.map(([, w]) => row(w)).join('')}</div>` : '<p class="muted">Không tìm thấy. Thử từ ngắn hơn.</p>';
@@ -128,6 +132,7 @@
         if (!res.skipped && !res.prev) { wr.showCharacter(); await sleep(700); }
       } else res = await Promise.race([skip, A.practiceChar(stage.querySelector('#hw'), ch, { size: 280, onStage: s => { if (demo) demo.hidden = s === 'memory'; } })]);
       if (res.prev) { i = Math.max(-1, i - 2); continue; }
+      if (res.noData) { A.toast(`Chưa tải được nét của chữ ${ch} (mạng yếu hoặc chữ hiếm). Bỏ qua, không tính điểm.`, 2400); await sleep(600); continue; }
       total++; if (res.ok) good++;
       A.beep(res.ok); A.toast(res.skipped ? 'Đã bỏ qua.' : res.ok ? `✅ ${ch} đúng` : `❌ ${ch}: ${res.mistakes} lỗi nét`, 1500);
       await sleep(600);
@@ -268,7 +273,7 @@
       };
       rc.onclick = e => {
         const b = e.target.closest('[data-id]'); if (!b || !target) return;
-        if (+b.dataset.id === target.w.id) { combo++; score += 10 + 5 * Math.min(combo, 6); target.dead = true; target.el.classList.add('pop'); A.speak(target.w.h, 1.1); setTimeout(() => target?.el?.remove?.(), 0); speed += 0.012; A.beep(true); }
+        if (+b.dataset.id === target.w.id) { combo++; score += 10 + 5 * Math.min(combo, 6); const hit = target; hit.dead = true; hit.el.classList.add('pop'); A.speak(hit.w.h, 1.1); setTimeout(() => hit.el.remove(), 260); /* giữ đúng chữ vừa trả lời (trước đây xóa nhầm chữ kế tiếp) */ speed += 0.012; A.beep(true); }
         else { combo = 0; lives--; A.beep(false); b.classList.add('wrong'); }
         target = null; hud(); answers();
       };
@@ -337,7 +342,8 @@
       <h3>Dữ liệu & sao lưu</h3><p class="muted small">Tiến độ lưu trong trình duyệt này, có bản sao tự động mỗi ngày (giữ 14 ngày). Muốn điện thoại và máy tính luôn giống nhau: bật <b>☁️ Đồng bộ GitHub</b> ở đầu trang này. Lưu ý iPhone: Safari và biểu tượng ngoài màn hình chính là hai kho dữ liệu riêng, bật đồng bộ ở cả hai là chúng giống nhau.</p>
       <div class="row"><button class="btn ghost" id="st-lock">🔒 Khóa app (hỏi lại mã 4 số)</button></div>
       <div class="row"><button class="btn ghost" id="st-export">⬇ Xuất tiến độ</button><label class="btn ghost">⬆ Nhập tiến độ (gộp)<input type="file" id="st-import" accept=".json" hidden></label><button class="btn danger" id="st-reset">Xóa toàn bộ tiến độ</button></div>
-      <details><summary>🗂 Bản sao lưu tự động</summary><div class="bk-list" id="st-bk"><span class="muted small">Đang đọc…</span></div></details>`);
+      <details><summary>🗂 Bản sao lưu tự động</summary><div class="bk-list" id="st-bk"><span class="muted small">Đang đọc…</span></div></details>
+      <div class="row small muted" id="st-ver"><span>Phiên bản app: <b>v${A.update?.version || '?'}</b></span><button class="btn ghost sm" id="st-upd">🔄 Kiểm tra bản mới</button></div>`);
     A.backups.list().then(L => { const el = box.querySelector('#st-bk'); if (!el) return; el.innerHTML = L.length ? L.map(b => `<div class="row small"><span>📅 ${b.day} · ${b.words} từ · ${b.lessons} buổi</span><button class="btn ghost sm" data-bk="${b.day}">Khôi phục</button></div>`).join('') : '<span class="muted small">Chưa có bản sao nào (app tự chụp sau vài giây sử dụng).</span>'; el.querySelectorAll('[data-bk]').forEach(b => b.onclick = async () => { if (!confirm(`Khôi phục tiến độ về ngày ${b.dataset.bk}? Tiến độ hiện tại sẽ được thay thế.`)) return; try { await A.backups.restore(b.dataset.bk); } catch (e) { A.toast('❌ ' + esc(e.message)); } }); });
     box.querySelector('#st-level').onchange = e => { S.level = +e.target.value; save(); A.go(A.page); };
     box.querySelector('#st-voice').onchange = e => { S.voice = e.target.value; save(); A.speak('你好，很高兴认识你。'); };
@@ -347,13 +353,16 @@
     box.querySelector('#st-hook-test').onclick = () => { box.querySelector('#st-hook').dispatchEvent(new Event('change')); if (!S.mailHook) return; A.syncMail(true); box.querySelector('#st-hook-msg').innerHTML = '<span class="good">Đã gửi tiến độ. Trong Apps Script chạy hàm <b>sendReminder</b> để xem mail mẫu.</span>'; };
     A.aiPanel(box.querySelector('#st-ai'));
     box.querySelector('#st-export').onclick = () => { const a = document.createElement('a'); const data = { ...S, ai: { ...S.ai, key: '', backup: undefined } }; /* không bao giờ xuất khóa AI ra file */ a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' })); a.download = `tien-do-tieng-trung-${A.dateKey()}.json`; a.click(); };
+    box.querySelector('#st-upd').onclick = async e => { const t = e.currentTarget; t.disabled = true; t.textContent = 'Đang kiểm tra…'; const has = await A.update?.check(); if (has) return A.update.apply(); t.disabled = false; t.textContent = navigator.onLine ? '✅ Đang là bản mới nhất' : '📴 Chưa có mạng'; };
     box.querySelector('#st-lock').onclick = () => { if (confirm('Khóa app trên máy này? Lần mở tới phải nhập mã 4 số.')) window.AppLock?.lock(); };
     box.querySelector('#st-import').onchange = async e => {
       try {
         const d = JSON.parse(await e.target.files[0].text()); if (!(d.v >= 2) || !d.words) throw Error('File không đúng định dạng.');
         A.migrateDoc(d);
-        const merged = A.learned().length ? A.mergeState(S, d) : d; // đã có tiến độ → gộp (không mất bên nào)
-        merged.ai = S.ai; A.replaceAll(merged, A.learned().length ? 'merge' : '');
+        /* "Máy này đã có gì chưa" phải xét dữ liệu THÔ: A.learned() rỗng khi kho từ chưa tải xong, lúc đó nhập tệp sẽ THAY mất tiến độ đang có. */
+        const has = Object.keys(S.words || {}).length || (S.history || []).length || (S.feedback || []).length || (S.notebook || []).length || (S.copies || []).length || (S.ownLessons || []).length;
+        const merged = has ? A.mergeState(S, d) : d; // đã có tiến độ → gộp (không mất bên nào)
+        merged.ai = S.ai; A.replaceAll(merged, has ? 'merge' : '');
       }
       catch (err) { A.toast('❌ ' + esc(err.message)); }
     };

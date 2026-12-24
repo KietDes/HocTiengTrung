@@ -145,7 +145,7 @@ Trả lời CHỈ bằng: EXPLAIN: <1–2 câu tiếng Việt: lỗi quan trọn
     const snd = Object.entries(m.sounds).sort((a, b) => b[1] - a[1]).slice(0, 4).map(x => x[0]).join(', ');
     return `# NGƯỜI HỌC (bộ nhớ dài hạn — dùng tự nhiên, đừng đọc lại nguyên văn)
 - Tên: ${p.name}. Người Việt Nam. Nghề: ${p.job || 'chưa rõ'}. Mục tiêu: ${p.goals || 'giao tiếp'}.${p.interests ? ` Sở thích: ${p.interests}.` : ''}
-- Đang học HSK ${S.level}; trình độ nói ước lượng HSK ${m.levelEst.toFixed(1)}; độ khó hiện tại ${m.diff}/5.
+- Đang học HSK ${S.level}; trình độ nói ước lượng HSK ${m.levelEst.toFixed(1)}; độ khó hiện tại ${Math.round(m.diff)}/5.
 ${learning.length ? `- Từ đang học (hãy tái sử dụng): ${learning.join('、')}\n` : ''}${errs ? `- Lỗi hay gặp:\n${errs}\n` : ''}${weak ? `- Kỹ năng yếu: ${weak}\n` : ''}${snd ? `- Âm hay sai: ${snd}\n` : ''}${m.notes.length ? `- Điều đã biết về người học: ${m.notes.slice(-10).join('; ')}\n` : ''}${sess ? `- Các buổi gần đây:\n${sess}\n` : ''}`;
   }
 
@@ -244,12 +244,19 @@ ${meta.extra || ''}
 BẢN GHI:
 ${transcript.slice(-7000)}`;
       try {
-        const txt = await A.askStream([{ role: 'user', content: user }], null, { sys: REPORT_SYS, max: 1400, temp: 0.2, timeout: 40000 });
+        const txt = await A.askStream([{ role: 'user', content: user }], null, { sys: REPORT_SYS, max: 1400, temp: 0.2, timeout: 40000, whole: true });
         r = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
       } catch (e) { err = e.message; }
     }
     r ||= { scores: {}, summary: '', strengths: [], errors: [], natural: [], words: [], memory: [], next: null, level: 0 };
-    r.scores ||= {};
+    if (!r.scores || typeof r.scores !== 'object') r.scores = {};
+    for (const k of ['strengths', 'errors', 'natural', 'words', 'memory']) if (!Array.isArray(r[k])) r[k] = []; /* AI bỏ sót một mục thì báo cáo vẫn phải ra */
+    r.summary = typeof r.summary === 'string' ? r.summary : '';
+    /* AI đôi khi trả phần tử rỗng / sai kiểu trong danh sách: lọc đi, không để một phần tử hỏng làm mất cả bản nhận xét. */
+    const isO = x => x && typeof x === 'object', isS = x => typeof x === 'string' && x.trim();
+    r.errors = r.errors.filter(e => isO(e) && isS(e.right)); r.natural = r.natural.filter(isO); r.words = r.words.filter(w => isO(w) && isS(w.h));
+    r.strengths = r.strengths.filter(isS); r.memory = r.memory.filter(isS);
+    r.level = [1, -1].includes(+r.level) ? +r.level : 0; if (!isO(r.next)) r.next = null;
     // Kết hợp điểm AI với số đo thật của ứng dụng.
     for (const k of Object.keys(SKILLS)) {
       const a = Number.isFinite(+r.scores[k]) ? Math.max(0, Math.min(100, +r.scores[k])) : null, l = loc[k] ?? null;
@@ -257,7 +264,7 @@ ${transcript.slice(-7000)}`;
     }
     // Lỗi gom từ LOG trong lúc nói chuyện
     for (const lg of mt.logs) if (lg[2] && !r.errors.some(e => norm(e.right) === norm(lg[2]))) r.errors.push({ type: lg[0], wrong: lg[1], right: lg[2], why: '' });
-    if (!r.summary) r.summary = err ? `Không tạo được nhận xét AI (${err.slice(0, 80)}). Điểm dưới đây do ứng dụng đo.` : 'Điểm dưới đây do ứng dụng đo (chưa bật AI).';
+    if (!r.summary) r.summary = err ? `Lần này AI chưa viết được nhận xét (${/JSON|Unexpected|token/i.test(err) ? 'AI trả lời dở dang' : err.slice(0, 80)}). Điểm dưới đây do ứng dụng đo, vẫn đúng với buổi vừa rồi.` : 'Điểm dưới đây do ứng dụng đo (chưa bật AI).';
     r.err = err;
     applyReport(mode, mt, meta, r);
     return r;

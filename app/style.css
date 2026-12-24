@@ -512,3 +512,6 @@ html.locked,html.locked body{overflow:hidden}
 @media (max-width:760px){#gh-sync{display:none}#settings{position:relative}
   body[data-sync=ok] #settings::after,body[data-sync=busy] #settings::after,body[data-sync=err] #settings::after{content:"";position:absolute;right:2px;top:2px;width:10px;height:10px;border-radius:50%;background:var(--good);border:2px solid var(--paper)}
   body[data-sync=err] #settings::after{background:var(--bad)}}
+
+/* Dải báo có bản mới (update.js): nằm trên cùng, không che thanh dưới và bong bóng 💬 */
+#upd-bar{position:fixed;top:calc(8px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:120;max-width:92vw;padding:10px 16px;border:0;border-radius:999px;background:#0a6cf0;color:#fff;font:inherit;font-size:15px;box-shadow:0 8px 24px rgba(10,108,240,.35);cursor:pointer;white-space:nowrap}

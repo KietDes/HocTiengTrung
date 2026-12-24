@@ -74,22 +74,25 @@
     box.innerHTML = `<div class="hw-wrap"><svg class="hw-grid" viewBox="0 0 100 100"><path d="M0 0L100 100M100 0L0 100M50 0V100M0 50H100" /></svg><div class="hw"></div></div>`;
     const el = box.querySelector('.hw');
     const color = getComputedStyle(document.body).getPropertyValue('--ink').trim() || '#111';
-    const w = HW.create(el, ch, { width: size, height: size, padding: 10, strokeColor: color, radicalColor: '#0a6cf0', outlineColor: '#c9d6ea', drawingColor: '#e0383e', showCharacter: false, showOutline: true, strokeAnimationSpeed: 1.2, delayBetweenStrokes: 120, drawingWidth: 22 });
+    /* Mỗi chữ tải nét riêng từ mạng. Tải hỏng thì Hanzi Writer im lặng, bài treo ở khung trống → báo về để bỏ qua không trừ điểm. */
+    let bad; const failed = new Promise(r => bad = () => r({ noData: true })), NO = { noData: true, ok: false, mistakes: 0 };
+    const w = HW.create(el, ch, { width: size, height: size, padding: 10, strokeColor: color, radicalColor: '#0a6cf0', outlineColor: '#c9d6ea', drawingColor: '#e0383e', showCharacter: false, showOutline: true, strokeAnimationSpeed: 1.2, delayBetweenStrokes: 120, drawingWidth: 22, onLoadCharDataError: bad });
+    const quiz = n => Promise.race([failed, new Promise(r => w.quiz({ showHintAfterMisses: n, onComplete: d => r(d) }))]);
     const stage = s => onStage?.(s, w);
     // recall: tự viết từ trí nhớ trước (có gợi ý sau 3 lần sai nét). Viết ra được → xong; không ra → học lại đủ 3 bước.
     if (recall) {
       stage('memory'); w.hideOutline(); w.hideCharacter();
-      const r1 = await new Promise(r => w.quiz({ showHintAfterMisses: 3, onComplete: d => r(d) }));
+      const r1 = await quiz(3); if (r1.noData) return NO;
       w.showOutline();
       if ((r1.totalMistakes || 0) <= 2) return { mistakes: r1.totalMistakes || 0, ok: true, writer: w, recalled: true };
       w.hideCharacter();
     }
-    stage('watch'); await w.animateCharacter().catch(() => { });
+    stage('watch'); if ((await Promise.race([failed, w.animateCharacter().catch(() => { })]))?.noData) return NO;
     let total = 0;
     stage('trace');
-    await new Promise(r => w.quiz({ showHintAfterMisses: 2, onComplete: d => { total += 0; r(d); } }));
+    if ((await quiz(2)).noData) return NO;
     stage('memory'); w.hideOutline(); w.hideCharacter();
-    const res = await new Promise(r => w.quiz({ showHintAfterMisses: 3, onComplete: d => r(d) }));
+    const res = await quiz(3); if (res.noData) return NO;
     total = res.totalMistakes || 0;
     w.showOutline();
     return { mistakes: total, ok: total <= 2, writer: w };
@@ -172,7 +175,7 @@
       const weak = STEPS.map((s, i) => i).filter(i => left[i] && STEPS[i].key !== 'exit' && (prev.parts?.[STEPS[i].key] ?? 100) < PASS);
       if (weak.length) weak.forEach(i => left[i] += Math.round(pool / weak.length)); else left[ix('new')] += pool;
     }
-    return { v: 3, date: A.dateKey(), level: L, day: d, ids, ...(own ? { own: { title: own.title, sents: own.sents || [] } } : {}), route: route.key, retry, step: 0, left: left.map(Math.round), base: left.map(Math.round), spent: 0, sc: {}, miss: [], skip: [], acc: [], said: 0, exit: null, started: Date.now() };
+    return { v: 3, date: A.dateKey(), level: L, day: d, ids, ...(own ? { own: { title: own.title, sents: own.sents || [] } } : {}), route: route.key, retry, step: Math.max(0, left.findIndex(v => v > 0)), left: left.map(Math.round), base: left.map(Math.round), spent: 0, sc: {}, miss: [], skip: [], acc: [], said: 0, exit: null, started: Date.now() };
   }
   const words = () => ses.ids.map(id => D.byId[id]).filter(Boolean);
   const totalLeft = () => ses.left.reduce((a, b) => a + b, 0);
@@ -190,9 +193,9 @@
     clearInterval(timer);
     timer = setInterval(() => {
       if (!ses || !A.session.running || document.hidden || $('.paused')) return;
-      if (ses.left[ses.step] > 0) { ses.left[ses.step]--; ses.spent++; }
+      if (ses.left[ses.step] > 0) { ses.left[ses.step]--; ses.spent++; if (ses.spent % 5 === 0) save(); } /* hết giờ rồi thì không lưu mỗi giây nữa */
       if (ses.left[ses.step] <= 0 && ctx && !ctx.timeUp) { ctx.timeUp = true; $('#step-clock')?.classList.add('over'); if (STEPS[ses.step].key !== 'exit') A.toast('⏰ Hết giờ phần này. Làm nốt câu đang làm rồi sang phần sau.'); }
-      drawClock(); if (ses.spent % 5 === 0) save();
+      drawClock();
     }, 1000);
   }
   function drawClock() {
@@ -203,7 +206,10 @@
 
   A.session = {
     running: false,
-    pause() { if (this.running) { this.running = false; save(); } },
+    /* Rời buổi học (sang trang khác): DỪNG HẲN phần đang chạy, nếu không máy vẫn đọc tiếp ở trang mới. Khi "Học tiếp" phần đó được dựng lại. */
+    pause() { if (this.running) { this.running = false; if (ctx) ctx.dead = true; clearInterval(timer); save(); } },
+    /** Đang ở giữa một buổi (kể cả màn hình nghỉ giữa hai phần, màn hình báo cáo): đồng bộ / cập nhật không được vẽ lại trang. */
+    get busy() { return this.running || !!document.querySelector('#view .transition, #view .report, #view .ses'); },
     where() { return ses ? `${ses.own ? 'Bài của tôi «' + ses.own.title + '»' : `Buổi học HSK ${ses.level} ngày ${ses.day}`} (${routeOf(ses).name}) › ${STEPS[ses.step].name}` : ''; },
     /** Bắt đầu buổi học từ tài liệu của người học. */
     startOwn(own) { S.active = newSession(own); save(); ses = S.active; A.closeModal(); renderSession($('#view')); },
@@ -254,10 +260,11 @@
     A.wordModal(list.at(-1), list);
   }
   function pauseOverlay() {
+    let shP = false; { const b = $('#sh-pause'); if (b && !/Tiếp tục/.test(b.textContent)) { b.click(); shP = true; } } /* Shadowing: chuyển sang "đang dừng" đúng cách, không để nó tính là đã nghe xong một lượt */
     A.stopSpeak(); A.stopListen();
     const o = document.createElement('div'); o.className = 'paused';
     o.innerHTML = `<div class="card pad center"><h2>⏸ Đang tạm dừng</h2><p>Đồng hồ đã dừng. Nghỉ ngắn thôi rồi quay lại nhé.</p><button class="btn big" id="pz-go">▶ Học tiếp</button><p class="small"><button class="link" id="pz-quit">✕ Chọn nhầm bài? Thoát buổi này (không tính điểm)</button></p></div>`;
-    o.querySelector('#pz-go').onclick = () => o.remove();
+    o.querySelector('#pz-go').onclick = () => { o.remove(); if (shP) { const b = $('#sh-pause'); if (b && /Tiếp tục/.test(b.textContent)) b.click(); } }; /* một lần chạm là học tiếp, không phải bấm thêm ▶ trong thẻ Shadowing */
     o.querySelector('#pz-quit').onclick = quitSession;
     document.body.appendChild(o);
   }
@@ -328,7 +335,7 @@
       const queue = A.due().filter(id => !ses.ids.includes(id)), gq = dueGrammar();
       c.el.innerHTML = `<p class="muted" id="rv-info"></p><div id="q"></div>`;
       const info = c.el.querySelector('#rv-info'), q = c.el.querySelector('#q');
-      const graded = new Set(), relearn = new Map();
+      const graded = new Set(), relearn = new Map(), later = [];
       let n = 0;
       while (!c.dead && !c.timeUp) {
         const others = A.learned().filter(x => !ses.ids.includes(x));
@@ -338,21 +345,23 @@
           const ok = await grammarQ(q, g); if (c.dead) return;
           score(ok); rateGram(g, ok ? 3 : 1); n++; continue;
         }
-        let id = queue.shift(); const extra = id == null;
+        /* Từ vừa sai gặp lại ĐÚNG sau 3 câu rồi 9 câu (trước đây hàng chờ ngắn thì bị hỏi lại ngay câu kế, khi đáp án còn trên màn hình). */
+        const li = later.findIndex(x => x.at <= n); let again = li >= 0;
+        let id = again ? later.splice(li, 1)[0].id : queue.shift(), extra = id == null;
         if (extra) {
-          if (!others.length) break;
-          const weak = others.filter(x => S.hard.includes(x) || (S.words[x].box ?? 0) <= 2);
-          id = pick(weak.length && Math.random() < 0.7 ? weak : others);
+          const free = others.filter(x => !later.some(l => l.id === x));
+          if (!free.length) { if (!later.length) break; id = later.shift().id; extra = false; again = true; }
+          else { const weak = free.filter(x => S.hard.includes(x) || (S.words[x].box ?? 0) <= 2); id = pick(weak.length && Math.random() < 0.7 ? weak : free); }
         }
         const w = D.byId[id]; if (!w) continue;
-        info.textContent = queue.length ? `Còn ${queue.length} từ đến hạn ôn hôm nay.` : extra ? 'Đã ôn hết từ đến hạn. Luyện thêm các từ yếu cho đến hết giờ.' : 'Gặp lại từ vừa sai.';
+        info.textContent = again ? 'Gặp lại từ vừa sai.' : queue.length ? `Còn ${queue.length} từ đến hạn ôn hôm nay.` : extra ? 'Đã ôn hết từ đến hạn. Luyện thêm các từ yếu cho đến hết giờ.' : 'Từ đến hạn ôn cuối cùng của hôm nay.';
         const ok = await ask(q, wordQ(w, adapt(route.review[n++ % route.review.length])));
         if (c.dead) return;
         c.seen = [...new Set([...(c.seen || []), id])]; // chỉ từ đã trả lời xong mới hiện ở "Xem lại bài"
         score(ok);
         if (!graded.has(id)) { graded.add(id); if (!extra || !ok) A.grade(id, ok, { ms: A.lastMs }); }
         // Sai: gặp lại sau 3 câu, rồi sau ~9 câu.
-        if (!ok) { miss(id); const k = relearn.get(id) || 0; if (k < 2) { relearn.set(id, k + 1); queue.splice(Math.min(queue.length, k ? 9 : 3), 0, id); } }
+        if (!ok) { miss(id); const k = relearn.get(id) || 0; if (k < 2) { relearn.set(id, k + 1); later.push({ id, at: n + (k ? 9 : 3) }); } }
       }
     },
 
@@ -361,8 +370,8 @@
       if (lesson) {
         c.el.innerHTML = `<h3>${lesson.t}</h3><p class="tip">${lesson.tip}</p><div class="sound-grid">${lesson.items.map(([p, h]) => `<button class="sound" data-say="${h}" data-rate="0.7"><b>${p}</b><span class="han">${h}</span></button>`).join('')}</div>
           <div class="row"><button class="btn ghost" id="play-all">▶ Nghe lần lượt cả bảng</button><button class="btn" id="drill">Đã nghe kỹ, kiểm tra tai ▶</button></div><p class="muted small">Bấm từng ô, nghe và đọc to theo 2 lần.</p>`;
-        c.el.querySelector('#play-all').onclick = async () => { for (const [, h] of lesson.items) { if (c.dead) return; await A.speak(h, 0.7); await sleep(350); } };
-        await new Promise(r => { c.el.querySelector('#drill').onclick = r; const t = setInterval(() => { if (c.dead || c.timeUp || ses.left[ses.step] <= 120) { clearInterval(t); r(); } }, 1000); });
+        c.el.querySelector('#play-all').onclick = async () => { for (const [, h] of lesson.items) { if (c.dead || $('.paused')) return; await A.speak(h, 0.7); await sleep(350); } };
+        await new Promise(r => { c.el.querySelector('#drill').onclick = r; const t = setInterval(() => { if (c.dead || c.timeUp || !ses || ses.left[ses.step] <= 120) { clearInterval(t); r(); } }, 1000); });
         while (!c.dead && !c.timeUp) {
           const [p, h] = pick(lesson.items);
           const opts = shuffle([[p, h], ...shuffle(lesson.items.filter(x => x[0] !== p)).slice(0, 3)]);
@@ -404,7 +413,7 @@
           c.el.innerHTML = card(w, k) + `<div class="row end"><button class="btn ghost" id="pv" ${k ? '' : 'disabled'}>◀ Từ trước</button><span class="muted small grow">Đọc to từ và câu ví dụ 2 lần rồi mới bấm tiếp.</span><button class="btn" id="nx">Tiếp ▶</button></div>`;
           A.strokeShow(c.el.querySelector('.wc-sk'), w.h);
           // Chỉ đọc câu ví dụ nếu vẫn đang ở đúng thẻ này (bấm Tiếp nhanh thì không đọc câu của thẻ cũ).
-          (async () => { await sleep(200); if (c.dead || me !== shown) return; await A.speak(w.h); await sleep(400); if (!c.dead && me === shown && w.e) await A.speak(w.e); })(); /* thẻ mới hiện 0,2 giây rồi mới đọc */
+          (async () => { await sleep(200); if (c.dead || me !== shown) return; await A.speak(w.h); await sleep(400); if (!c.dead && !$('.paused') && me === shown && w.e) await A.speak(w.e); })(); /* thẻ mới hiện 0,2 giây rồi mới đọc */
           const step = await new Promise(r => { c.el.querySelector('#nx').onclick = () => r(1); c.el.querySelector('#pv').onclick = () => r(-1); });
           if (c.dead) return;
           if (!S.words[w.id]) { S.words[w.id] = { box: 0, due: A.dayNum(), ok: 0, bad: 0 }; save(); }
@@ -417,7 +426,7 @@
           const ok = await ask(c.el, wordQ(w, n ? 'h2m' : route.quiz[qi++ % route.quiz.length]));
           if (c.dead) return;
           if (!n) { score(ok); A.grade(w.id, ok, { ms: A.lastMs }); }
-          if (!ok) { miss(w.id); if (n < 2) qs.splice(Math.min(qs.length, 2), 0, w); }
+          if (!ok) { miss(w.id); if (n < 2) { if (!qs.length) { const f = group.filter(x => x !== w); if (f.length) qs.push(pick(f)); } /* chen một từ khác vào giữa, không hỏi lại ngay */ qs.splice(Math.min(qs.length, 2), 0, w); } }
         }
       }
       // Còn giờ: xoay vòng kiểm tra, ưu tiên từ vừa sai.
@@ -446,7 +455,7 @@
       }
       // Còn giờ: câu mẫu ngữ pháp + câu ví dụ của từ hôm nay. Dạng bài theo lộ trình: xếp câu / nghe rồi xếp / điền từ.
       const today = words().map(w => w.h);
-      const sents = [...(g ? g.ex.map(([zh, py, vi]) => ({ zh, py, vi })) : []), ...(ses.own?.sents || []), ...words().filter(w => w.e).map(w => ({ zh: w.e, py: w.ep, vi: w.ev || 'EN: ' + w.ee }))];
+      const sents = [...(g ? g.ex.map(([zh, py, vi]) => ({ zh, py, vi })) : []), ...(ses.own?.sents || []), ...words().filter(w => w.e).map(w => ({ zh: w.e, py: w.ep, vi: w.ev || 'EN: ' + w.ee }))].filter(x => A.segment(x.zh).length >= 2); /* câu chỉ có một cụm thì không xếp được: bỏ (nếu không vòng lặp chạy vô tận, treo máy) */
       let k = 0;
       while (!c.dead && !c.timeUp && sents.length) {
         const s = sents[k % sents.length];
@@ -485,6 +494,7 @@
         const skip = new Promise(r => { c.el.querySelector('#wskip').onclick = () => r({ ok: false, mistakes: 9, skipped: true }); c.el.querySelector('#wprev').onclick = () => r({ prev: true }); });
         const res = await Promise.race([skip, A.practiceChar(c.el.querySelector('#hw'), ch, { recall, size: Math.min(300, innerWidth - 60), onStage: s => { demo.hidden = s === 'memory'; if (s !== 'memory') { const ww = c.el.querySelector('#wword'); if (ww) ww.textContent = w?.h || ch; } c.el.querySelectorAll('.stages li').forEach(li => li.classList.toggle('on', li.dataset.s === s)); } })]);
         if (c.dead) return;
+        if (res.noData) { A.toast(`Chưa tải được nét của chữ ${ch} (mạng yếu hoặc chữ hiếm). Bỏ qua chữ này, không trừ điểm.`, 2600); chars.splice(i % chars.length, 1); continue; }
         if (res.prev) { i = Math.max(0, i - 1); continue; }
         if (res.skipped) { score(false); if (w) miss(w.id); i++; continue; }
         const ww = c.el.querySelector('#wword'); if (ww) ww.textContent = w?.h || ch;
@@ -589,11 +599,14 @@
       const stopped = new Promise(r => mr.onstop = r);
       mr.start(); btn.textContent = '⏺ Đang ghi… nói xong chạm để dừng'; btn.classList.add('rec');
       const t = setTimeout(() => mr.state === 'recording' && mr.stop(), Math.min(15000, 3000 + [...s.zh].length * 700));
+      const gone = setInterval(() => { if (!btn.isConnected && mr.state === 'recording') mr.stop(); }, 300); /* đã sang câu khác / thoát: dừng ghi ngay */
       btn.onclick = () => mr.state === 'recording' && mr.stop();
-      await stopped; clearTimeout(t); st.getTracks().forEach(x => x.stop()); btn.classList.remove('rec');
+      await stopped; clearTimeout(t); clearInterval(gone); st.getTracks().forEach(x => x.stop()); btn.classList.remove('rec');
+      if (!btn.isConnected) return; /* không phát lại đè lên câu mới */
       const url = URL.createObjectURL(new Blob(chunks, { type: mr.mimeType || 'audio/webm' }));
       btn.textContent = '▶ Giọng bạn…';
       await new Promise(r => { const a = new Audio(url); a.onended = a.onerror = r; a.play().catch(r); });
+      if (!btn.isConnected) { URL.revokeObjectURL(url); return; }
       btn.textContent = '▶ Giọng mẫu…'; await sleep(300); await A.speak(s.zh);
       URL.revokeObjectURL(url); A.act(1);
     } catch { A.toast('Không ghi âm được (micro bị chặn hoặc không có).'); }
@@ -686,8 +699,8 @@
       box.querySelector('#sh-rate').oninput = e => { S.shadowRate = +e.target.value; showRate(); };
       box.querySelector('#sh-rate').onchange = () => save();
       box.querySelector('#sh-again').onclick = () => { paused = false; pauseB.textContent = '⏸ Dừng'; order('again'); };
-      nextB.onclick = () => { paused = false; order('next'); };
-      box.querySelector('#sh-skip').onclick = () => { paused = false; order('skip'); };
+      nextB.onclick = () => { paused = false; pauseB.textContent = '⏸ Dừng'; order('next'); };
+      box.querySelector('#sh-skip').onclick = () => { paused = false; pauseB.textContent = '⏸ Dừng'; order('skip'); };
       box.querySelector('#sh-auto').onchange = e => { S.shadowAuto = e.target.checked; save(); wake?.(); };
       pauseB.onclick = () => { paused = !paused; pauseB.textContent = paused ? '▶ Tiếp tục' : '⏸ Dừng'; if (paused) { A.stopSpeak(); tip.textContent = 'Đang dừng. Bấm ▶ Tiếp tục khi sẵn sàng.'; } wake?.(); };
       const play = async r => {
@@ -713,6 +726,7 @@
             if (cmd || c.dead) break;
             tip.textContent = t + (plays > 1 ? ` (lần ${i + 1}/${plays})` : '');
             await sleep(200); if (cmd || c.dead) break; /* 0,2 giây cho mắt kịp nhìn rồi mới đọc */
+            if (paused) { i--; continue; } /* bấm Dừng đúng trong 0,2 giây đó: không đọc */
             await play(rate());
             if (paused) { i--; continue; } /* dừng giữa câu: khi tiếp tục đọc lại câu đó */
             if (!cmd && i < plays - 1) await idle(1500);
@@ -808,7 +822,7 @@
     rep.passed = rep.overall >= PASS;
     rep.notes = teacher(rep);
     S.history.push(rep); if (S.history.length > 400) S.history.shift();
-    if (rep.passed && !ses.own) S.days[ses.level] = Math.min((S.days[ses.level] || 1) + 1, A.plan(ses.level).length + 1);
+    if (rep.passed && !ses.own) S.days[ses.level] = Math.min(Math.max(S.days[ses.level] || 1, ses.day + 1), A.plan(ses.level).length + 1); /* theo NGÀY CỦA BUỔI NÀY: máy khác đã qua ngày đó rồi thì không nhảy cóc thêm một ngày */
     S.active = null; ses = null;
     A.markStreak(); save(); A.snapshot(); A.sync?.flush?.(); /* học xong buổi: đẩy lên GitHub ngay */
     $('#streak').textContent = A.streakAlive();
@@ -838,7 +852,8 @@
       ${fresh && A.feedback?.unsent().length ? `<p class="small muted">📝 Bạn có <b>${A.feedback.unsent().length} ghi chú lỗi</b> mới chỉ nằm trong máy này. <button class="link" id="rep-fb">📤 Gửi để sửa</button></p>` : ''}</div>`;
     $('#rep-fb')?.addEventListener('click', () => A.feedback.open());
     $('#rep-drill')?.addEventListener('click', () => drill(rep.miss, $('#drill-box')));
-    if (fresh) { A.beep(rep.passed); $('#rep-home').onclick = e => { e.preventDefault(); A.go('today'); }; }
+    if (fresh) A.beep(rep.passed);
+    $('#rep-home').onclick = e => { e.preventDefault(); if (location.hash !== '#today') window.history.replaceState(null, '', '#today'); A.go('today'); }; /* địa chỉ đã là #today thì thẻ <a> không làm gì: phải tự gọi */
   }
   A.showReport = showReport;
   /** Luyện nhanh một nhóm từ: mỗi từ phải trả lời đúng một lần (sai thì quay lại cuối). */

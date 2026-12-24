@@ -13,7 +13,13 @@
   // Im lặng bao lâu thì coi là bạn đã nói xong (giây). Chạm nút để gửi ngay không cần chờ.
   const PAUSES = [2, 3, 5, 8];
   const pause = () => S.comp.pause ?? 5;
-  addEventListener('hashchange', () => { token++; V.stopHear(); stopBarge(); clearInterval(clock); document.body.classList.remove('in-room'); });
+  addEventListener('hashchange', () => { token++; V.cancelHear(true); A.stopListen(); stopBarge(); clearInterval(clock); document.body.classList.remove('in-room'); });
+  /* App ra nền (khóa màn hình, chuyển app): dừng nói, dừng nghe, trả micro. Hội thoại tự do dừng ở "Chạm để nói tiếp" để quay lại là nói tiếp được. */
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden || !$('#c-stage')) return;
+    A.stopSpeak(); stopBarge(); V.cancelHear(true); A.stopListen();
+    if (cur && ['free', 'teacher', 'roleplay'].includes(cur.mode) && ['speak', 'listen', 'vi'].includes(phase)) { token++; sayQ = Promise.resolve(); setPhase('wait', 'Chạm để nói tiếp'); }
+  });
 
   /* ---------- Nhân vật chibi cô Vương (SVG tự vẽ, đổi trạng thái bằng class: idle | wait | listen | vi | think | speak | done | hello) ----------
      Nhân bản sang ngôn ngữ khác: đổi kiểu tóc / trang phục / màu ở đây, giữ nguyên tên class để hiệu ứng vẫn chạy. */
@@ -128,7 +134,7 @@
   function setPhase(p, msg) {
     phase = p; const o = $('#c-orb'); if (!o) return;
     o.className = 'c-orb ' + p; $('#c-orb-ic').textContent = PH[p][0];
-    $('#c-label').textContent = msg || PH[p][1];
+    $('#c-label').textContent = msg || (p === 'wait' && micDead ? 'Gõ câu trả lời bên dưới' : PH[p][1]); /* không có micro thì đừng bảo "Chạm để nói" */
     const c = $('#c-chibi'); if (c) c.className = 'chibi-wrap ' + p;
     if (p !== 'speak') { stopBarge(); stopBarge = () => { }; }
   }
@@ -216,7 +222,7 @@
 
   /* ---------- Bắt đầu ---------- */
   async function start(mode, topic) {
-    token++; mt = newMetrics(); hist = []; cur = { mode, topic }; lastZh = ''; sayQ = Promise.resolve(); micDead = !V.engine(); typedWait = null;
+    token++; mt = newMetrics(); hist = []; cur = { mode, topic }; lastZh = ''; sayQ = Promise.resolve(); micDead = !V.engine(); typedWait = null; lastHint = null; silent = 0; idleHelp = 0;
     frame(mode, topic);
     const t = token;
     $('#c-send').onclick = () => { const v = $('#c-text').value.trim(); if (!v) return; $('#c-text').value = ''; if (typedWait) return typedWait(v); if (!['free', 'teacher', 'roleplay'].includes(mode)) return; if (A.hanOnly(v).length) userSays(v, {}); else help(v); };
@@ -234,22 +240,31 @@
     $('#c-help').classList.add('off');
     if (mode === 'pron') return runPron(topic, t);
     if (mode === 'quick') return runQuick(t);
-    if (mode === 'hsk') return runHsk(+topic || S.level, t);
+    if (mode === 'hsk') { const prev = S.comp.hide; try { return await runHsk(+topic || S.level, t); } finally { S.comp.hide = prev; save(); } } /* thi nói che chữ; thoát giữa chừng cũng phải trả lại thiết lập cũ */
   }
   const extraFor = () => cur.mode === 'roleplay' && SCEN[cur.topic] ? `TÌNH HUỐNG: ${SCEN[cur.topic].name}. Bạn đóng vai: ${SCEN[cur.topic].you}. Nhiệm vụ của người học: ${SCEN[cur.topic].goal}.` : cur.topic ? `CHỦ ĐỀ/NỘI DUNG: ${cur.topic}` : '';
 
+  /* System prompt giữ NGUYÊN trong một cuộc nói chuyện (đổi mỗi lượt thì Claude không dùng được bộ nhớ đệm, lượt nào cũng trả tiền ghi lại ~4.000 token).
+     Chỉ dựng lại khi đổi chủ đề hoặc khi bậc độ khó (số tròn) đổi. */
+  function sysFor() {
+    const k = cur.mode + '|' + (cur.topic || '') + '|' + Math.round(B.mem().diff);
+    if (cur.sysKey !== k) { cur.sysKey = k; cur.sys = B.system(cur.mode, extraFor()); }
+    return cur.sys;
+  }
   const offHow = u => u.startsWith('(BẮT ĐẦU)') ? 'open' : u.startsWith('(ĐỔI CHỦ ĐỀ)') ? 'switch' : '';
   /* ---------- Một lượt của AI ---------- */
   async function aiTurn(userText, t) {
     setPhase('think'); status('');
     const dots = typing(), helpMode = userText.startsWith('(TRỢ GIÚP)');
-    let o, note = '';
+    let o, note = ''; const mine = { role: 'user', content: userText };
     if (S.ai.key) {
       const spoken = new Set();
       try {
-        hist.push({ role: 'user', content: userText });
-        const reply = await A.askStream(hist.slice(-8), null, { // 8 lượt gần nhất: đủ ngữ cảnh, không vượt hạn mức token/phút
-          sys: B.system(cur.mode, extraFor()), max: 450, temp: 0.75, timeout: 25000,
+        hist.push(mine);
+        /* Claude: gửi 24 tin gần nhất để cô nhớ chuyện đã nói và không hỏi lại câu cũ. Groq miễn phí (8.000 token/phút): 8 tin. Cửa sổ luôn bắt đầu bằng tin của người học. */
+        const win = hist.slice(S.ai.provider === 'anthropic' ? -24 : -8); while (win.length > 1 && win[0].role !== 'user') win.shift();
+        const reply = await A.askStream(win, null, {
+          sys: sysFor(), max: 450, temp: 0.75, timeout: 25000,
           onText: p => {
             if (!alive(t) || helpMode) return;
             for (const k of ['EXPLAIN', 'ZH']) {
@@ -266,22 +281,27 @@
             }
           },
         });
-        hist.push({ role: 'assistant', content: reply });
+        const at = hist.indexOf(mine);
+        if (!alive(t)) { if (at >= 0) hist.splice(at, 1); dots.remove(); return; } /* lượt này đã bị thay (đổi chủ đề, bấm Bí rồi…): không ghi vào lịch sử */
+        if (at >= 0) hist.splice(at + 1, 0, { role: 'assistant', content: reply });
         o = B.parse(reply); o._spoken = spoken;
       } catch (e) {
-        hist.pop();
+        const at = hist.indexOf(mine); if (at >= 0) hist.splice(at, 1);
+        if (!alive(t)) { dots.remove(); return; }
         if (cur.mode !== 'free') { dots.remove(); addMsg('ai', { note: `<span class="bad">AI lỗi: ${esc(e.message.slice(0, 140))}</span> — chạm nút để thử lại.` }); setPhase('wait', 'Chạm để thử lại'); $('#c-orb').onclick = () => { $('#c-orb').onclick = orbTap; aiTurn(userText, ++token); }; return; }
+        if (helpMode) { dots.remove(); if (!alive(t)) return; status(`<span class="muted">AI tạm lỗi → cô giúp bằng câu soạn sẵn.</span>`); return offHelp(lastHelpVi, t); }
         o = A.talkOffline(userText.startsWith('(') ? '' : userText, cur.topic, offHow(userText)); note = `AI tạm lỗi (${esc(e.message.slice(0, 80))}) → cô tạm nói theo kịch bản soạn sẵn.`;
       }
     } else { o = A.talkOffline(userText.startsWith('(') ? '' : userText, cur.topic, offHow(userText)); note = 'Chưa bật AI: cô nói theo kịch bản soạn sẵn của chủ đề. Bật AI (⚙️) để cô hiểu và đáp đúng ý bạn.'; }
     dots.remove();
     if (!alive(t)) return;
+    if (o.hint) lastHint = o.hint;
     if (o.say) return runHelp(o, t);
     o.note = note;
     // Bộ nhớ & từ vựng ngay trong lúc nói
     (o.news || []).forEach(w => { mt.words.push(w); B.captureWord(w[0], w[1], w[2], { zh: o.zh, py: o.py, vi: o.vi }); });
     (o.logs || []).forEach(l => mt.logs.push(l));
-    if (o.fix) { const [right, why] = o.fix.split(/\s+[—–-]\s+/); const lastMe = [...mt.turns].reverse().find(x => x.role === 'me'); mt.logs.push(['sửa', lastMe?.text || '', right, why]); B.addError({ type: 'sửa trong hội thoại', wrong: lastMe?.text || '', right, why }); }
+    if (o.fix && !/^(Hãy trả lời|Nói cả câu)/.test(o.fix)) { /* lời nhắc của kịch bản không AI không phải là "lỗi": không ghi vào sổ lỗi */ const [right, why] = o.fix.split(/\s+[—–-]\s+/); const lastMe = [...mt.turns].reverse().find(x => x.role === 'me'); mt.logs.push(['sửa', lastMe?.text || '', right, why]); B.addError({ type: 'sửa trong hội thoại', wrong: lastMe?.text || '', right, why }); }
     if (o.mem) mt.mems.push(o.mem);
     mt.turns.push({ role: 'ai', text: [o.explain, o.zh].filter(Boolean).join(' / ') });
     addMsg('ai', o);
@@ -301,7 +321,7 @@
   }
   function interrupt() { A.stopSpeak(); sayQ = Promise.resolve(); token++; status('<span class="muted">Đã ngắt lời — bạn nói đi.</span>'); listenOnce(); }
 
-  let silent = 0, micDead = false, typedWait = null;
+  let silent = 0, micDead = false, typedWait = null, lastHint = null, lastHelpVi = '', idleHelp = 0, hearErr = '';
   /** Không có micro: chờ người học gõ. */
   function typed(t, label) {
     $('#c-typerow').hidden = false; setPhase('wait', label || 'Gõ câu trả lời bên dưới'); $('#c-text').focus();
@@ -315,11 +335,13 @@
     const r = await V.hear({
       silence: opt.pron ? 3000 : pause() * 1000, ...opt,
       onPartial: p => status(`<span class="han">${esc(p)}</span>`),
+      onUpload: () => { const l = $('#c-label'); if (l && alive(t)) l.textContent = 'Đang chép lời bạn nói…'; },
       onLevel: v => { const o = $('#c-orb'); if (o) o.style.setProperty('--lv', v.toFixed(2)); $('#c-chibi')?.style.setProperty('--lv', v.toFixed(2)); },
       onWait: ms => { const l = $('#c-label'); if (l && alive(t)) l.textContent = ms == null ? base : `Gửi sau ${Math.max(1, Math.ceil(ms / 1000))}s… chạm để gửi ngay`; $('#c-orb')?.classList.toggle('waiting', ms != null); },
     });
     $('#c-orb')?.classList.remove('waiting');
     if (!alive(t)) return null;
+    hearErr = r.error && r.error !== 'silent' ? r.error : '';
     status('');
     if (r.error && r.error !== 'silent') status(`<span class="bad">${A.micHelp(r.error === 'whisper' ? 'network' : r.error)}</span>`);
     if (r.error === 'unsupported' || r.error === 'blocked') { micDead = true; return typed(t, 'Không dùng được micro — gõ câu trả lời bên dưới'); }
@@ -331,6 +353,8 @@
     if (!alive(t)) return;
     if (!r) {
       if (phase === 'wait' && !$('#c-typerow').hidden) return;
+      /* Lỗi mạng / Whisper không phải là "im lặng": dừng lại chờ người học, không tự xoay vòng gọi AI. */
+      if (hearErr) return setPhase('wait', 'Chưa nghe được — chạm để nói lại, hoặc ⌨️ để gõ');
       silent++;
       if (silent >= 2) { silent = 0; B.adjust({ silent: true }); return help(''); }
       if (S.talk.auto) { status('<span class="muted">Chưa nghe thấy — nói lại nhé (im lặng lần nữa cô sẽ gợi ý).</span>'); return listenOnce(); }
@@ -341,7 +365,7 @@
     userSays(r.text, r);
   }
   function userSays(text, r) {
-    const t = ++token;
+    const t = ++token; idleHelp = 0;
     const han = A.hanOnly(text).length;
     mt.turns.push({ role: 'me', text, ms: r.ms, score: r.conf }); A.act(2);
     if (r.ms) mt.latency.push(r.ms);
@@ -357,19 +381,37 @@
     help(r?.text || '');
   }
   function help(viText) {
+    /* Đã giúp một lần mà người học vẫn không nói gì (đi vắng, micro hỏng): dừng chờ, không lặp vô hạn (mỗi vòng là một lượt gọi AI tốn tiền). */
+    if (!viText && idleHelp >= 1) { idleHelp = 0; silent = 0; token++; return setPhase('wait', 'Cô chờ bạn — chạm để nói tiếp'); }
+    if (!viText) idleHelp++; else idleHelp = 0;
     const t = ++token; mt.help++; B.adjust({ help: true });
     if (viText) { addMsg('me', { zh: '🇻🇳 ' + viText }); mt.turns.push({ role: 'me', text: viText, vi: true }); }
-    if (!S.ai.key) { const q = A.TALK_BANK.find(x => x[1] === (hist.at(-1)?.content || '')) || A.TALK_BANK.find(x => x[0] <= S.level); return runHelp({ help: 'Bạn có thể trả lời thế này. Đọc theo cô nhé.', say: q[4], saypy: q[5], sayvi: q[6], q: q[1], qpy: q[2], qvi: q[3] }, t); }
+    lastHelpVi = viText || '';
+    if (!S.ai.key) return offHelp(viText, t);
     aiTurn(`(TRỢ GIÚP) ${viText ? `Người học muốn nói ý này bằng tiếng Trung: "${viText}". Dạy câu đó.` : 'Người học im lặng lâu, không biết trả lời câu vừa rồi. Gợi ý và dạy một câu trả lời mẫu dễ.'}`, t);
+  }
+  /** Giúp khi KHÔNG có AI (hoặc AI đang lỗi): dạy đúng câu người học cần cho câu cô ĐANG hỏi, không lấy một câu lạc đề.
+      Có ý tiếng Việt → dịch máy ý đó (ghi rõ là tham khảo). Không có → câu trả lời mẫu của chính câu đang hỏi. Xong cô hỏi lại câu đó để người học tự trả lời. */
+  async function offHelp(viText, t) {
+    const h = lastHint || A.TALK_BANK.find(x => x[0] <= S.level) || A.TALK_BANK[0];
+    const q = { q: h[1], qpy: h[2], qvi: h[3] };
+    if (viText) {
+      setPhase('think', 'Cô đang tìm cách nói…');
+      let tr = null; try { tr = await A.translate(viText, 'vi', 'zh-CN'); } catch { }
+      if (!alive(t)) return;
+      if (tr?.text && A.hanOnly(tr.text).length) return runHelp({ help: 'Ý của bạn nói thế này (dịch máy, để tham khảo).', say: tr.text, saypy: tr.py || '', sayvi: viText, ...q }, t);
+    }
+    return runHelp({ help: 'Bạn có thể trả lời thế này.', say: h[4], saypy: h[5], sayvi: h[6], ...q }, t);
   }
   /** Đọc theo tới khi đạt (tối đa 3 lần), chấm từng chữ. */
   async function repeatAfter(t, zh, label = 'Đọc theo') {
     let best = 0;
     for (let i = 0; i < 3; i++) {
       if (!alive(t)) return best;
-      const r = await hearTurn(t, i ? 'Đọc lại nhé' : label, { pron: true });
+      const r = await hearTurn(t, i ? 'Đọc lại nhé' : label, { pron: true, silence: Math.min(3000, 1400 + A.hanOnly(zh).length * 250) }); /* từ ngắn không phải chờ đủ 3 giây im lặng mới chấm */
       if (!alive(t)) return best;
       if (!r) { await say(zh, t, 'zh'); continue; }
+      idleHelp = 0;
       const dg = V.diagnose(zh, r.text); if (!micDead) V.logSounds(dg); best = Math.max(best, dg.score);
       addMsg('me', { html: `<div class="dgs">${dg.html}</div><div class="small"><b>${dg.score}%</b>${dg.tips.length ? ' · ' + dg.tips.join(' ') : ''}</div>` });
       if (dg.score >= 75) { A.beep(true); break; }
@@ -381,7 +423,7 @@
   async function runHelp(o, t) {
     addMsg('ai', { help: o.help || 'Câu này nói thế này.', zh: o.say, py: o.saypy, vi: o.sayvi });
     mt.turns.push({ role: 'ai', text: `[giúp] ${o.say}` });
-    await say((o.help || 'Câu này nói thế này') + '. Nghe cô đọc rồi đọc theo nhé.', t, 'vi'); await say(o.say, t, 'zh', Math.min(rate(), 0.75));
+    await say(String(o.help || 'Câu này nói thế này').replace(/\s*\([^)]*\)/g, '').replace(/[.!\s]+$/, '') + '. Nghe cô đọc rồi đọc theo nhé.', t, 'vi'); await say(o.say, t, 'zh', Math.min(rate(), 0.75));
     await sayQ; if (!alive(t)) return;
     await repeatAfter(t, o.say);
     if (!alive(t)) return;
@@ -447,7 +489,7 @@
 
   /* ---------- Phản xạ nhanh ---------- */
   async function getJSON(prompt, max = 1200) {
-    const txt = await A.askStream([{ role: 'user', content: prompt }], null, { sys: 'Bạn là giáo viên tiếng Trung soạn đề luyện nói cho người Việt. Chỉ trả về JSON hợp lệ, không markdown. Pinyin có dấu, đúng biến điệu. Câu tự nhiên như người Bắc Kinh nói.', max, temp: 0.8, timeout: 30000 });
+    const txt = await A.askStream([{ role: 'user', content: prompt }], null, { sys: 'Bạn là giáo viên tiếng Trung soạn đề luyện nói cho người Việt. Chỉ trả về JSON hợp lệ, không markdown. Pinyin có dấu, đúng biến điệu. Câu tự nhiên như người Bắc Kinh nói.', max, temp: 0.8, timeout: 30000, whole: true });
     return JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
   }
   const bank = lv => shuffle(A.TALK_BANK.filter(q => q[0] <= Math.max(1, lv))).map(q => ({ zh: q[1], py: q[2], vi: q[3], a: q[4], apy: q[5], avi: q[6] }));
@@ -488,7 +530,7 @@
     ex ||= { repeat: shuffle(pool.length ? pool : D.byLevel[1]).slice(0, 4).map(w => ({ zh: w.e, py: w.ep, vi: w.ev || w.ee })), questions: bank(lv).slice(0, 4), topic: lv >= 3 ? { zh: '请介绍一下你的工作。', py: 'Qǐng jièshào yíxià nǐ de gōngzuò.', vi: 'Hãy giới thiệu công việc của bạn.' } : null };
     if (!alive(t)) return;
     $('#c-orb').onclick = () => { if (phase === 'listen') V.stopHear(); };
-    const prev = S.comp.hide; S.comp.hide = true; // che chữ: thi nói thật không có chữ
+    S.comp.hide = true; // che chữ: thi nói thật không có chữ (start() trả lại thiết lập cũ)
     const listenSc = [];
     addMsg('ai', { explain: 'Phần 1: nghe và nhắc lại. Câu bị che chữ, chỉ nghe thôi.' }); await say('Phần một. Nghe và nhắc lại.', t, 'vi');
     for (const it of ex.repeat || []) {
@@ -514,7 +556,8 @@
     if (ex.topic && alive(t)) {
       addMsg('ai', { explain: 'Phần 3: nói khoảng 1 phút về đề sau. Nói liên tục; dừng 4 giây hoặc chạm nút là kết thúc.', zh: ex.topic.zh, py: ex.topic.py, vi: ex.topic.vi }).classList.remove('veil');
       await say('Phần ba. Em có hai mươi giây chuẩn bị.', t, 'vi'); await say(ex.topic.zh, t, 'zh'); await sayQ;
-      for (let s = 20; s > 0 && alive(t); s--) { setPhase('wait', `Chuẩn bị… ${s}s (chạm để nói luôn)`); if (await Promise.race([sleep(1000).then(() => 0), new Promise(r => $('#c-orb').onclick = () => r(1))])) break; }
+      for (let s = 20; s > 0 && alive(t); s--) { setPhase('wait', `Chuẩn bị… ${s}s (chạm để nói luôn)`); if (await Promise.race([sleep(1000).then(() => 0), new Promise(r => { const o = $('#c-orb'); if (o) o.onclick = () => r(1); })])) break; }
+      if (!alive(t)) return;
       $('#c-orb').onclick = () => V.stopHear();
       let all = '', t0 = Date.now();
       while (alive(t) && Date.now() - t0 < 90000) {
@@ -523,17 +566,18 @@
       }
       if (alive(t)) { mt.turns.push({ role: 'me', text: '[nói theo chủ đề] ' + (all || '(im lặng)') }); addMsg('me', { zh: all || '…', note: `${A.hanOnly(all).length} chữ` }); }
     }
-    S.comp.hide = prev; save();
     if (alive(t)) finish('hsk', 'HSK ' + lv, `Đây là bài thi nói HSK ${lv}. Phần 1 (nghe-nhắc lại) điểm khớp trung bình ${listenSc.length ? Math.round(listenSc.reduce((a, b) => a + b, 0) / listenSc.length) : 0}%. Hãy cho biết trong "summary" người học có đạt mức HSK ${lv} không và còn thiếu gì.`, lv);
   }
 
   /* ---------- Kết thúc & báo cáo ---------- */
   async function finish(mode, topic, extra = '', level) {
-    const t = ++token; A.stopSpeak(); V.stopHear(); clearInterval(clock); document.body.classList.remove('in-room');
+    const t = ++token; A.stopSpeak(); V.cancelHear(true); A.stopListen(); clearInterval(clock); document.body.classList.remove('in-room');
     if (!mt || !mt.turns.some(x => x.role === 'me')) return A.go('ai');
     const view = $('#view');
     view.innerHTML = `<div class="card pad center"><div class="chibi-wrap think sm">${chibi()}</div><h3>Cô đang chấm và viết nhận xét…</h3><p class="muted small">Đánh giá phát âm, từ vựng, ngữ pháp, nghe, nói, độ trôi chảy · cập nhật bộ nhớ và từ vựng ôn tập.</p></div>`;
-    const r = await B.report(mode, mt, { topic: SCEN[topic]?.name || topic, extra, level });
+    let r;
+    try { r = await B.report(mode, mt, { topic: SCEN[topic]?.name || topic, extra, level }); }
+    catch (e) { r = { scores: B.localScores(mt), summary: 'Không tạo được nhận xét (' + String(e.message || e).slice(0, 80) + '). Điểm dưới đây do ứng dụng đo.', strengths: [], errors: [], natural: [], saved: [], next: null }; }
     if (t !== token) return;
     showReport(mode, r);
   }
@@ -542,7 +586,7 @@
     const vals = Object.values(r.scores).filter(v => v != null), avg = vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : 0;
     const nx = r.next && MODES[r.next.mode] ? r.next : B.nextLesson();
     $('#view').innerHTML = `<div class="report card pad">
-      <div class="rep-head"><div class="grade g-${avg >= 85 ? 'A' : avg >= 70 ? 'B' : avg >= 55 ? 'C' : 'D'}">${avg}</div><div><h2>Nhận xét buổi ${MODES[mode].name.toLowerCase()}</h2><p class="muted">${A.dateKey()} · ${Math.max(1, Math.round((Date.now() - mt.start) / 60000))} phút · ${mt.turns.filter(x => x.role === 'me').length} lượt nói · ${mt.help} lần nhờ giúp</p></div></div>
+      <div class="rep-head"><div class="grade g-${avg >= 85 ? 'A' : avg >= 70 ? 'B' : avg >= 55 ? 'C' : 'D'}">${avg}</div><div><h2>Nhận xét buổi ${MODES[mode].name.toLowerCase().replace(/hsk/g, 'HSK')}</h2><p class="muted">${A.dateKey()} · ${Math.max(1, Math.round((Date.now() - mt.start) / 60000))} phút · ${mt.turns.filter(x => x.role === 'me').length} lượt nói · ${mt.help} lần nhờ giúp</p></div></div>
       <div class="teacher"><div class="t-ava chibi-wrap done xs">${chibi()}</div><div><p>${esc(r.summary)}</p>${(r.strengths || []).length ? `<p class="good">👍 ${r.strengths.map(esc).join(' · ')}</p>` : ''}</div></div>
       ${Object.keys(B.SKILLS).map(bar).join('')}
       ${(r.errors || []).length ? `<h3>Lỗi cần sửa</h3><div class="c-errs">${r.errors.slice(0, 8).map(e => `<div class="c-err"><span class="tag">${esc(e.type || '')}</span>${e.wrong ? `<s class="han">${esc(e.wrong)}</s> → ` : ''}<b class="han" data-say="${esc(e.right)}">${esc(e.right)}</b>${e.why ? `<div class="small muted">${esc(e.why)}</div>` : ''}</div>`).join('')}</div>` : ''}

@@ -38,12 +38,14 @@
     try { const old = JSON.parse(localStorage.hanhoc || '{}'); if (old.level) S.level = +old.level || 1; } catch { }
     try { const o = JSON.parse(localStorage.hanhocAI || '{}'); if (o.key) S.ai = { provider: o.provider || 'groq', key: o.key, model: o.model || '' }; } catch { }
   }
-  let frozen = false, lastBak = 0; // frozen: sau khi xóa/nhập dữ liệu thì không ghi đè lại lúc tải lại trang
+  let frozen = false, lastBak = 0, primaryBad = !!restored; // frozen: sau khi xóa/nhập dữ liệu thì không ghi đè lại lúc tải lại trang
   function save() {
     if (frozen) return;
     S.at = Date.now();
+    /* Bản dự phòng ghi RIÊNG: nó không ghi được (bộ nhớ gần đầy) thì bỏ nó để nhường chỗ, bản chính vẫn phải được lưu.
+       Vừa tự khôi phục từ bản dự phòng (bản chính hỏng) thì lần lưu đầu không chép bản chính hỏng đè lên bản dự phòng tốt. */
+    if (Date.now() - lastBak > 60e3) { lastBak = Date.now(); if (primaryBad) primaryBad = false; else try { if (localStorage[KEY]) localStorage[BAK] = localStorage[KEY]; } catch { try { localStorage.removeItem(BAK); } catch { } } }
     try {
-      if (Date.now() - lastBak > 60e3 && localStorage[KEY]) { localStorage[BAK] = localStorage[KEY]; lastBak = Date.now(); }
       localStorage[KEY] = JSON.stringify(S);
     } catch (e) { toast('Không lưu được tiến độ: bộ nhớ trình duyệt đầy. Vào ⚙️ Cài đặt → Xuất tiến độ để giữ an toàn.'); }
     window.App?.sync?.touch?.(); /* đồng bộ GitHub: đánh dấu có thay đổi, tự đẩy lên sau ít giây */
@@ -122,14 +124,23 @@
     async restore(day) { const db = await idb(); const v = await idbReq(db.transaction('snap').objectStore('snap').get(day)); const d = parse(v); if (!d) throw Error('Bản sao lưu hỏng'); d.ai = S.ai; replaceAll(d); },
   };
   /** how = 'merge': dữ liệu là bản đã gộp (nhập tệp vào máy đang có tiến độ) → đồng bộ cứ gộp như thường. Còn lại (khôi phục, xóa) → báo cho đồng bộ biết đây là thay toàn bộ. */
-  function replaceAll(data, how) { frozen = true; if (how !== 'merge') try { window.App?.sync?.onReplace?.(data); } catch { } if (data) localStorage[KEY] = JSON.stringify(data); else localStorage.removeItem(KEY); location.reload(); }
+  function replaceAll(data, how) {
+    frozen = true;
+    /* Ghi không được (bộ nhớ đầy) thì phải mở lại việc lưu, nếu không mọi thứ học sau đó mất lặng lẽ. Chỉ báo cho đồng bộ SAU khi đã ghi xong. */
+    try { if (data) { try { localStorage.removeItem(BAK); } catch { } localStorage[KEY] = JSON.stringify(data); } else localStorage.removeItem(KEY); }
+    catch (e) { frozen = false; throw Error('Bộ nhớ trình duyệt đầy, chưa thay được dữ liệu. Tiến độ hiện tại vẫn còn nguyên.'); }
+    if (how !== 'merge') try { window.App?.sync?.onReplace?.(data); } catch { }
+    location.reload();
+  }
 
   /* ---------- Dữ liệu ---------- */
   const D = { words: [], byId: {}, byLevel: {}, grammar: [], wordSet: new Set(), ready: null };
   D.ready = (async () => {
+    /* Mạng chập chờn lúc mở app: thử lại 3 lần trước khi báo lỗi. */
+    const getJSON = async (url, name) => { for (let i = 0; ; i++) { try { const r = await fetch(url); if (!r.ok) throw Error(name + ' ' + r.status); return await r.json(); } catch (e) { if (i >= 2) throw e; await new Promise(r => setTimeout(r, 700 * (i + 1))); } } };
     const [w, g] = await Promise.all([
-      fetch('../data/vocab.json?v=23').then(r => { if (!r.ok) throw Error('vocab ' + r.status); return r.json(); }),
-      fetch('../data/grammar.json?v=37').then(r => r.json()).catch(() => []),
+      getJSON('../data/vocab.json?v=23', 'vocab'),
+      getJSON('../data/grammar.json?v=37', 'grammar').catch(() => []),
     ]);
     D.words = w; D.grammar = g;
     for (const x of w) { D.byId[x.id] = x; (D.byLevel[x.lv] ||= []).push(x); D.wordSet.add(x.h); }
@@ -215,7 +226,7 @@
 
   const learned = () => Object.keys(S.words).map(Number).filter(id => D.byId[id]);
   /** Từ đến hạn ôn, từ dễ quên nhất trước. */
-  const due = () => { const t = dayNum(); return learned().filter(id => (S.words[id].due ?? t) <= t).sort((a, b) => retention(S.words[a]) - retention(S.words[b])); };
+  const due = () => { const t = dayNum(), L = learned().filter(id => (S.words[id].due ?? t) <= t), R = new Map(L.map(id => [id, retention(S.words[id])])); return L.sort((a, b) => R.get(a) - R.get(b)); };
   /** Chấm một từ. ok = đúng/sai; o.ms = thời gian trả lời; o.g = điểm 1–4 nếu đã biết. */
   function grade(id, ok, o = {}) {
     const r = S.words[id] ||= { box: 0, due: dayNum(), ok: 0, bad: 0 };
@@ -362,7 +373,7 @@
   /* ---------- Nhận giọng nói ---------- */
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   let rec = null;
-  function stopListen() { try { rec?.abort(); } catch { } rec = null; document.body.classList.remove('listening'); }
+  function stopListen() { try { rec?.abort(); } catch { } rec = null; try { App.voice?.cancelHear?.(); } catch { } document.body.classList.remove('listening'); } /* iPhone nghe bằng Whisper (máy ghi âm riêng): cũng phải dừng, không gửi đi */
   /** Chốt câu đang nghe ngay (giữ phần đã nói). */
   function finishListen() { try { rec?.stop(); } catch { } }
   /** Nghe một câu tiếng Trung. Trả về {text} hoặc {error}. onPartial(text) cho kết quả tạm.
@@ -555,12 +566,13 @@
   }
 
   /* ---------- Âm báo & giao diện ---------- */
-  let actx;
+  let actx, mcqKeys = null;
   /** Âm báo đúng/sai. Mỗi lần báo = một lượt học thật (trả lời, viết xong chữ, nói xong câu) → ghi vào nhật ký ngày. */
   function beep(ok) {
     try { act(1); } catch { }
     try {
       actx ||= new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state !== 'running') actx.resume().catch(() => { }); /* iOS treo âm thanh sau khi app ra nền / có cuộc gọi */
       const notes = ok ? [660, 880] : [220, 180];
       notes.forEach((f, i) => {
         const o = actx.createOscillator(), g = actx.createGain(); o.type = ok ? 'sine' : 'square'; o.frequency.value = f;
@@ -604,10 +616,12 @@
       const min = sleep(c.ok ? (info ? 1400 : 650) : (info ? 2400 : 1500));
       if (say) { await sleep(200); await Promise.race([speak(say), sleep(3000 + String(say).length * 400)]); }
       await min;
+      if (!box.isConnected) return; /* đã rời trang trong lúc chờ: không chạy tiếp câu sau trên màn hình đã bỏ (nó sẽ cắt tiếng của trang mới) */
       onDone(c.ok);
     });
     const keys = e => { if (e.target.closest?.('input,textarea,select')) return; const n = +e.key; if (n >= 1 && n <= choices.length && document.body.contains(box)) box.querySelectorAll('.choice')[n - 1]?.click(); else if (!document.body.contains(box)) removeEventListener('keydown', keys); };
-    addEventListener('keydown', keys);
+    if (mcqKeys) removeEventListener('keydown', mcqKeys); /* mỗi lúc chỉ một bộ nghe phím (trước đây mỗi câu thêm một bộ, không bao giờ gỡ trên điện thoại) */
+    mcqKeys = keys; addEventListener('keydown', keys);
   }
 
   /** Tách câu thành cụm từ theo bộ từ vựng (khớp dài nhất). Dùng cho bài xếp câu. */
@@ -628,7 +642,10 @@
   const pages = {};
   let current = '';
   async function go(name) {
-    if (App.session?.running && name !== 'today' && !confirm('Bạn đang trong buổi học. Rời đi sẽ tạm dừng đồng hồ. Vẫn rời?')) { location.hash = '#today'; return; }
+    /* Đang trong buổi học mà chạm "Hôm nay": đang ở đúng chỗ rồi, không vẽ lại (vẽ lại làm mất câu đang làm). */
+    if (name === 'today' && App.session?.running && $('#step-clock')) return;
+    /* Bấm nhầm tab rồi chọn "Hủy": trả địa chỉ về #today mà KHÔNG phát sự kiện đổi trang (trước đây vẫn bị đá ra ngoài, phần đang học làm lại từ đầu). */
+    if (App.session?.running && name !== 'today' && !confirm('Bạn đang trong buổi học. Rời đi sẽ tạm dừng đồng hồ. Vẫn rời?')) { window.history.replaceState(null, '', '#today'); return; }
     stopSpeak(); stopListen(); closeModal();
     App.session?.pause?.();
     name = pages[name] ? name : 'today'; current = name;
@@ -637,7 +654,7 @@
     $('.side')?.classList.toggle('more', false); $('#nav-more')?.setAttribute('aria-expanded', 'false');
     $('#nav-more')?.classList.toggle('active', !!$(`#nav a.x[data-page="${name}"]`));
     const view = $('#view'); view.innerHTML = '<p class="muted pad">Đang tải…</p>';
-    await D.ready.catch(e => { view.innerHTML = `<div class="card pad"><h2>Không tải được dữ liệu</h2><p>${esc(e.message)}. Hãy mở trang qua web (GitHub Pages) hoặc chạy <code>python -m http.server</code> trong thư mục dự án.</p></div>`; throw e; });
+    await D.ready.catch(e => { view.innerHTML = `<div class="card pad"><h2>Không tải được dữ liệu</h2><p>Mạng đang chập chờn (${esc(e.message)}). Tiến độ của bạn vẫn còn nguyên trong máy.</p><button class="btn big" onclick="location.reload()">🔄 Thử lại</button></div>`; throw e; });
     document.title = (pages[name].title || '') + ' · Trợ lý tiếng Trung';
     view.innerHTML = ''; view.scrollTop = 0; scrollTo(0, 0);
     pages[name].render(view);

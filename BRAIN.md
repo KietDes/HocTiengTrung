@@ -12,10 +12,10 @@ Cấu trúc: `app/` (web), `app/ai.js` (AI giao tiếp), `app/brand.css` (bộ n
 Mục đích: từ repo này dựng app học ngôn ngữ khác mà giữ nguyên phương pháp. Quy tắc: **phần chung giữ nguyên, chỉ thay phần "theo ngôn ngữ"**. Mỗi phiên làm việc: cập nhật mục này nếu kiến trúc đổi, ghi nhật ký cuối file, commit + push `main`.
 
 ### 1. Kiến trúc (không build, JS thuần, mọi thứ gắn `window.App`)
-- Thứ tự nạp (`app/index.html`, đổi `?v=N` mỗi lần sửa CSS/JS): `lock.js` (ngay đầu `<body>`) → `core.js` → `session.js` → `pages.js` → `talk.js` → `copy.js` → `feedback.js` → `companion/{brain,voice,companion,progress,cloud}.js` → `own.js` → `sync.js`.
+- Thứ tự nạp (`app/index.html`, đổi `?v=N` mỗi lần sửa CSS/JS): `lock.js` (ngay đầu `<body>`) → `core.js` → `session.js` → `pages.js` → `talk.js` → `copy.js` → `feedback.js` → `companion/{brain,voice,companion,progress,cloud}.js` → `own.js` → `sync.js` → `update.js` (LUÔN cuối cùng; số `?v=N` của chính nó là "phiên bản app").
 - `core.js`: dữ liệu (`vocab.json`, `grammar.json`), lưu trữ, FSRS, chuỗi ngày, âm thanh/TTS, mic (`listen`), `mcq`, `toast`, router trang.
 - `session.js`: buổi học 50 phút 7 phần, lộ trình ngày, chấm điểm, báo cáo "cô giáo", trang Hôm nay, `practiceChar` (viết).
-- `pages.js`: Từ vựng, Ngữ pháp, Phát âm, Trò chơi, Tiến độ, Cài đặt (xuất/nhập, sao lưu). `copy.js`: chép đoạn văn. `talk.js`: gọi AI (`A.ask`, `A.askStream`). `companion/`: hội thoại giọng nói với AI. `feedback.js`: bong bóng 💬 bốn thẻ (🌐 Dịch · 💬 Hỏi cô · 📒 Sổ từ · 📝 Lỗi). `own.js`: "📎 Bài của tôi" (soạn buổi học từ ảnh, tệp, đoạn văn của người học). `sync.js`: đồng bộ hai chiều qua một kho GitHub riêng tư. `lock.js`: khóa cửa bằng mã 4 số.
+- `pages.js`: Từ vựng, Ngữ pháp, Phát âm, Trò chơi, Tiến độ, Cài đặt (xuất/nhập, sao lưu). `copy.js`: chép đoạn văn. `talk.js`: gọi AI (`A.ask`, `A.askStream`). `companion/`: hội thoại giọng nói với AI. `feedback.js`: bong bóng 💬 bốn thẻ (🌐 Dịch · 💬 Hỏi cô · 📒 Sổ từ · 📝 Lỗi). `own.js`: "📎 Bài của tôi" (soạn buổi học từ ảnh, tệp, đoạn văn của người học). `sync.js`: đồng bộ hai chiều qua một kho GitHub riêng tư. `lock.js`: khóa cửa bằng mã 4 số. `update.js`: tự cập nhật (xem "Phát hành và tự cập nhật").
 
 ### 2. Phần THEO NGÔN NGỮ (phải thay khi nhân bản)
 | Thứ | Ở đâu | Tiếng Anh | Tiếng Hàn |
@@ -58,6 +58,21 @@ Mục đích: từ repo này dựng app học ngôn ngữ khác mà giữ nguyê
 - localStorage `tlt2`, `SCHEMA = 3`, chuyển đổi bản cũ qua `MIGRATE[n]` + `migrateDoc()` (chạy khi mở app và khi nhập file). Mọi module dùng CHUNG đối tượng `S` → thay dữ liệu phải qua `adopt()` (sửa tại chỗ), không gán `S = …`.
 - `save()` ghi `S.at`; bản dự phòng `tlt2.bak` (≤ 1 lần/phút); hỏng JSON → tự lấy bản dự phòng và báo. Ảnh chụp mỗi ngày vào IndexedDB `tlt-backup` (giữ 14 ngày), khôi phục trong Cài đặt → "🗂 Bản sao lưu tự động". Xin `navigator.storage.persist()`.
 - Gộp dữ liệu (`mergeState`): từ/ngữ pháp lấy bản có `t` mới hơn; lịch sử gộp theo `id`; ngày học lấy giá trị lớn hơn; tiến độ cấp lấy lớn hơn. Dùng cho: nhiều tab (sự kiện `storage`), nhập file, đồng bộ đám mây.
+- **Phát hành và tự cập nhật (`update.js`, từ v55)**. Bài học gốc: GitHub Pages đã phát bản mới nhưng app trên màn hình chính iPhone/iPad chỉ "tiếp tục" trang cũ đang nằm trong bộ nhớ, không tự tải lại → người học không thấy bản sửa và không có chỗ nào xem đang chạy bản mấy. Cách làm:
+  - Mỗi lần phát hành: đổi TẤT CẢ `?v=N` trong `app/index.html` lên N+1 (kể cả dòng `update.js`). Không cần làm gì khác.
+  - `update.js` đọc N của chính nó, rồi tải `index.html?_=<giờ>` với `cache: 'no-store'` và so số. Kiểm tra khi: mở app, app quay lại từ nền (`visibilitychange`, `pageshow`), có mạng lại, đổi trang, và mỗi 30 phút.
+  - Có bản mới: tự tải lại NGAY nếu người học đang rảnh; đang bận (buổi học đang chạy, khung đang mở, màn hình khóa, trang `#ai`/`#talk`, máy đang đọc) thì chỉ hiện nút `#upd-bar` ở đầu màn hình "🔄 Có bản mới. Chạm để cập nhật". Trước khi tải lại: `save()` + `A.sync.flush()`. Tải lại bằng `location.replace(…?v=N…)`, mỗi bản chỉ tự thử một lần (`sessionStorage["tlt.upd.tried"]`) để không lặp vô tận.
+  - ⚙️ Cài đặt có dòng "Phiên bản app: vN" + nút "🔄 Kiểm tra bản mới".
+  - Máy còn chạy bản TRƯỚC v55 không có `update.js`: phải đóng hẳn app (vuốt bỏ) rồi mở lại MỘT lần.
+  - Trong tệp nào có biến tên `history` (ví dụ `session.js`) phải gọi `window.history.replaceState`.
+- **Quy tắc phòng giao tiếp (`companion.js`, `voice.js`, `talk.js`) rút ra từ đợt kiểm thử v55**:
+  - Mỗi lượt có một `token`; mọi `await` xong phải hỏi `alive(t)`. Rời phòng / app ra nền / bấm Xong: `token++`, `V.cancelHear(true)` (bỏ bản ghi, trả micro), `A.stopListen()`.
+  - Hai việc KHÁC NHAU: `V.stopHear()` = "nói xong, gửi đi" (giữ phần đã nói); `V.cancelHear()` = "bỏ lượt nghe" (không gửi Whisper). `A.stopListen()` gọi `cancelHear`, nên `stopHear` bật cờ `sending` trước khi gọi nó.
+  - Người học im lặng: cô giúp MỘT lần, vẫn im thì dừng ở "Cô chờ bạn — chạm để nói tiếp" (không xoay vòng gọi AI tốn tiền). Lỗi mạng / Whisper không tính là im lặng.
+  - AI hỏng thì cô vẫn nói tiếp bằng kịch bản (`A.talkOffline`), nối bằng "好的，我们接着聊" chứ không chào lại. Đang nói chuyện trực tiếp chỉ chờ AI tối đa ~16 giây (`BUDGET` trong `ask()`); mất mạng thử lại 1 lần, không phạt "nghỉ 60 giây" cả loạt model; đã đọc được một phần câu thì KHÔNG đổi model viết câu khác.
+  - Nhờ giúp khi không có AI (`offHelp`): có ý tiếng Việt → dịch máy đúng ý đó (ghi rõ "dịch máy, để tham khảo"); không có → câu mẫu của CHÍNH câu cô đang hỏi (`hint` của kịch bản), xong cô hỏi lại câu đó.
+  - Lời gọi AI cần trọn JSON (báo cáo, soạn đề) dùng `whole: true`; kết quả phải lọc phần tử rỗng / sai kiểu trước khi dùng, và hỏng thì báo cáo vẫn ra bằng điểm máy đo (`B.localScores`).
+  - Lịch sử gửi AI: Claude 24 lượt gần nhất, nhà cung cấp khác 8; luôn bắt đầu bằng lượt `user`; system prompt giữ nguyên từng chữ trong một buổi (`sysFor()`) để được tính giá bộ nhớ đệm.
 - **Đồng bộ GitHub (`sync.js`, cách chính từ v54)**. Bài học gốc: GitHub Pages chỉ PHÁT trang web, dữ liệu nằm trong từng máy; người học tưởng "dùng link GitHub là máy nào cũng thấy". Cách làm:
   - Người học tạo một kho RIÊNG TƯ `<chủ>/<repo>-data` và một fine-grained token chỉ có quyền Contents (đọc/ghi) trên kho đó, dán vào app một lần trên mỗi máy (màn hình ☁️ có nút mở sẵn 2 trang GitHub và hướng dẫn 3 bước). App TỪ CHỐI kho công khai.
   - Dữ liệu = một tệp `state.json`; mỗi lần đẩy là một commit (lịch sử commit là bản sao lưu). Đọc: `GET /repos/{repo}/contents/` (chỉ để biết sha, rất nhẹ) → `GET /git/blobs/{sha}`. Ghi: `PUT /contents/state.json` kèm `sha`; 409/422 = máy khác vừa đẩy → kéo, gộp, đẩy lại (tối đa 3 lần).
@@ -466,3 +481,23 @@ Phản hồi của người học: màn AI "rối, nhiều bước, nhiều mụ
 - Thư mục máy tính đổi thành `G:\My Drive\000BOSUA\5. APP Ngoại Ngữ`; toàn bộ project tiếng Trung (kèm `.git`) nằm trong thư mục con `TIẾNG TRUNG`, gốc thư mục con = gốc repo `KietDes/HocTiengTrung`. Không đổi mã nguồn, không đổi GitHub Pages.
 - App ngôn ngữ khác sau này: tạo thư mục con cạnh `TIẾNG TRUNG` (mỗi ngôn ngữ một repo riêng), dựng theo mục "BẢN THIẾT KẾ ĐỂ NHÂN BẢN".
 - Chạy thử trên máy: phiên mở ở thư mục cha dùng `.claude/launch.json` của thư mục cha (trỏ vào `TIẾNG TRUNG`, cổng 8765); phiên mở thẳng trong `TIẾNG TRUNG` dùng tệp riêng của nó.
+
+## Phiên 2026-12-24 (đêm) — Rà toàn bộ logic, kiểm thử 50 phút, tự cập nhật (v55)
+**Người dùng báo:** điện thoại vẫn chưa thấy bản đã sửa 15 ghi chú; yêu cầu kiểm thử kỹ 50 phút, nhất là phần giao tiếp.
+
+**Vì sao điện thoại chưa có bản mới:** GitHub Pages đã phát v54 đúng (đã kiểm bằng curl). App trên màn hình chính chỉ "tiếp tục" trang cũ, và app không có cơ chế kiểm tra bản mới → thêm `update.js` (xem bản thiết kế).
+
+**Đã sửa (tìm bằng 4 lượt đọc mã độc lập + chạy thử có kịch bản trong khung trình duyệt 375×812):**
+- Giao tiếp: nhờ giúp khi không có AI dạy câu lạc đề → dạy đúng ý / đúng câu đang hỏi. Im lặng lặp vô hạn (mỗi vòng một lượt AI) → giúp một lần rồi chờ. Rời phòng / ra nền khi đang ghi âm vẫn gửi Whisper và giữ micro → hủy sạch. "Nói xong, gửi" trên iPhone có thể bị coi là hủy → tách `stopHear` / `cancelHear`. AI quá tải / treo / mất mạng: thử model kế, giới hạn chờ ~16 giây, nối tiếp bằng kịch bản không chào lại. Lượt hỏng không còn để lại tin nhắn mồ côi trong lịch sử. Báo cáo cuối buổi không còn mất khi AI trả JSON thiếu mục hay có phần tử rỗng. Thi HSK luôn trả lại thiết lập "ẩn chữ". Từ ngắn ở chế độ Phát âm không phải chờ đủ 3 giây.
+- Buổi học: rời trang giữa buổi thì phần đang chạy dừng hẳn (trước đây máy có thể đọc tiếp ở trang khác); đồng hồ hết giờ không còn ghi đĩa mỗi giây; buổi mới bắt đầu ở phần đầu tiên còn giờ; tạm dừng thì các vòng tự đọc (thẻ từ, nghe cả bài, Shadowing) dừng thật và một chạm là học tiếp; từ vừa sai được hỏi lại sau 3 và 9 câu (không phải ngay câu kế); "Bài của tôi" có câu một cụm không còn treo phần Ngữ pháp; chữ không tải được nét thì bỏ qua không trừ điểm; ghi âm so sánh dừng khi sang câu khác; số ngày tăng theo ngày của buổi vừa học; nút "Về trang Hôm nay" luôn chạy.
+- Lưu trữ: bản sao dự phòng ghi riêng (hỏng không kéo theo bản chính); `replaceAll` ghi xong mới báo đồng bộ; kho từ tải hỏng thì thử lại 3 lần rồi hiện nút "Thử lại"; nhập tệp xét dữ liệu thô (không thay mất tiến độ khi kho từ chưa tải xong).
+- Đồng bộ GitHub: lỗi thì giãn dần lần thử (30 giây → 10 phút) và chỉ báo một lần; yêu cầu treo tự hủy sau 25 giây; đang làm dở (buổi học, màn hình nghỉ, chép chữ, nói chuyện AI, bong bóng, khung mở) chỉ đẩy lên, không kéo về; rời app thì đẩy một yêu cầu duy nhất (keepalive khi tệp nhỏ); cờ "thay toàn bộ" chỉ gỡ sau khi đẩy thành công; đã bật GitHub thì đường Supabase cũ đứng yên.
+- Khác: trò chơi Mưa chữ xóa đúng chữ vừa trả lời; bong bóng 💬 không còn coi tiếng Việt gõ không dấu là pinyin ("toi yeu ban" ra 我爱你), tra được nü / lü; danh sách "Bài của tôi" không lệch nút sau khi soạn bài mới.
+
+**Đã chạy thử (tất cả đạt, 0 lỗi JavaScript):** 12 trang; buổi học đủ 7 phần đến báo cáo (bài HSK và "Bài của tôi"), tạm dừng, rời trang (ở lại / đồng ý), học tiếp, thoát buổi; phòng giao tiếp với AI giả lập (luồng SSE) + micro giả lập (tín hiệu âm thanh, đi đúng đường ghi âm → VAD → Whisper giả): 6 chế độ (tự do, học với cô, đóng vai, phát âm, phản xạ, thi HSK), rảnh tay nhiều lượt, "Bí rồi", AI 529 / treo / mất mạng / hết tiền / đứt giữa luồng, im lặng, rời phòng giữa lượt; đồng bộ với GitHub giả lập (kết nối, nhận từ máy khác, hai máy cùng sửa, lỗi 500, đang ở trang AI); dữ liệu hỏng tự khôi phục từ bản sao; tự cập nhật (rảnh thì tự tải, đang học thì hiện nút, không lặp).
+
+**CHƯA thử được (không có trong khung thử):** micro thật và iPhone/iPad thật (quyền micro, AudioContext sau cuộc gọi), khóa Claude / Groq thật, token GitHub thật, giọng đọc thật của máy.
+
+**Sửa thêm ở cuối phiên:** AI treo → tối đa 16 giây rồi cô nói tiếp theo kịch bản (không đứng im); câu trả lời một chữ Hán (好, 是) được nhận; gợi ý của kịch bản không còn bị ghi thành lỗi của người học; Whisper lỗi trên iPhone → chuyển sang gõ (không rơi vào nhận giọng của trình duyệt vốn hỏng trên iOS); không có micro thì nhãn là "Gõ câu trả lời bên dưới"; báo cáo AI trả về mảng có phần tử rỗng không làm sập; Chép chữ: chữ không tải được nét thì bỏ qua, không tính sai; trang Từ vựng tìm được nghĩa tiếng Việt gõ không dấu (hoc, cam on) và không báo lỗi khi rời trang lúc đang gõ; ôn từ: từ sai được hỏi lại sau 3 rồi 9 câu.
+
+**Để ngỏ có chủ ý:** hai tab cùng mở trên một máy ghi đè nhau (hiếm); `save()` chưa gộp nhịp ghi; trang `#talk` cũ giữ nguyên; thời gian chờ im lặng mặc định 5 giây (người học tự chỉnh ở ⚙️ Cài đặt trò chuyện, hoặc chạm để gửi ngay). Phiên bản `?v=55`.

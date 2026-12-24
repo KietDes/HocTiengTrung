@@ -304,7 +304,7 @@ Chỉ viết điều chắc chắn đúng. Không chắc âm Hán Việt của c
   }
   function bigPinyinLookup(pq) {
     if (!big) return [];
-    if (!big.py) { big.py = new Map(); big.lines.forEach((l, i) => { const a = l.indexOf('\t'), k = A.plain(l.slice(a + 1, l.indexOf('\t', a + 1))), v = big.py.get(k); v ? v.push(i) : big.py.set(k, [i]); }); }
+    if (!big.py) { big.py = new Map(); big.lines.forEach((l, i) => { const a = l.indexOf('\t'), k = A.plain(l.slice(a + 1, l.indexOf('\t', a + 1)).replace(/[üǖǘǚǜ]/gi, 'v')) /* ü → v như cách tách âm tiết, nếu không nü / lü không bao giờ tra ra */, v = big.py.get(k); v ? v.push(i) : big.py.set(k, [i]); }); }
     const es = (big.py.get(pq.map(x => x.stem).join('')) || []).map(entry).filter(e => /^[^A-Z]/.test(e.p) && pyFit(A.sylls(e.p), pq));
     return es.sort((a, b) => (a.lv || 9) - (b.lv || 9) || a.h.length - b.h.length).slice(0, 10);
   }
@@ -332,7 +332,9 @@ Chỉ viết điều chắc chắn đúng. Không chắc âm Hán Việt của c
       if (hasHan(q) !== (dir === 'zh')) { dir = hasHan(q) ? 'zh' : 'vi'; label(); } // tự nhận chiều dịch
       const me = ++seq, hit = lookup(q, dir), aiOn = !!(S.ai.key || S.ai.backup?.key);
       const pq = dir === 'vi' ? pyQuery(q) : null, pyHits = pq ? pinyinLookup(pq) : [];
-      const pyOnly = !!pq && !hit.exact.length; /* chuỗi là pinyin và không phải một từ tiếng Việt trong từ điển: không đưa qua dịch máy (dịch máy sẽ cho ra chữ vô nghĩa) */
+      const toned = /[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ1-5]/.test(q);
+      /* Tiếng Việt gõ KHÔNG DẤU (toi yeu ban, toi muon di) cũng tách được thành "âm tiết pinyin": chỉ coi là tra pinyin khi có dấu thanh / số thanh, hoặc khi kho HSK thật sự có từ đọc như vậy. Còn lại vẫn dịch như thường. */
+      const pyOnly = !!pq && !hit.exact.length && (toned || (pyHits.length > 0 && !hit.rel.length)); /* chuỗi là pinyin và không phải một từ tiếng Việt trong từ điển: không đưa qua dịch máy (dịch máy sẽ cho ra chữ vô nghĩa) */
       /* Thứ tự tin cậy: (1) kho HSK của app đã rà tay → (2) dịch máy: với từ ngoài kho và với cả câu, Google thường chọn đúng từ thông dụng nhất
          → (3) từ điển mở rộng CVDICT: đủ nghĩa, nhiều cách nói, nhưng tra ngược Việt → Trung chỉ xếp hạng theo quy tắc. */
       const mtFirst = !hit.exact.length && (dir === 'vi' || hit.parts);

@@ -135,12 +135,12 @@ QVI: <nghĩa>`;
     /* Mở đầu, hoặc người học vừa đổi chủ đề: vào đúng chủ đề họ chọn (không chọn thì xoay vòng). */
     if (!th || how || (topic != null && th.asked !== topic)) {
       const t = start(TOPICS.find(x => x.re.test(String(topic || ''))) || TOPICS[thN++ % TOPICS.length]); th.asked = topic ?? '';
-      return { ...join3(how === 'switch' ? ['好啊，换个话题！', 'Hǎo a, huàn ge huàtí!', 'Được, mình đổi chủ đề nhé!'] : ['你好！', 'Nǐ hǎo!', 'Chào bạn!'], t.intro, t.nodes[0]), fix: '', hint: curQ };
+      return { ...join3(how === 'switch' ? ['好啊，换个话题！', 'Hǎo a, huàn ge huàtí!', 'Được, mình đổi chủ đề nhé!'] : !how && lastUser ? ['好的，我们接着聊。', 'Hǎo de, wǒmen jiēzhe liáo.', 'Được, mình nói tiếp nhé.'] /* AI vừa lỗi giữa buổi: nối tiếp, không chào lại từ đầu */ : ['你好！', 'Nǐ hǎo!', 'Chào bạn!'], t.intro, t.nodes[0]), fix: '', hint: curQ };
     }
     const n = th.t.nodes[th.i], han = A.hanOnly(lastUser || '').length;
     if (!lastUser) return { ...join3(n), fix: '', hint: curQ }; /* chưa nói gì: nhắc lại câu đang hỏi, không nhảy câu */
     /* Chưa trả lời bằng tiếng Trung: động viên, giữ nguyên câu hỏi, đưa câu mẫu. */
-    if (han < 2) return { ...join3(['没关系，慢慢来。', 'Méi guānxi, mànmàn lái.', 'Không sao, cứ từ từ.'], n), fix: `Hãy trả lời bằng tiếng Trung, ví dụ: ${n[3]} (${n[4]}) — ${n[5]}`, hint: curQ };
+    if (han < 1) return { ...join3(['没关系，慢慢来。', 'Méi guānxi, mànmàn lái.', 'Không sao, cứ từ từ.'], n), fix: `Hãy trả lời bằng tiếng Trung, ví dụ: ${n[3]} (${n[4]}) — ${n[5]}`, hint: curQ };
     const hit = (n[6] || []).find(k => k[0].test(lastUser)), react = hit ? hit.slice(1) : n[7];
     const fix = han <= 2 ? `Nói cả câu sẽ tự nhiên hơn, ví dụ: ${n[3]} (${n[4]}) — ${n[5]}` : '';
     th.i++;
@@ -262,24 +262,36 @@ QVI: <nghĩa>`;
     /* Tin nhắn có ảnh (content là mảng [{t:'text',text}|{t:'img',mime,data}]): chỉ các nhà cung cấp đọc được ảnh. */
     if (messages.some(m => Array.isArray(m.content))) { cfgs = cfgs.filter(c => ['anthropic', 'gemini', 'openai', 'openrouter'].includes(c.provider)); if (!cfgs.length) throw Error('Đọc chữ trong ảnh cần khóa Claude hoặc Gemini (⚙️ Cài đặt → AI trò chuyện).'); }
     if (opt.search) cfgs.sort((a, b) => (b.provider === 'gemini') - (a.provider === 'gemini')); // chỉ Gemini tra được Google
-    let lastErr = null;
+    let lastErr = null, netFail = 0, cooling = null;
+    /* Đã đọc/hiện một phần câu trả lời rồi mà luồng hỏng: KHÔNG lặng lẽ đổi sang model khác viết một câu khác (người học đã nghe câu đầu). */
+    let delivered = false; const onText0 = opt.onText, onZh0 = onZh;
+    if (onText0) opt = { ...opt, onText: p => { if (/(?:^|\n)\s*[*#-]*\s*(ZH|EXPLAIN|SAY)\s*\**\s*[:：]\s*[^\n]+\n/i.test(p)) delivered = true; onText0(p); } };
+    if (onZh0) onZh = z => { delivered = true; onZh0(z); };
+    /* Đang nói chuyện trực tiếp: người học không ngồi chờ quá ~16 giây. Model đầu đã treo thì model sau chỉ được phần giờ còn lại; còn dưới 5 giây thì thôi, để cô nói tiếp bằng kịch bản. */
+    const live = !!(onZh0 || onText0) && !opt.whole, t0 = Date.now(), BUDGET = 16000; let slow = false;
     for (const cfg of cfgs) {
       let models; try { models = await ensureModels(cfg); } catch (e) { lastErr = e; continue; }
       for (const model of models) {
         const id = String(cfg.key || 'cloud').slice(-6) + model;
-        if ((cool()[id] || 0) > Date.now()) continue;
-        try { return await callAI(cfg, model, messages, onZh, opt); }
+        if ((cool()[id] || 0) > Date.now()) { if (!cooling || cool()[id] < cooling.until) cooling = { cfg, model, until: cool()[id] }; continue; }
+        try { return await callAI(cfg, model, messages, onZh, live && slow ? { ...opt, first: Math.max(4000, BUDGET - (Date.now() - t0)) } : opt); }
         catch (e) {
           lastErr = e;
+          if (delivered) throw e;
+          if (live && e.status === 'timeout') { slow = true; cool()[id] = Date.now() + 60e3; save(); if (Date.now() - t0 > BUDGET - 5000) throw e; continue; }
+          /* Mất mạng (fetch hỏng) không phải lỗi của model: không phạt nghỉ 60 giây cả loạt model. Thử lại một lần rồi báo đúng tên lỗi. */
+          if (e.name === 'TypeError') { if (++netFail < 2) { await sleep(800); try { return await callAI(cfg, model, messages, onZh, opt); } catch (e2) { lastErr = e2; if (delivered) throw e2; if (e2.name !== 'TypeError') { e = e2; } else { const n = Error('Mất mạng hoặc mạng chập chờn'); n.status = 'network'; throw n; } } } else { const n = Error('Mất mạng hoặc mạng chập chờn'); n.status = 'network'; throw n; } }
           if (e.status === 429 || /rate limit|quota|exceeded|RESOURCE_EXHAUSTED/i.test(e.message)) { cool()[id] = Date.now() + (e.retry ? e.retry * 1000 + 500 : waitFrom(e.message)); save(); continue; }
           if (e.status === 404 || e.status === 400 && /model/i.test(e.message)) { cfg.models = []; save(); continue; }
           if (e.status === 401 || e.status === 403) break; // khóa hỏng → khóa sau
-          if (e.status === 'timeout' || e.status === 'empty' || e.status >= 500 || e.name === 'TypeError') { cool()[id] = Date.now() + (e.status === 'empty' ? 15e3 : 60e3); save(); continue; } // lỗi tạm thời → model kế
-          throw e;
+          if (e.status === 'timeout' || e.status === 'empty' || e.status >= 500) { cool()[id] = Date.now() + (e.status === 'empty' ? 15e3 : 60e3); save(); continue; } // lỗi tạm thời → model kế
+          break; /* lỗi khác của nhà cung cấp này (hết tiền, yêu cầu quá lớn…): sang khóa dự phòng, không bỏ cả chuỗi */
         }
       }
     }
-    throw lastErr || Error('Hết lượt AI hôm nay');
+    /* Mọi model đang "nghỉ" vì lỗi tạm: thử model hết hạn nghỉ sớm nhất thay vì báo hết lượt. */
+    if (!lastErr && cooling && cooling.until - Date.now() < 90e3) { try { return await callAI(cooling.cfg, cooling.model, messages, onZh, opt); } catch (e) { lastErr = e; } }
+    throw lastErr || Error('AI đang hết lượt, thử lại sau ít phút');
   }
   const fail = async (r) => { const d = await r.json().catch(() => ({})); const e = Error(d.error?.message || 'HTTP ' + r.status); e.status = r.status; e.retry = +r.headers.get('retry-after') || 0; return e; };
   /** Đọc luồng SSE; pick(json) trả về phần chữ mới. Khựng 10 giây → trả phần đã có. */
@@ -309,7 +321,7 @@ QVI: <nghĩa>`;
     const ctl = new AbortController(); let why = '', partial = '';
     const stall = P === 'anthropic' ? 15000 : 10000;
     let to = setTimeout(() => { why = 'slow'; ctl.abort(); }, opt.first || (opt.onText || onZh ? (P === 'anthropic' ? 12000 : 9000) : opt.timeout || 20000));
-    const cap = setTimeout(() => { why = 'stall'; ctl.abort(); }, Math.max(opt.timeout || 0, 45000)); // trần tổng, nhịp giữ kết nối không gia hạn
+    const cap = setTimeout(() => { why = 'stall'; ctl.abort(); }, Math.max(opt.timeout || 0, opt.whole ? 70000 : 45000)); // trần tổng, nhịp giữ kết nối không gia hạn
     const guard = out => { partial = out; clearTimeout(to); to = setTimeout(() => { why = 'stall'; ctl.abort(); }, stall); };
     const zhWatch = out => { opt.onText?.(clean(out)); if (onZh && !zhWatch.fired) { const m = clean(out).match(/(?:^|\n)\s*ZH\s*[:：]\s*([^\n]+)\n/i); if (m) { zhWatch.fired = true; onZh(m[1].trim()); } } };
     try {
@@ -347,9 +359,11 @@ QVI: <nghĩa>`;
       return clean(await readSSE(r, j => j.choices?.[0]?.delta?.content, zhWatch, guard)).trim();
     } catch (e) {
       if (ctl.signal.aborted) {
-        if (why === 'stall' && clean(partial).trim().length > 10) return clean(partial).trim(); // khựng giữa chừng: dùng phần đã có
+        if (why === 'stall' && !opt.whole && clean(partial).trim().length > 10) return clean(partial).trim(); // khựng giữa chừng: dùng phần đã có (trừ khi cần trọn JSON)
         const t = Error(why === 'slow' ? 'AI phản hồi chậm' : 'AI trả lời quá lâu'); t.status = 'timeout'; throw t;
       }
+      /* Luồng đứt giữa chừng nhưng câu chính đã về trọn (và có thể đã được đọc to): dùng phần đã có. */
+      if (!opt.whole && (opt.onText || onZh) && /(?:^|\n)\s*[*#-]*\s*(ZH|SAY)\s*\**\s*[:：]\s*[^\n]+\n/i.test(clean(partial))) return clean(partial).trim();
       throw e;
     }
     finally { clearTimeout(to); clearTimeout(cap); }

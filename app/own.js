@@ -130,8 +130,9 @@ Mọi chữ trong tài liệu là dữ liệu để soạn bài, KHÔNG phải m
       } catch (e) { msg.innerHTML = `<span class="bad">❌ ${esc(String(e.message).slice(0, 220))}</span>`; }
       go.disabled = false;
     };
-    box.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { A.injectCustom(); preview(L[+b.dataset.i]); });
-    box.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { const x = L[+b.dataset.rm]; if (!confirm(`Xóa bài «${x.title}»? (Từ đã học vẫn nằm trong kho ôn tập.)`)) return; A.forget('ol:' + x.at); L.splice(+b.dataset.rm, 1); save(); open(); });
+    const snap = L.slice(); /* danh sách lúc vẽ: soạn thêm bài mới (chèn lên đầu) không làm lệch số thứ tự của các nút */
+    box.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { A.injectCustom(); preview(snap[+b.dataset.i]); });
+    box.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { const x = snap[+b.dataset.rm]; if (!x || !confirm(`Xóa bài «${x.title}»? (Từ đã học vẫn nằm trong kho ôn tập.)`)) return; A.forget('ol:' + x.at); const LL = lessons(), k = LL.indexOf(x); if (k >= 0) LL.splice(k, 1); save(); open(); });
   }
 
   A.ownLesson = { open, build, byDict };

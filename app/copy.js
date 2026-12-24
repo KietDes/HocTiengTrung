@@ -30,7 +30,7 @@
     return out;
   }
   async function fromBank() {
-    bank ||= await fetch('../data/copy-passages.json?v=27').then(r => r.json()).catch(() => []);
+    if (!bank?.length) bank = await fetch('../data/copy-passages.json?v=27').then(r => r.json()).catch(() => []); /* tải hỏng thì lần sau thử lại, không nhớ mãi danh sách rỗng */
     const pool = bank.filter(b => b.topic === topic);
     const best = (pool.length ? pool : bank).slice().sort((a, b) => Math.abs(a.len - len) - Math.abs(b.len - len))[0];
     if (!best) throw Error('Không tải được bài mẫu.');

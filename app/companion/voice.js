@@ -26,7 +26,9 @@
   /* ---------- Micro dùng chung (xin quyền một lần) ---------- */
   let stream = null, actx = null, analyser = null, buf = null;
   async function mic() {
-    if (stream && stream.getTracks().some(t => t.readyState === 'live')) return stream;
+    if (actx && actx.state !== 'running') await actx.resume().catch(() => { }); /* iOS treo AudioContext sau cuộc gọi / khi app ra nền */
+    if (stream && stream.getTracks().some(t => t.readyState === 'live' && !t.muted)) return stream;
+    releaseMic();
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     actx ||= new (window.AudioContext || window.webkitAudioContext)();
     if (actx.state === 'suspended') await actx.resume();
@@ -36,16 +38,22 @@
     return stream;
   }
   function level() { if (!analyser) return 0; analyser.getFloatTimeDomainData(buf); let s = 0; for (const v of buf) s += v * v; return Math.sqrt(s / buf.length); }
-  function releaseMic() { stream?.getTracks().forEach(t => t.stop()); stream = null; }
+  function releaseMic() { try { stream?.getTracks().forEach(t => t.stop()); } catch { } stream = null; analyser = null; }
 
   /* ---------- Whisper ---------- */
   const HALLU = /字幕|谢谢观看|谢谢收看|请不吝|点赞|订阅|明镜|Amara|字幕由/;
   let recState = null;
   // Chạm nút khi đang nghe = "nói xong, gửi ngay" (giữ phần đã nói, không bỏ đi).
-  function stopHear() { if (recState) recState.stop(); A.stopListen(); }
+  let sending = false;
+  function stopHear() { if (recState) recState.stop(); sending = true; try { A.stopListen(); } finally { sending = false; } } /* sending: A.stopListen() bên dưới không được biến "nói xong" thành "bỏ câu vừa nói" */
+  /** Bỏ hẳn lượt nghe đang chạy (rời trang, kết thúc, app ra nền): dừng ghi, KHÔNG gửi Whisper, trả micro cho máy. */
+  let cancelN = 0;
+  function cancelHear(release) { if (sending) return; cancelN++; if (recState) recState.stop(); if (release) releaseMic(); } /* release: trả hẳn micro (rời phòng, ra nền); giữa các lượt thì giữ để iPhone không hỏi quyền lại */
   /** Ghi âm tới khi người nói dừng (VAD), gửi Whisper. Trả về {text, conf, ms} | {error}. */
   async function hearWhisper({ lang = 'zh', onLevel, onWait, maxWait = 9000, silence = 1500 } = {}) {
+    const myCancel = cancelN;
     try { await mic(); } catch (e) { return { error: /denied|NotAllowed/i.test(e.name + e.message) ? 'blocked' : 'unsupported' }; }
+    if (myCancel !== cancelN) return { error: 'silent' }; /* bị hủy ngay trong lúc xin micro */
     const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/aac'].find(t => MediaRecorder.isTypeSupported?.(t)) || '';
     const rec = new MediaRecorder(stream, type ? { mimeType: type } : {});
     const chunks = []; rec.ondataavailable = e => e.data.size && chunks.push(e.data);
@@ -69,7 +77,8 @@
       if (now - t0 > 60000) return stop();
     };
     raf = setInterval(tick, 50);
-    await finished; recState = null;
+    await finished; if (recState?.stop === stop) recState = null;
+    if (myCancel !== cancelN) return { error: 'silent' }; /* đã bỏ lượt nghe này: không gửi đi */
     if (!speaking || lastVoice - firstVoice < 250) return { error: 'silent' };
     const blob = new Blob(chunks, { type: rec.mimeType || type || 'audio/webm' });
     const ext = /mp4|aac|m4a/.test(blob.type) ? 'm4a' : 'webm';
@@ -82,7 +91,10 @@
     if (lang === 'zh' && !arguments[0]?.pron) fd.append('prompt', '以下是普通话的句子，使用简体中文。');
     try {
       const sc = sttCfg(); if (!sc) return { error: 'whisper', msg: 'chưa có khóa Groq' };
-      const r = await fetch(A.aiBase(sc.provider) + '/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + await A.aiBearer(sc) }, body: fd });
+      arguments[0]?.onUpload?.();
+      const ctl = new AbortController(), kill = setTimeout(() => ctl.abort(), 15000); let r;
+      try { r = await fetch(A.aiBase(sc.provider) + '/audio/transcriptions', { method: 'POST', signal: ctl.signal, headers: { Authorization: 'Bearer ' + await A.aiBearer(sc) }, body: fd }); }
+      finally { clearTimeout(kill); }
       const d = await r.json().catch(() => ({}));
       if (!r.ok) return { error: 'whisper', msg: d.error?.message || 'HTTP ' + r.status, status: r.status };
       const segs = d.segments || [];
@@ -92,19 +104,19 @@
       if (lang === 'zh') text = A.toSimp ? A.toSimp(text) : text;
       const lp = segs.length ? segs.reduce((a, s) => a + (s.avg_logprob ?? -0.5), 0) / segs.length : -0.4;
       return { text, conf: Math.round(100 * Math.exp(lp)), ms: Math.round(firstVoice - t0) };
-    } catch (e) { return { error: 'network', msg: e.message }; }
+    } catch (e) { return { error: 'network', msg: e.name === 'AbortError' ? 'Whisper trả lời quá lâu' : e.message }; }
   }
 
   /** Nghe một câu. opt: {lang:'zh'|'vi', onPartial, onLevel}. */
   async function hear(opt = {}) {
     // Luyện phát âm: ưu tiên nhận giọng của trình duyệt (Whisper hay tự sửa câu cho đúng, che mất lỗi).
-    const eng = opt.pron && A.hasMic ? 'browser' : engine();
+    const eng = opt.pron && A.hasMic && !isIOS && S.comp.stt !== 'whisper' ? 'browser' : engine(); /* iPhone: nhận giọng của trình duyệt hỏng → vẫn dùng Whisper */
     if (!eng) return { error: 'unsupported' };
     A.stopSpeak();
     if (eng === 'whisper') {
       const r = await hearWhisper(opt);
       // Whisper lỗi (hết lượt, mạng) → dùng nhận giọng của trình duyệt nếu có
-      if (r.error === 'whisper' || r.error === 'network') { if (A.hasMic) { A.toast('Whisper lỗi (' + (r.msg || r.error).slice(0, 80) + ') → dùng nhận giọng của trình duyệt.'); return hearBrowser(opt); } }
+      if (r.error === 'whisper' || r.error === 'network') { if (A.hasMic && !isIOS) { /* iPhone: bộ nhận giọng của trình duyệt hỏng, chuyển sang nó là mất luôn micro cả buổi → chỉ báo lỗi để người học chạm nói lại */ A.toast('Whisper lỗi (' + (r.msg || r.error).slice(0, 80) + ') → dùng nhận giọng của trình duyệt.'); return hearBrowser(opt); } }
       return r;
     }
     return hearBrowser(opt);
@@ -237,5 +249,5 @@
     save();
   }
 
-  A.voice = { engine, hear, stopHear, bargeIn, diagnose, logSounds, releaseMic, isIOS, canRecord, whisperReady };
+  A.voice = { engine, hear, stopHear, cancelHear, bargeIn, diagnose, logSounds, releaseMic, isIOS, canRecord, whisperReady };
 })();

@@ -30,7 +30,7 @@
   const RECORDS = ['words', 'gram', 'history', 'daily', 'days', 'best', 'grammar', 'hard', 'feedback', 'custom', 'talkReview', 'streak', 'notebook', 'copies', 'ownLessons', 'gone'];
   const SKIP = new Set([...LOCAL, ...RECORDS, 'at', 'v', 'epoch']);
   const on = () => !!(cfg.token && cfg.repo);
-  let busy = false, queued = null, dirty = false, pushTimer = 0, state = 'off', lastMsg = '';
+  let busy = false, queued = null, dirty = false, pushTimer = 0, state = 'off', lastMsg = '', failN = 0, retryAt = 0, leaving = false, replacing = false;
   const GAP = 5 * 6e4; /* khi đang học liên tục: tối đa một lần đẩy mỗi 5 phút (việc quan trọng thì đẩy ngay, xem flush) */
 
   const strip = d => { const o = {}; for (const k of Object.keys(d).sort()) if (!LOCAL.includes(k)) o[k] = d[k]; return o; };
@@ -42,13 +42,19 @@
   const enc = s => { const b = new TextEncoder().encode(s); let o = ''; for (let i = 0; i < b.length; i += 0x8000) o += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(o); };
   const dec = s => new TextDecoder().decode(Uint8Array.from(atob(String(s).replace(/\s/g, '')), c => c.charCodeAt(0)));
   const getBase = () => { try { return JSON.parse(localStorage[BK] || 'null'); } catch { return null; } };
-  const setBase = d => { const b = {}; for (const k in d) if (!SKIP.has(k) && d[k] !== undefined) b[k] = cs(d[k]); try { localStorage[BK] = JSON.stringify(b); } catch { } };
+  const mkBase = d => { const b = {}; for (const k in d) if (!SKIP.has(k) && d[k] !== undefined) b[k] = cs(d[k]); return b; };
+  const putBase = b => { try { localStorage[BK] = JSON.stringify(b); } catch { } };
+  const setBase = d => putBase(mkBase(d));
   const rich = d => Object.keys(d.words || {}).length + (d.history || []).length * 5 + (d.feedback || []).length;
 
   async function gh(path, opt = {}) {
     let r;
-    try { r = await fetch(API + path, { method: opt.method || 'GET', cache: 'no-store', headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + (opt.token || cfg.token), 'X-GitHub-Api-Version': '2022-11-28', ...(opt.body ? { 'Content-Type': 'application/json' } : {}) }, body: opt.body ? JSON.stringify(opt.body) : undefined }); }
+    /* Hẹn giờ 25 giây: một yêu cầu treo (iPhone đóng băng trang khi ra nền, wifi cần đăng nhập) không được khóa đồng bộ mãi mãi.
+       Lúc rời app: keepalive để trình duyệt gửi nốt dù trang đã ẩn (chỉ được với nội dung dưới ~60 KB). */
+    const body = opt.body ? JSON.stringify(opt.body) : undefined, ctl = new AbortController(), kill = setTimeout(() => ctl.abort(), 25000);
+    try { r = await fetch(API + path, { method: opt.method || 'GET', cache: 'no-store', signal: ctl.signal, ...(leaving && body && body.length < 60000 ? { keepalive: true } : {}), headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + (opt.token || cfg.token), 'X-GitHub-Api-Version': '2022-11-28', ...(opt.body ? { 'Content-Type': 'application/json' } : {}) }, body }); }
     catch (e) { const x = Error('Không có mạng hoặc GitHub không phản hồi.'); x.net = true; throw x; }
+    finally { clearTimeout(kill); }
     if (r.ok) return r.json();
     const d = await r.json().catch(() => ({})), x = Error(d.message || 'HTTP ' + r.status); x.status = r.status; throw x;
   }
@@ -94,10 +100,12 @@
   const statusHtml = () => !on() ? '<b class="bad">Chưa bật.</b> Dữ liệu học đang chỉ nằm trong máy này.'
     : state === 'err' ? `<b class="bad">⚠️ Lỗi đồng bộ:</b> ${esc(lastMsg)}`
       : state === 'busy' ? '🔄 Đang đồng bộ…' : `<b class="good">✅ Đang đồng bộ</b> với <code>${esc(cfg.repo)}</code> · lần gần nhất ${clock(cfg.okAt)}`;
-  function fail(e) {
+  function fail(e, was) {
+    /* Lỗi thì giãn dần lần thử lại (30 giây → 10 phút; token hỏng: 30 phút), không gõ GitHub 15 giây một lần suốt buổi học. Bấm "Đồng bộ ngay" thì thử liền. */
+    failN++; retryAt = Date.now() + (e.net ? 30e3 : e.status === 401 ? 30 * 6e4 : Math.min(10 * 6e4, 30e3 * 2 ** Math.min(failN, 5)));
     if (e.net) return setState(cfg.okAt ? 'ok' : 'err', 'mất mạng, sẽ tự thử lại'); /* mất mạng: im lặng thử lại sau */
     const msg = e.status === 401 ? 'mã truy cập (token) sai, hết hạn hoặc đã bị thu hồi. Tạo token mới rồi dán lại.' : e.status === 403 ? 'token không có quyền ghi vào kho (cần Contents: Read and write), hoặc GitHub đang giới hạn lượt gọi.' : e.status === 404 ? 'không thấy kho dữ liệu, hoặc token không được cấp cho kho này.' : String(e.message).slice(0, 140);
-    if (state !== 'err') A.toast('⚠️ Đồng bộ GitHub lỗi: ' + msg, 6000);
+    if (was !== 'err') A.toast('⚠️ Đồng bộ GitHub lỗi: ' + msg, 6000); /* chỉ báo một lần cho một đợt lỗi */
     setState('err', msg);
   }
   function applied(changed) {
@@ -106,7 +114,7 @@
     A.feedback?.refresh?.();
     if (!changed) return;
     /* Dữ liệu mới từ máy khác: vẽ lại trang nếu người học không đang làm dở việc gì. */
-    if (!A.session?.running && !$('#modal') && !$('#fb-panel') && ['today', 'progress', 'vocab', 'grammar'].includes(A.page)) A.go(A.page);
+    if (!A.session?.busy && !A.session?.running && !$('#modal') && !$('#fb-panel') && ['today', 'progress', 'vocab', 'grammar'].includes(A.page)) A.go(A.page); /* busy: cả màn hình nghỉ giữa hai phần và màn hình báo cáo cuối buổi */
     A.toast('☁️ Đã nhận dữ liệu mới từ máy khác.', 2500);
   }
 
@@ -129,11 +137,13 @@
     const now = sig(S);
     if (now === cfg.pushed && cfg.sha) { dirty = false; return false; }
     const body = strip(S); body.at = S.at || Date.now();
+    const baseNow = mkBase(S); /* chụp ĐÚNG bản gửi đi: thiết lập đổi trong lúc đang gửi không được ghi nhầm là "đã lên GitHub" */
     try {
       const r = await gh(`/repos/${cfg.repo}/contents/${FILE}`, { method: 'PUT', body: { message: `sync ${new Date().toISOString().slice(0, 16).replace('T', ' ')} · ${device()}`, content: enc(JSON.stringify(body)), ...(cfg.sha ? { sha: cfg.sha } : {}) } });
-      cfg.sha = r.content.sha; cfg.pushed = now; cfg.okAt = cfg.pushAt = Date.now(); saveCfg(); setBase(S); dirty = false;
+      cfg.sha = r.content.sha; cfg.pushed = now; cfg.okAt = cfg.pushAt = Date.now(); saveCfg(); putBase(baseNow); dirty = sig(S) !== now;
       return true;
     } catch (e) {
+      if ((e.status === 409 || e.status === 422) && tries < 3 && replacing) { const h = await head(); if (h) cfg.sha = h.sha; else delete cfg.sha; return push(tries + 1); } /* đang thay toàn bộ: không gộp bản cũ vào, chỉ lấy lại mã bản rồi đẩy đè */
       if ((e.status === 409 || e.status === 422) && tries < 3) { const p = await pull(true); if (p.none) delete cfg.sha; if (p.changed) applied(true); return push(tries + 1); }
       throw e;
     }
@@ -144,30 +154,38 @@
   async function sync(opt = {}) {
     if (!on()) return;
     if (busy) { if (opt.push || opt.force) queued = opt; return; } /* đang đồng bộ dở: việc cần đẩy ngay thì xếp hàng, chạy liền sau đó */
-    if (A.session?.running && !opt.force && !opt.pushOnly) opt = { ...opt, pushOnly: true }; /* đang trong buổi học: không thay dữ liệu dưới chân, chỉ đẩy lên */
-    busy = true; setState('busy');
+    if (!opt.force && retryAt > Date.now()) { if (opt.push) dirty = true; return; } /* vừa lỗi: chờ hết thời gian giãn */
+    /* Đang làm dở việc gì (buổi học, màn hình nghỉ giữa hai phần, chép chữ, nói chuyện với AI, bong bóng 💬 hay một khung đang mở):
+       KHÔNG thay dữ liệu dưới chân (các màn hình đó đang giữ tham chiếu tới dữ liệu cũ, kéo về là phần đang làm ghi vào chỗ bị bỏ). Chỉ đẩy lên. */
+    const midWork = A.session?.running || $('#view .transition, #view .ses') || ['copy', 'write', 'ai', 'talk'].includes(A.page) || $('#fb-panel') || $('#modal');
+    if (midWork && !opt.force && !opt.pushOnly) opt = { ...opt, pushOnly: true };
+    const was = state; busy = true; setState('busy');
     try {
       let changed = false;
-      if (cfg.replace) { /* máy này vừa khôi phục / nhập tệp: bản của máy này thay bản trên GitHub */
+      replacing = !!cfg.replace;
+      if (replacing) { /* máy này vừa khôi phục / nhập tệp: bản của máy này thay bản trên GitHub. Cờ chỉ gỡ SAU khi đẩy thành công. */
         const h = await head(); if (h) cfg.sha = h.sha; else delete cfg.sha;
-        cfg.pushed = ''; delete cfg.replace; saveCfg();
+        cfg.pushed = ''; saveCfg(); opt = { ...opt, push: true };
       } else if (!opt.pushOnly) {
         const p = await pull(opt.force); changed = !!p.changed;
         if (p.none) { delete cfg.sha; cfg.pushed = ''; }
+        if (changed) applied(true); /* vẽ dữ liệu vừa nhận NGAY, kể cả khi bước đẩy phía sau lỗi */
       }
       /* Đẩy ngay khi: được yêu cầu (ghi chú, xong buổi, rời app, bấm tay), chưa có tệp, hoặc đã cách lần đẩy trước đủ lâu.
          Còn lại (lần kiểm tra định kỳ) chỉ hẹn giờ: bộ đếm thời gian học đổi liên tục, đẩy mỗi lần kiểm tra thì kho đầy commit vô ích. */
       if (opt.force || opt.push || !cfg.sha || Date.now() - (cfg.pushAt || 0) >= GAP) await push(); else if (sig(S) !== cfg.pushed) touch();
       cfg.checkAt = Date.now(); if (sig(S) === cfg.pushed) cfg.okAt = Date.now(); /* okAt: lúc gần nhất máy này và GitHub giống hệt nhau */
-      saveCfg(); setState('ok'); applied(changed);
-    } catch (e) { fail(e); }
-    finally { busy = false; if (queued) { const o = queued; queued = null; sync(o); } }
+      if (replacing && sig(S) === cfg.pushed) delete cfg.replace;
+      failN = 0; retryAt = 0;
+      saveCfg(); setState('ok'); applied(false);
+    } catch (e) { fail(e, was); }
+    finally { busy = false; replacing = false; if (queued) { const o = queued; queued = null; sync(o); } }
   }
   /* save() gọi vào đây: có thay đổi → hẹn giờ đẩy (15 giây sau, nhưng cách lần đẩy trước ít nhất 5 phút khi đang học liên tục). */
   function touch() {
     if (!on()) return;
     dirty = true; if (pushTimer) return;
-    const wait = Math.max(15e3, (cfg.pushAt || 0) + GAP - Date.now());
+    const wait = Math.max(15e3, (cfg.pushAt || 0) + GAP - Date.now(), retryAt - Date.now());
     pushTimer = setTimeout(() => { pushTimer = 0; if (dirty) sync({ push: true }); }, wait);
   }
   /** Đẩy ngay (ghi chú lỗi, học xong buổi, rời app). */
@@ -241,7 +259,7 @@
   A.sync = {
     get on() { return on(); }, get repo() { return cfg.repo || ''; }, get state() { return state; },
     has: t => on() && t <= (cfg.okAt || 0), /* mục ghi lúc t đã có trên GitHub chưa (okAt: lần gần nhất máy này khớp với GitHub) */
-    touch, flush, now: () => sync({ force: true }), open, homeCard, connect, disconnect,
+    touch, flush, now: () => { retryAt = 0; return sync({ force: true }); }, open, homeCard, connect, disconnect,
     /** Khôi phục / nhập / xóa toàn bộ (A.replaceAll). Có dữ liệu → bản này thay bản trên GitHub ở lần đồng bộ tới. Xóa trắng → ngắt đồng bộ ở máy này, GitHub giữ nguyên. */
     onReplace(d) { if (!on()) return; if (d && d.words) { d.epoch = Date.now(); cfg.replace = 1; saveCfg(); } else disconnect(); },
     _merge: merge, _strip: strip, /* cho việc kiểm thử */
@@ -254,7 +272,8 @@
   });
   document.addEventListener('visibilitychange', () => {
     if (!on()) return;
-    if (document.hidden) { if (dirty) flush(); }
+    /* Rời app: MỘT yêu cầu đẩy duy nhất (không kéo trước), kèm keepalive: iPhone đóng băng trang gần như ngay nên chuỗi kéo → gộp → đẩy không kịp chạy. */
+    if (document.hidden) { if (dirty) { clearTimeout(pushTimer); pushTimer = 0; leaving = true; Promise.resolve(sync({ push: true, pushOnly: true })).finally(() => { leaving = false; }); } }
     else if (Date.now() - (cfg.checkAt || 0) > 45e3) sync();
   });
   addEventListener('online', () => { if (on()) sync(); });
