@@ -1,9 +1,9 @@
 /* Bong bóng 💬 luôn hiện ở góc màn hình, hai thẻ:
    🌐 Dịch — giống Google Dịch, Việt ⇄ Trung giản thể: tự nhận chiều dịch, có pinyin, đọc to, nói thay gõ, lưu câu để ôn (Shadowing hôm sau).
    📝 Ghi lỗi — gặp lỗi lúc học → gõ vài chữ. Tự ghi kèm: trang, phần buổi học, nội dung đang hiện, ngày giờ phút (S.feedback).
-   Ghi chú nằm trong bộ nhớ của MÁY ĐANG HỌC (S.feedback: có bản dự phòng, có trong tệp xuất, gộp khi đồng bộ) — AI lập trình không đọc được bộ nhớ đó.
-   Vì vậy có nút "📤 Gửi để sửa": mở sẵn một issue trên GitHub của dự án, người học bấm Submit. Lần làm việc sau chỉ cần nói "sửa feedback":
-   AI đọc các issue đang mở, sửa, đóng issue; app thấy issue đã đóng thì tự đánh dấu ghi chú là "Đã sửa". Dự phòng: "Sao chép" rồi dán. */
+   Ghi chú nằm trong bộ nhớ của MÁY ĐANG HỌC (S.feedback: có bản dự phòng, có trong tệp xuất, gộp khi đồng bộ) — GitHub Pages không tự nhận dữ liệu
+   và AI lập trình không đọc được bộ nhớ đó. Vì vậy có nút "📤 Gửi … để sửa": link mở sẵn một issue trên GitHub của dự án, người học bấm Create.
+   App tự hỏi GitHub để biết ghi chú đã tới chưa ("đã gửi #N") và đã sửa chưa (issue đóng → "✅ đã sửa"). Dự phòng: 📲 Chia sẻ / 📋 Sao chép rồi dán. */
 (() => {
   'use strict';
   const A = window.App, { $, esc, S, save } = A;
@@ -56,8 +56,8 @@
       b.onclick = () => { if (dragged) { dragged = false; return; } toggle(); }; document.body.appendChild(b);
       draggable(b); place(b);
     }
-    const n = list().filter(x => !x.done).length;
-    b.innerHTML = `💬${n ? `<b>${n}</b>` : ''}`;
+    const n = list().filter(x => !x.done).length, u = unsent().length; /* đỏ = còn ghi chú chưa tới chỗ sửa; xanh = đã gửi, đang chờ sửa */
+    b.innerHTML = `💬${n ? `<b class="${u ? '' : 'ok'}">${u || n}</b>` : ''}`;
   }
 
   function toggle(tab) {
@@ -382,40 +382,61 @@ Chỉ viết điều chắc chắn đúng. Không chắc âm Hán Việt của c
   }
 
   /* ---------- Gửi ghi chú tới nơi AI lập trình đọc được ----------
-     Repo suy ra từ địa chỉ GitHub Pages (<chủ>.github.io/<repo>/), nên bản nhân bản tự trỏ đúng repo của nó. Issue là CÔNG KHAI: hỏi một lần trước khi gửi.
-     Mỗi ghi chú kèm dấu <!-- fb:<thời điểm> --> (không hiện khi đọc) để app nhận ra ghi chú nào đã được sửa. */
+     Ghi chú nằm trong bộ nhớ của máy đang học; GitHub Pages chỉ chứa trang web, KHÔNG tự nhận dữ liệu. Muốn tới chỗ sửa phải gửi đi.
+     Repo suy ra từ địa chỉ GitHub Pages (<chủ>.github.io/<repo>/), nên bản nhân bản tự trỏ đúng repo của nó. Issue là CÔNG KHAI (có dòng nhắc ngay dưới nút).
+     Mỗi ghi chú kèm dấu <!-- fb:<thời điểm> --> (không hiện khi đọc). Trạng thái một ghi chú:
+       chưa gửi → sent (đã bấm gửi, CHƯA chắc tới) → issue = số issue (GitHub xác nhận có) → done + fixedAt (issue đã đóng = đã sửa).
+     Không bao giờ ghi "đã gửi" khi chưa thấy ghi chú trên GitHub: người học bấm nút rồi quên bấm Create là chuyện thường. */
   const REPO = (() => { const m = location.hostname.match(/^([^.]+)\.github\.io$/), r = location.pathname.split('/')[1]; return m && r ? `${m[1]}/${r}` : 'KietDes/HocTiengTrung'; })();
   const device = () => { const u = navigator.userAgent; return `${/iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : 'Máy tính'} ${innerWidth}×${innerHeight} · bản ${document.querySelector('script[src*="feedback.js"]')?.src.split('v=')[1] || '?'}`; };
-  function sendIssue(again) {
-    const L = list().filter(x => !x.done && (again || !x.sent)).sort((a, b) => a.at - b.at);
-    if (!L.length) return { n: 0 };
-    if (!S.fbPublicOk) { if (!confirm('Ghi chú sẽ được đăng CÔNG KHAI trên trang GitHub của dự án (ai cũng xem được).\nĐừng ghi thông tin riêng tư trong ghi chú.\n\nMở GitHub để gửi?')) return { n: -1 }; S.fbPublicOk = true; }
-    const foot = `\n_${device()}_`, pick = []; let body = '';
-    for (const x of L) { // địa chỉ quá dài thì GitHub từ chối: mỗi lần gửi một phần vừa đủ
+  const unsent = () => list().filter(x => !x.done && !x.issue);
+  /** Một lượt gửi: các ghi chú chưa sửa mà GitHub chưa xác nhận, vừa đủ dài cho một địa chỉ (dài quá GitHub từ chối). */
+  function batch() {
+    const L = unsent().sort((a, b) => a.at - b.at), foot = `\n_${device()}_`, pick = []; let body = '';
+    for (const x of L) {
       const line = `${pick.length + 1}. [${stamp(x.at)}] ${x.page}${x.step ? ' › ' + x.step : ''} (${x.hash})${x.shown ? ` — đang hiện: "${x.shown}"` : ''}\n   ${x.text.replace(/\n/g, '\n   ').slice(0, 500)} <!-- fb:${x.at} -->\n`;
       if (pick.length && encodeURIComponent(body + line + foot).length > 5200) break;
       body += line; pick.push(x);
     }
     const d = new Date(), title = `Góp ý khi học ${pad(d.getDate())}/${pad(d.getMonth() + 1)} (${pick.length} mục)`;
-    window.open(`https://github.com/${REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body + foot)}`, '_blank', 'noopener');
-    pick.forEach(x => x.sent = Date.now()); save();
-    return { n: pick.length, left: L.length - pick.length };
+    return { pick, left: L.length - pick.length, title, url: `https://github.com/${REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body + foot)}` };
   }
-  /* Issue đã đóng (đã sửa xong) → tự đánh dấu "Đã sửa" cho ghi chú tương ứng. Chỉ tin issue do chính chủ repo tạo. */
-  async function syncFixed(minGap = 6 * 36e5) {
-    const wait = list().filter(x => x.sent && !x.done);
-    if (!wait.length || Date.now() - (S.fbChecked || 0) < minGap) return;
-    S.fbChecked = Date.now(); save();
-    try {
-      const r = await fetch(`https://api.github.com/repos/${REPO}/issues?state=closed&per_page=30&sort=updated`); if (!r.ok) return;
-      const owner = REPO.split('/')[0].toLowerCase();
-      const bodies = (await r.json()).filter(i => !i.pull_request && i.state_reason !== 'not_planned' && i.user?.login?.toLowerCase() === owner).map(i => i.body || '').join('\n');
-      const fixed = wait.filter(x => bodies.includes(`fb:${x.at} `));
-      if (!fixed.length) return;
-      fixed.forEach(x => { x.done = true; x.fixedAt = Date.now(); }); save(); render(); draw();
-      A.toast(`✅ ${fixed.length} góp ý của bạn đã được sửa. Xem trong 💬 → 📝 Ghi lỗi.`, 6000);
-    } catch { }
+  /* Hỏi GitHub (API công khai, không cần đăng nhập): ghi chú nào đã nằm trong một issue → "đã gửi #N";
+     issue do CHỦ REPO tạo và đã đóng (không phải "not planned"/trùng) → "đã sửa". Trả về số ghi chú vừa đổi trạng thái. */
+  let checking = null;
+  function checkIssues(minGap = 6 * 36e5) {
+    const wait = list().filter(x => !x.done && (x.sent || x.issue));
+    if (!wait.length || Date.now() - (S.fbChecked || 0) < minGap) return Promise.resolve(0);
+    return checking ||= (async () => {
+      S.fbChecked = Date.now(); save();
+      try {
+        const r = await fetch(`https://api.github.com/repos/${REPO}/issues?state=all&per_page=50&sort=updated&direction=desc&t=${Date.now()}`); if (!r.ok) return 0;
+        const owner = REPO.split('/')[0].toLowerCase(), iss = (await r.json()).filter(i => !i.pull_request);
+        let got = 0, fixed = 0;
+        for (const x of wait) {
+          const hit = iss.filter(i => (i.body || '').includes(`fb:${x.at} `)); if (!hit.length) continue;
+          if (!x.issue) { x.issue = hit[0].number; got++; }
+          if (hit.some(i => i.state === 'closed' && !['not_planned', 'duplicate'].includes(i.state_reason) && i.user?.login?.toLowerCase() === owner)) { x.done = true; x.fixedAt = Date.now(); fixed++; }
+        }
+        if (got || fixed) { save(); render(); draw(); }
+        if (fixed) A.toast(`✅ ${fixed} góp ý của bạn đã được sửa. Xem trong 💬 → 📝 Ghi lỗi.`, 6000);
+        else if (got) A.toast(`📤 GitHub đã nhận ${got} ghi chú. Lần tới chỉ cần nói "sửa feedback".`, 5000);
+        return got + fixed;
+      } catch { return 0; } finally { checking = null; }
+    })();
   }
+  /* Sau khi bấm gửi: người học sang GitHub bấm Create rồi quay lại → kiểm tra vài lần (GitHub trả kết quả chậm tới 1 phút). */
+  let watch = 0;
+  function watchSent() {
+    clearTimeout(watch); let n = 0;
+    const tick = async () => {
+      if (document.hidden) return; // đang ở trang GitHub: đợi quay lại (visibilitychange gọi lại)
+      await checkIssues(0); drawSend();
+      if (list().some(x => !x.done && x.sent && !x.issue) && ++n < 6) watch = setTimeout(tick, [5, 15, 30, 45, 60][n - 1] * 1000);
+    };
+    watch = setTimeout(tick, 4000);
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && list().some(x => !x.done && x.sent && !x.issue && Date.now() - x.sent < 864e5)) watchSent(); });
 
   /* ---------- 📝 Ghi lỗi ---------- */
   function feedbackTab(box) {
@@ -423,47 +444,54 @@ Chỉ viết điều chắc chắn đúng. Không chắc âm Hán Việt của c
     box.innerHTML = `<p class="small muted fb-ctx">📍 ${esc(ctx.page)}${ctx.step ? ' › ' + esc(ctx.step) : ''}${ctx.shown ? ` · đang hiện: <span class="han">${esc(ctx.shown)}</span>` : ''}<br>🕒 ${stamp(at)}</p>
       <textarea id="fb-text" rows="3" placeholder="Lỗi gì? Ví dụ: câu 2 đọc sai từ, nút không bấm được…"></textarea>
       <div class="row"><button class="btn sm" id="fb-save">Lưu ghi chú</button><span class="small muted">Ctrl+Enter để lưu</span></div>
-      <div id="fb-list"></div>
-      <div class="row fb-foot"><button class="btn sm" id="fb-send">📤 Gửi để sửa</button><button class="btn ghost sm" id="fb-copy">📋 Sao chép</button><button class="btn ghost sm" id="fb-dl">⬇ Tải file</button></div>
-      <p class="small muted" id="fb-msg">Ghi chú lưu trên máy này. Bấm <b>📤 Gửi để sửa</b> để chuyển các lỗi chưa sửa tới chỗ sửa lỗi; lần sau chỉ cần nói "sửa feedback".</p>`;
-    const ta = box.querySelector('#fb-text'); ta.focus();
+      <div id="fb-send-box"></div>
+      <div id="fb-list"></div>`;
+    const ta = box.querySelector('#fb-text'); if (!list().length) ta.focus();
     const add = () => {
       const text = ta.value.trim(); if (!text) return ta.focus();
-      list().push({ at, ...ctx, text, done: false }); save(); ta.value = ''; draw(); render();
-      A.toast('✅ Đã ghi. Khi rảnh bấm "📤 Gửi để sửa" để chuyển các ghi chú đi.', 2500);
+      list().push({ at: Math.max(Date.now(), ...list().map(x => x.at + 1)), ...ctx, text, done: false }); save(); ta.value = ''; draw(); render();
+      A.toast('✅ Đã ghi vào máy này. Học xong bấm "📤 Gửi để sửa" để ghi chú tới chỗ sửa.', 3500);
     };
     box.querySelector('#fb-save').onclick = add;
     ta.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) add(); if (e.key === 'Escape') $('#fb-panel')?.remove(); };
-    box.querySelector('#fb-send').onclick = () => {
-      const msg = box.querySelector('#fb-msg'), undone = list().filter(x => !x.done);
-      let r = sendIssue(false);
-      if (r.n === 0 && undone.length) { if (!confirm(`${undone.length} lỗi chưa sửa đều đã gửi rồi. Gửi lại lần nữa?`)) return; r = sendIssue(true); }
-      if (r.n === 0) return A.toast('Không có lỗi nào chưa sửa.');
-      if (r.n < 0) return;
-      draw();
-      msg.innerHTML = `<b class="good">Đã mở GitHub với ${r.n} ghi chú.</b> Ở trang đó bấm nút xanh <b>Create</b> (hoặc Submit new issue) là xong; lần đầu cần đăng nhập GitHub.${r.left ? ` <b>Còn ${r.left} ghi chú</b>: bấm 📤 lần nữa để gửi tiếp.` : ''}`;
-    };
-    syncFixed(5 * 6e4);
-    box.querySelector('#fb-copy').onclick = async () => {
-      const md = toMd(list().filter(x => !x.done));
-      if (!md) return A.toast('Không có lỗi nào chưa sửa.');
-      try { await navigator.clipboard.writeText(md); A.toast('📋 Đã sao chép. Dán vào khung chat với AI.'); }
-      catch { const t = document.createElement('textarea'); t.value = md; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); A.toast('📋 Đã sao chép.'); }
-    };
-    box.querySelector('#fb-dl').onclick = () => {
-      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([toMd(list()) || '(trống)'], { type: 'text/markdown' }));
-      a.download = `gop-y-${A.dateKey()}.md`; a.click();
-    };
     draw();
+    if (list().some(x => !x.done && x.sent && !x.issue)) watchSent(); else checkIssues(5 * 6e4);
+  }
+
+  /* Khối gửi: MỘT nút chính (link thật tới GitHub — không dùng window.open vì dễ bị chặn cửa sổ bật lên), hai cách phụ. */
+  function drawSend() {
+    const box = $('#fb-send-box'); if (!box) return;
+    const und = list().filter(x => !x.done), un = unsent(), pend = un.filter(x => x.sent), on = und.length - un.length;
+    if (!und.length) return box.innerHTML = list().length ? '<p class="small good fb-state">✅ Mọi ghi chú đã được sửa.</p>' : '';
+    const b = batch(), md = () => toMd(list().filter(x => !x.done));
+    box.innerHTML = `<div class="fb-send">
+      ${un.length ? `<p class="small fb-state"><b class="${pend.length ? 'warn' : 'bad'}">${pend.length ? `⏳ ${pend.length} ghi chú đã bấm gửi nhưng GitHub chưa nhận` : `${un.length} ghi chú mới chỉ nằm trong máy này`}</b>${pend.length ? ' — ở trang GitHub phải bấm nút xanh <b>Create</b> mới xong. Bấm gửi lại nếu lỡ đóng trang.' : ', chưa tới chỗ sửa.'}</p>
+        <a class="btn fb-go" id="fb-send" target="_blank" rel="noopener" href="${esc(b.url)}">📤 Gửi ${b.pick.length} ghi chú để sửa</a>
+        <p class="small muted">Mở GitHub với nội dung điền sẵn → bấm nút xanh <b>Create</b> (lần đầu cần đăng nhập GitHub).${b.left ? ` Còn ${b.left} ghi chú: gửi xong bấm lần nữa.` : ''} Trang đó công khai, đừng ghi thông tin riêng tư.</p>`
+        : `<p class="small good fb-state">📤 ${on} ghi chú đã tới GitHub, đang chờ sửa. Vào chỗ lập trình nói "sửa feedback" là được.</p>`}
+      <div class="row fb-alt"><span class="small muted">${un.length ? 'Không dùng GitHub trên máy này?' : 'Gửi thêm cách khác:'}</span>${navigator.share ? '<button class="btn ghost sm" id="fb-share">📲 Chia sẻ</button>' : '<button class="btn ghost sm" id="fb-dl">⬇ Tải file</button>'}<button class="btn ghost sm" id="fb-copy">📋 Sao chép</button></div></div>`;
+    const go = box.querySelector('#fb-send');
+    if (go) go.onclick = () => { b.pick.forEach(x => x.sent = Date.now()); save(); setTimeout(() => { drawSend(); draw(); watchSent(); }, 600); };
+    const copy = async () => {
+      try { await navigator.clipboard.writeText(md()); } catch { const t = document.createElement('textarea'); t.value = md(); document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); }
+      A.toast('📋 Đã sao chép. Dán vào khung chat với AI lập trình.', 3500);
+    };
+    box.querySelector('#fb-copy').onclick = copy;
+    const sh = box.querySelector('#fb-share');
+    if (sh) sh.onclick = () => navigator.share({ title: `Góp ý khi học (${und.length})`, text: md() }).catch(e => { if (e?.name !== 'AbortError') copy(); });
+    const dl = box.querySelector('#fb-dl');
+    if (dl) dl.onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([md()], { type: 'text/markdown' })); a.download = `gop-y-${A.dateKey()}.md`; a.click(); };
   }
 
   function draw() {
+    drawSend();
     const box = $('#fb-list'); if (!box) return;
     const L = list().map((x, i) => ({ ...x, i })).sort((a, b) => a.done - b.done || b.at - a.at);
-    box.innerHTML = L.length ? L.map(x => `<div class="fb-item ${x.done ? 'done' : ''}"><div class="small muted">${stamp(x.at)} · ${esc(x.page)}${x.step ? ' › ' + esc(x.step) : ''}${x.shown ? ` · <span class="han">${esc(x.shown)}</span>` : ''}${x.done && x.fixedAt ? ' · <b class="good">✅ đã sửa</b>' : x.sent && !x.done ? ' · 📤 đã gửi' : ''}</div>
+    const tag = x => x.done ? (x.fixedAt ? ' · <b class="good">✅ đã sửa</b>' : '') : x.issue ? ` · <b class="good">📤 đã gửi #${x.issue}</b>` : x.sent ? ' · <b class="warn">⏳ chưa tới GitHub</b>' : ' · <b class="bad">chưa gửi</b>';
+    box.innerHTML = L.length ? L.map(x => `<div class="fb-item ${x.done ? 'done' : ''}"><div class="small muted">${stamp(x.at)} · ${esc(x.page)}${x.step ? ' › ' + esc(x.step) : ''}${x.shown ? ` · <span class="han">${esc(x.shown)}</span>` : ''}${tag(x)}</div>
       <div>${esc(x.text)}</div><div class="fb-act"><button class="link" data-done="${x.i}">${x.done ? '↺ Chưa sửa' : '✓ Đã sửa'}</button> <button class="link" data-del="${x.i}">🗑 Xóa</button></div></div>`).join('')
       : '<p class="small muted">Chưa có ghi chú nào.</p>';
-    box.querySelectorAll('[data-done]').forEach(b => b.onclick = () => { const x = list()[+b.dataset.done]; x.done = !x.done; save(); draw(); render(); });
+    box.querySelectorAll('[data-done]').forEach(b => b.onclick = () => { const x = list()[+b.dataset.done]; x.done = !x.done; if (!x.done) delete x.fixedAt; save(); draw(); render(); });
     box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { if (!confirm('Xóa ghi chú này?')) return; list().splice(+b.dataset.del, 1); save(); draw(); render(); });
   }
 
@@ -473,8 +501,8 @@ Chỉ viết điều chắc chắn đúng. Không chắc âm Hán Việt của c
       `${i + 1}. [${stamp(x.at)}] ${x.page}${x.step ? ' › ' + x.step : ''} (${x.hash})${x.shown ? ` — đang hiện: "${x.shown}"` : ''}\n   ${x.text.replace(/\n/g, '\n   ')}`).join('\n');
   }
 
-  A.feedback = { list, toMd, open: () => toggle('fb'), sendIssue, syncFixed, repo: REPO };
-  setTimeout(syncFixed, 5000);
+  A.feedback = { list, toMd, open: () => toggle('fb'), unsent, batch, check: checkIssues, repo: REPO };
+  setTimeout(checkIssues, 5000);
   A.translate = translate; A.dictLookup = lookup;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render); else render();
 })();

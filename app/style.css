@@ -15,7 +15,7 @@ h2{font-size:1.35rem;margin:.2em 0 .4em}h3{font-size:1.1rem;margin:.8em 0 .4em}h
 .py{color:var(--blue);font-weight:500}
 body[data-theme=dark] .py{color:#6fb6ff}
 .muted{color:var(--muted)}.small{font-size:.86rem}.center{text-align:center}.pad{padding:18px}
-.good{color:var(--good)}.bad{color:var(--bad)}
+.good{color:var(--good)}.bad{color:var(--bad)}.warn{color:var(--warn)}
 .tip{background:var(--soft);border-left:4px solid var(--yellow);padding:10px 14px;border-radius:10px;margin:.6em 0}
 
 /* Khung */
@@ -353,7 +353,11 @@ details.peek .gcard{border:1px dashed var(--line);border-radius:12px;padding:10p
 #fb-panel textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--paper);color:var(--ink);font:inherit;resize:vertical}
 #fb-panel .fb-ctx{margin:4px 0 8px}
 .fb-item{border-top:1px solid var(--line);padding:8px 0}.fb-item.done{opacity:.55}.fb-item.done>div:nth-child(2){text-decoration:line-through}
-.fb-act{font-size:.85rem}.fb-foot{border-top:1px solid var(--line);padding-top:8px;margin-bottom:0}
+.fb-act{font-size:.85rem}
+.fb-send{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:10px 0 4px;background:var(--soft,rgba(47,107,255,.05))}.fb-send p{margin:0 0 8px}.fb-send p:last-of-type{margin-bottom:6px}
+.fb-send .fb-go{display:flex;justify-content:center;width:100%;box-sizing:border-box;min-height:46px;align-items:center;font-size:1rem;margin-bottom:6px;text-decoration:none}
+.fb-send .fb-alt{margin:0;gap:6px;align-items:center;flex-wrap:wrap}.fb-send .fb-alt span{flex:1 1 100%}
+#fb-btn b.ok{background:#16a34a}
 @media (max-width:760px){#fb-btn{bottom:calc(var(--bot) + 12px);right:12px;width:46px;height:46px;font-size:1.2rem}#fb-panel{bottom:calc(var(--bot) + 66px);right:10px}#toast{top:calc(var(--top) + 8px);bottom:auto;transform:translate(-50%,-16px);width:max-content;max-width:calc(100vw - 24px);padding:10px 14px;font-size:.92rem}#toast.show{transform:translate(-50%,0)}}
 #view{padding-bottom:84px}
 @media (max-width:760px){.side.more~#fb-btn{display:none}}

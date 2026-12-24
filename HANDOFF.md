@@ -1,6 +1,6 @@
 # Bàn giao cho AI tiếp tục dự án
 
-Cập nhật: 2026-12-22 · nhánh `main` · thư mục `G:\My Drive\000BOSUA\5. Trợ Lý Tiếng Trung` (gốc repo `KietDes/HocTiengTrung`).
+Cập nhật: 2026-12-24 · nhánh `main` · thư mục `G:\My Drive\000BOSUA\5. Trợ Lý Tiếng Trung` (gốc repo `KietDes/HocTiengTrung`).
 
 Người dùng là Kiệt, trao đổi bằng tiếng Việt. Trước mỗi thay đổi xem `git status`; sau mỗi phiên cập nhật `BRAIN.md`.
 
@@ -35,5 +35,6 @@ Mở http://localhost:8765/app/ (cổng bận thì dùng 8766) (cấu hình sẵ
 - Ngữ pháp có 16 mẫu/cấp; 34 mẫu thêm ngày 2026-12-21 chưa chạy thử trong trình duyệt.
 - Màn Trợ lý AI (chibi + phụ đề, phiên 2026-12-22 (5) trong BRAIN.md): hiệu ứng động của chibi và micro thật chưa xem được trong khung thử; cần xem trên iPhone thật.
 - `data/dict.txt` (từ điển mở rộng, 8,7 MB) dựng lại bằng `python -I scripts/build_dictionary.py data/sources/CVDICT.u8 data/sources/hsk3_words.json data/dict.txt`; đổi tệp thì tăng `dict.txt?v=` trong `app/feedback.js`.
+- Ghi chú lỗi (💬 → 📝): chỉ tới chỗ sửa khi người học bấm "📤 Gửi … để sửa" rồi bấm Create trên GitHub; app tự xác nhận "đã gửi #N". Người dùng hay tưởng ghi là tự lên: xem phiên 2026-12-24 trong BRAIN.md.
 - Tiến độ lưu trên từng trình duyệt; đồng bộ giữa máy cần Supabase (người dùng chưa tạo dự án). Xuất/Nhập trong Cài đặt nay là GỘP, không ghi đè.
 - Micro thật và AI thật chưa thử được trong khung trình duyệt của app Claude.

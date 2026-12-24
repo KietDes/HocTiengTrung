@@ -768,7 +768,9 @@
       ${STEPS.map(s => bar(s.icon + ' ' + s.name, rep.parts[s.key], s.key === 'shadow' ? '' : '%')).join('')}
       ${rep.miss.length ? `<h3>Từ phải học lại</h3><div class="chips">${rep.miss.map(id => D.byId[id]).filter(Boolean).map(w => `<button class="chip" data-say="${esc(w.h)}"><span class="han">${esc(w.h)}</span> ${esc(short(w.m))}</button>`).join('')}</div><p class="muted small">Các từ này đã vào "Từ khó" và sẽ quay lại ở phần ôn tập.</p><button class="btn ghost" id="rep-drill">⚡ Luyện ngay ${rep.miss.length} từ này (1 phút)</button><div id="drill-box"></div>` : ''}
       <p class="${rep.passed ? 'good' : 'bad'}"><b>${rep.passed ? `✅ Qua bài (≥ ${PASS} điểm). Buổi sau học ngày ${rep.day + 1}.` : `❌ Chưa qua bài (dưới ${PASS} điểm). Buổi sau học lại ngày ${rep.day}.`}</b></p>
-      <div class="row"><a class="btn" href="#today" id="rep-home">Về trang Hôm nay</a></div></div>`;
+      <div class="row"><a class="btn" href="#today" id="rep-home">Về trang Hôm nay</a></div>
+      ${fresh && A.feedback?.unsent().length ? `<p class="small muted">📝 Bạn có <b>${A.feedback.unsent().length} ghi chú lỗi</b> mới chỉ nằm trong máy này. <button class="link" id="rep-fb">📤 Gửi để sửa</button></p>` : ''}</div>`;
+    $('#rep-fb')?.addEventListener('click', () => A.feedback.open());
     $('#rep-drill')?.addEventListener('click', () => drill(rep.miss, $('#drill-box')));
     if (fresh) { A.beep(rep.passed); $('#rep-home').onclick = e => { e.preventDefault(); A.go('today'); }; }
   }
