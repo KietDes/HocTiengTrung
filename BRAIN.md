@@ -4,7 +4,7 @@
 Xây website học tiếng Trung cho một người học Việt Nam; học theo bốn kỹ năng, chủ đề nghề nghiệp và đời sống, có gamification và cá nhân hóa dựa trên lỗi/độ nhớ.
 
 ## Nơi lưu
-Google Drive (MỚI từ 2026-12-15): `G:\My Drive\000BOSUA\5. Trợ Lý Tiếng Trung` — thư mục này CHÍNH LÀ gốc repository. Thư mục cũ `G:\My Drive\4 -- CLOUD\6 -- Web Học Tiếng Trung` chỉ còn là bản cũ, không sửa ở đó nữa.
+Google Drive (MỚI từ 2026-12-24): `G:\My Drive\000BOSUA\5. APP Ngoại Ngữ\TIẾNG TRUNG` — thư mục này CHÍNH LÀ gốc repository. Thư mục cha `5. APP Ngoại Ngữ` là nơi chứa mọi app ngoại ngữ, mỗi ngôn ngữ một thư mục con và một repo riêng (tiếng Anh, tiếng Hàn… sẽ nằm cạnh `TIẾNG TRUNG`). Tên cũ `5. Trợ Lý Tiếng Trung` và thư mục `G:\My Drive\4 -- CLOUD\6 -- Web Học Tiếng Trung` không còn dùng.
 Git repository: `https://github.com/KietDes/HocTiengTrung.git`
 Cấu trúc: `app/` (web), `app/ai.js` (AI giao tiếp), `app/brand.css` (bộ nhận diện TKUP), `app/assets/` (logo), `api/` (proxy AI tùy chọn), `data/`, `scripts/`, `docs/`, `backup/` (zip cũ, gitignore).
 
@@ -461,3 +461,8 @@ Phản hồi của người học: màn AI "rối, nhiều bước, nhiều mụ
 **Giới hạn biết trước:** không có AI thì pinyin cả câu do máy ghép: chữ đa âm lấy âm hay gặp nhất (得 trong 都得去 ra "de"), chưa có biến điệu 一/不. Bong bóng 💬 nổi có thể che nút ở góc phải dưới (kéo đi chỗ khác được). Kịch bản trò chuyện không AI chỉ có 5 chủ đề.
 
 **Việc người dùng phải tự làm một lần:** tạo kho riêng tư + token rồi dán vào app trên từng máy (app có hướng dẫn 3 bước). 15 ghi chú cũ trên iPad vẫn hiện "chưa sửa" cho tới khi bật đồng bộ ở iPad (lúc đó chúng lên kho dữ liệu và có thể được đánh dấu) hoặc tự bấm ✓.
+
+## Phiên 2026-12-24 (tối) — Dời thư mục, chuẩn bị cho nhiều ngôn ngữ
+- Thư mục máy tính đổi thành `G:\My Drive\000BOSUA\5. APP Ngoại Ngữ`; toàn bộ project tiếng Trung (kèm `.git`) nằm trong thư mục con `TIẾNG TRUNG`, gốc thư mục con = gốc repo `KietDes/HocTiengTrung`. Không đổi mã nguồn, không đổi GitHub Pages.
+- App ngôn ngữ khác sau này: tạo thư mục con cạnh `TIẾNG TRUNG` (mỗi ngôn ngữ một repo riêng), dựng theo mục "BẢN THIẾT KẾ ĐỂ NHÂN BẢN".
+- Chạy thử trên máy: phiên mở ở thư mục cha dùng `.claude/launch.json` của thư mục cha (trỏ vào `TIẾNG TRUNG`, cổng 8765); phiên mở thẳng trong `TIẾNG TRUNG` dùng tệp riêng của nó.

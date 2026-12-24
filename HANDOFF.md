@@ -1,6 +1,6 @@
 # Bàn giao cho AI tiếp tục dự án
 
-Cập nhật: 2026-12-24 · nhánh `main` · thư mục `G:\My Drive\000BOSUA\5. Trợ Lý Tiếng Trung` (gốc repo `KietDes/HocTiengTrung`).
+Cập nhật: 2026-12-24 · nhánh `main` · thư mục `G:\My Drive\000BOSUA\5. APP Ngoại Ngữ\TIẾNG TRUNG` (gốc repo `KietDes/HocTiengTrung`; thư mục cha `5. APP Ngoại Ngữ` chứa các app ngoại ngữ khác).
 
 Người dùng là Kiệt, trao đổi bằng tiếng Việt. Trước mỗi thay đổi xem `git status`; sau mỗi phiên cập nhật `BRAIN.md`.
 
