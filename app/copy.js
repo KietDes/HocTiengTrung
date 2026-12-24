@@ -117,7 +117,7 @@ Chỉ trả về JSON hợp lệ, không markdown: {"topics":[{"t":"<chủ đề
     box.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { cur = saved[+b.dataset.open]; show(); });
     box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
       const p = saved[+b.dataset.del]; if (!confirm(`Xóa bài "${p.title}"?`)) return;
-      saved.splice(+b.dataset.del, 1); if (cur === p) cur = null; save(); A.renderCopy(box);
+      A.forget?.('cp:' + (p.saved || p.title)); saved.splice(+b.dataset.del, 1); if (cur === p) cur = null; save(); A.renderCopy(box);
     });
     if (cur) show();
   };
@@ -147,13 +147,17 @@ Chỉ trả về JSON hợp lệ, không markdown: {"topics":[{"t":"<chủ đề
         <div class="row">${savedIdx < 0 ? '<button class="btn ghost sm" id="cp-save">💾 Lưu bài</button>' : '<span class="small good">✓ Đã lưu</span>'}</div></div>
       <div class="cp-opts small"><label><input type="checkbox" id="cp-showpy" ${S.copyPy !== false ? 'checked' : ''}> Pinyin</label> <label><input type="checkbox" id="cp-showvi" ${S.copyVi !== false ? 'checked' : ''}> Nghĩa</label></div>
       <div class="cp-text ${S.copyPy === false ? 'nopy' : ''} ${S.copyVi === false ? 'novi' : ''}">${cur.sents.map((s, si) => `<div class="cp-sent">
-        <div class="cp-words">${s.w.map(([h, p, mean]) => `<span class="cp-w"><span class="cp-hz">${[...h].map(c => isHan(c) ? `<b class="cp-c ${k < (cur.pos || 0) ? 'done' : ''}" data-k="${k++}">${esc(c)}</b>` : `<b class="cp-punct">${esc(c)}</b>`).join('')}</span><button class="cp-py" data-say="${esc(h)}">${esc(p || ' ')}</button><small class="cp-vi">${esc(mean || ' ')}</small></span>`).join('')}</div>
-        <div class="cp-svi"><button class="btn ghost sm" data-say="${esc(s.w.map(x => x[0]).join(''))}" data-rate="0.8">🔊</button> <span class="muted small">${esc(s.vi || '')}</span></div></div>`).join('')}</div>
+        <button class="cp-play" data-say="${esc(s.w.map(x => x[0]).join(''))}" data-rate="0.8" title="Nghe câu này" aria-label="Nghe câu này">🔊</button>
+        <div class="cp-body"><div class="cp-words">${s.w.map(([h, p, mean]) => `<span class="cp-w"><span class="cp-hz">${[...h].map(c => isHan(c) ? `<b class="cp-c ${k < (cur.pos || 0) ? 'done' : ''}" data-k="${k++}">${esc(c)}</b>` : `<b class="cp-punct">${esc(c)}</b>`).join('')}</span><button class="cp-py" data-say="${esc(h)}">${esc(p || ' ')}</button><small class="cp-vi">${esc(mean || ' ')}</small></span>`).join('')}</div>
+        <div class="cp-svi muted small">${esc(s.vi || '')}</div></div></div>`).join('')}</div>
       <div class="row" style="margin-top:12px"><button class="btn big" id="cp-go">✍️ ${cur.pos && cur.pos < n ? `Chép tiếp từ chữ ${cur.pos + 1}` : cur.pos >= n ? 'Chép lại từ đầu' : 'Bắt đầu chép'}</button><button class="btn ghost" data-say="${esc(cur.sents.map(s => s.w.map(x => x[0]).join('')).join(''))}" data-rate="0.8">🔊 Nghe cả bài</button></div>
-      <p class="small muted">Chạm pinyin để nghe từ. Chạm một chữ Hán để chép bắt đầu từ chữ đó.</p>
+      <p class="small muted">🔊 đầu dòng: nghe cả câu. Chạm pinyin để nghe từ. Chạm một chữ Hán để chép bắt đầu từ chữ đó.</p>
       <div id="cp-stage"></div></div>`;
-    $('#cp-showpy').onchange = e => { S.copyPy = e.target.checked; save(); v.querySelector('.cp-text').classList.toggle('nopy', !e.target.checked); };
-    $('#cp-showvi').onchange = e => { S.copyVi = e.target.checked; save(); v.querySelector('.cp-text').classList.toggle('novi', !e.target.checked); };
+    /* Ẩn pinyin / ẩn nghĩa áp dụng cho CẢ khung chép bên dưới (chữ đang viết), không chỉ đoạn văn. */
+    const hideSync = () => { v.classList.toggle('nopy', S.copyPy === false); v.classList.toggle('novi', S.copyVi === false); };
+    hideSync();
+    $('#cp-showpy').onchange = e => { S.copyPy = e.target.checked; save(); v.querySelector('.cp-text').classList.toggle('nopy', !e.target.checked); hideSync(); };
+    $('#cp-showvi').onchange = e => { S.copyVi = e.target.checked; save(); v.querySelector('.cp-text').classList.toggle('novi', !e.target.checked); hideSync(); };
     $('#cp-save')?.addEventListener('click', savePassage);
     $('#cp-go').onclick = () => practice(cur.pos >= n ? 0 : cur.pos || 0);
     v.querySelectorAll('.cp-c').forEach(c => c.onclick = () => practice(+c.dataset.k));
@@ -168,7 +172,7 @@ Chỉ trả về JSON hợp lệ, không markdown: {"topics":[{"t":"<chủ đề
       <p class="small muted">Bấm vào bài muốn xóa. Đóng hộp này nếu không muốn lưu.</p>`);
     box.querySelectorAll('[data-x]').forEach(b => b.onclick = () => {
       const p = L[+b.dataset.x]; if (!confirm(`Xóa "${p.title}" để lưu bài mới?`)) return;
-      L.splice(+b.dataset.x, 1); A.closeModal(); done();
+      A.forget?.('cp:' + (p.saved || p.title)); L.splice(+b.dataset.x, 1); A.closeModal(); done();
     });
   }
 
@@ -185,7 +189,7 @@ Chỉ trả về JSON hợp lệ, không markdown: {"topics":[{"t":"<chủ đề
       if (st._t !== token || !st.isConnected) return;
       const x = all[i];
       st.innerHTML = `<div class="cp-write"><div class="hw-wrap"><svg class="hw-grid" viewBox="0 0 100 100"><path d="M0 0L100 100M100 0L0 100M50 0V100M0 50H100"/></svg><div class="hw" id="cp-hw"></div></div>
-        <div class="cp-side"><div class="muted small">Chữ ${i + 1}/${all.length}</div><div class="han big-word">${esc(x.h)}</div><button class="cp-py big" data-say="${esc(x.h)}">${esc(x.p)}</button><div class="small">${esc(x.m)}</div>
+        <div class="cp-side"><div class="muted small">Chữ ${i + 1}/${all.length}</div><div class="han big-word">${esc(x.h)}</div><button class="cp-py big" data-say="${esc(x.h)}" title="Nghe từ này"><span class="cp-pyt">${esc(x.p)}</span><span class="cp-pyi">🔊 Nghe</span></button><div class="small cp-mean">${esc(x.m)}</div>
         <div class="wc-sk" id="cp-demo" title="Thứ tự nét, lặp lại mỗi 2 giây" ${hide ? 'hidden' : ''}></div>
         <div class="row"><button class="btn ghost sm" id="cp-hide">${hide ? '👁 Hiện mẫu' : '🙈 Ẩn mẫu'}</button><button class="btn ghost sm" id="cp-skip">Bỏ qua ›</button><button class="btn ghost sm" id="cp-stop">⏸ Dừng</button></div></div></div>`;
       document.querySelectorAll('.cp-c').forEach(c => c.classList.toggle('now', +c.dataset.k === i));

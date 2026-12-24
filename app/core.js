@@ -46,6 +46,7 @@
       if (Date.now() - lastBak > 60e3 && localStorage[KEY]) { localStorage[BAK] = localStorage[KEY]; lastBak = Date.now(); }
       localStorage[KEY] = JSON.stringify(S);
     } catch (e) { toast('Không lưu được tiến độ: bộ nhớ trình duyệt đầy. Vào ⚙️ Cài đặt → Xuất tiến độ để giữ an toàn.'); }
+    window.App?.sync?.touch?.(); /* đồng bộ GitHub: đánh dấu có thay đổi, tự đẩy lên sau ít giây */
   }
   /** Thay toàn bộ nội dung S tại chỗ (mọi module giữ cùng một đối tượng S). */
   function adopt(d) { for (const k of Object.keys(S)) if (!(k in d)) delete S[k]; Object.assign(S, d); }
@@ -68,9 +69,30 @@
     m.grammar = { ...(o.grammar || {}), ...(n.grammar || {}) };
     m.hard = [...new Set([...(o.hard || []), ...(n.hard || [])])].filter(id => (m.words[id]?.box ?? 0) < 4);
     const uni = (xs, ys, key) => { const mp = new Map(); [...(xs || []), ...(ys || [])].forEach(x => mp.set(key(x), x)); return [...mp.values()]; };
-    m.feedback = uni(o.feedback, n.feedback, f => f.at + f.text);
+    /* Dấu "đã xóa" (S.gone: khóa → thời điểm xóa): gộp hai máy thì mục đã xóa ở máy này không sống lại từ máy kia. Giữ 180 ngày. */
+    const gone = { ...(o.gone || {}) }; for (const k in n.gone || {}) gone[k] = Math.max(gone[k] || 0, n.gone[k]);
+    m.gone = Object.fromEntries(Object.entries(gone).filter(([, t]) => Date.now() - t < 180 * 864e5));
+    const live = (pre, key) => x => (m.gone[pre + key(x)] || 0) < (x.mt || x.at || x.saved || 1);
+    const stamp = x => x?.mt || x?.at || x?.saved || 0;
+    const uniNew = (xs, ys, key) => { const mp = new Map(); [...(xs || []), ...(ys || [])].forEach(x => { const p = mp.get(key(x)); if (!p || stamp(x) >= stamp(p)) mp.set(key(x), x); }); return [...mp.values()]; };
+    /* Ghi chú lỗi: gộp theo từng ghi chú. Bản sửa sau cùng (mt) quyết định "đã sửa"; không có mt thì chỉ cần một bên đánh dấu là tính. */
+    const fb = new Map();
+    for (const f of [...(o.feedback || []), ...(n.feedback || [])]) {
+      const k = f.at + '|' + f.text, p = fb.get(k); if (!p) { fb.set(k, f); continue; }
+      const [a2, b2] = (f.mt || 0) >= (p.mt || 0) ? [f, p] : [p, f], x = { ...b2, ...a2 };
+      if ((a2.mt || 0) === (b2.mt || 0)) { x.done = !!(a2.done || b2.done); if (a2.fixedAt || b2.fixedAt) x.fixedAt = a2.fixedAt || b2.fixedAt; }
+      if (a2.issue || b2.issue) x.issue = a2.issue || b2.issue;
+      if (a2.sent || b2.sent) x.sent = Math.max(a2.sent || 0, b2.sent || 0);
+      fb.set(k, x);
+    }
+    m.feedback = [...fb.values()].filter(live('fb:', f => f.at)).sort((x, y) => x.at - y.at);
     m.custom = uni(o.custom, n.custom, w => w.id);
     m.talkReview = uni(o.talkReview, n.talkReview, x => x.zh);
+    m.notebook = uniNew(o.notebook, n.notebook, x => x.h).filter(live('nb:', x => x.h)).sort((x, y) => y.at - x.at);
+    { const cp = new Map(); for (const p of [...(o.copies || []), ...(n.copies || [])]) { const k = p.saved || p.title, q = cp.get(k); if (!q || (p.pos || 0) >= (q.pos || 0)) cp.set(k, p); } m.copies = [...cp.values()].filter(live('cp:', p => p.saved || p.title)); }
+    m.ownLessons = uniNew(o.ownLessons, n.ownLessons, x => x.at).filter(live('ol:', x => x.at)).sort((x, y) => y.at - x.at).slice(0, 8);
+    for (const k of ['notebook', 'copies', 'ownLessons']) if (!m[k].length && !o[k] && !n[k]) delete m[k];
+    if (!Object.keys(m.gone).length) delete m.gone;
     m.streak = { ...(n.streak || {}), best: Math.max(o.streak?.best || 0, n.streak?.best || 0) };
     return m;
   }
@@ -99,7 +121,8 @@
     async list() { try { const db = await idb(), st = db.transaction('snap').objectStore('snap'); const ks = await idbReq(st.getAllKeys()); const vs = await idbReq(st.getAll()); return ks.map((k, i) => { const d = parse(vs[i]) || {}; return { day: k, words: Object.keys(d.words || {}).length, lessons: (d.history || []).length, size: vs[i]?.length || 0 }; }).reverse(); } catch { return []; } },
     async restore(day) { const db = await idb(); const v = await idbReq(db.transaction('snap').objectStore('snap').get(day)); const d = parse(v); if (!d) throw Error('Bản sao lưu hỏng'); d.ai = S.ai; replaceAll(d); },
   };
-  function replaceAll(data) { frozen = true; if (data) localStorage[KEY] = JSON.stringify(data); else localStorage.removeItem(KEY); location.reload(); }
+  /** how = 'merge': dữ liệu là bản đã gộp (nhập tệp vào máy đang có tiến độ) → đồng bộ cứ gộp như thường. Còn lại (khôi phục, xóa) → báo cho đồng bộ biết đây là thay toàn bộ. */
+  function replaceAll(data, how) { frozen = true; if (how !== 'merge') try { window.App?.sync?.onReplace?.(data); } catch { } if (data) localStorage[KEY] = JSON.stringify(data); else localStorage.removeItem(KEY); location.reload(); }
 
   /* ---------- Dữ liệu ---------- */
   const D = { words: [], byId: {}, byLevel: {}, grammar: [], wordSet: new Set(), ready: null };
@@ -110,7 +133,23 @@
     ]);
     D.words = w; D.grammar = g;
     for (const x of w) { D.byId[x.id] = x; (D.byLevel[x.lv] ||= []).push(x); D.wordSet.add(x.h); }
+    injectCustom();
   })();
+  /* Từ ngoài kho HSK (từ hội thoại, từ trong "Bài của tôi", sổ từ) lưu ở S.custom. Mã số tính từ chính chữ Hán,
+     nên hai máy cùng thêm một từ vẫn ra cùng một mã: đồng bộ không đè nhầm từ khác. (Từ cũ tạo trước đây giữ mã 900001…) */
+  function injectCustom() { for (const w of S.custom || []) if (!D.byId[w.id]) { D.byId[w.id] = w; D.wordSet.add(w.h); } }
+  const hashId = h => { let x = 7; for (const ch of h) x = (x * 31 + ch.codePointAt(0)) % 899999999; return 1000000 + x; };
+  function customWord(o) {
+    const h = String(o.h || '').trim(); if (!/^[\u4e00-\u9fff]{1,8}$/.test(h)) return null;
+    let w = D.words.find(x => x.h === h) || (S.custom || []).find(x => x.h === h);
+    if (!w) {
+      w = { id: hashId(h), h, p: o.p || '', m: o.m || '', mx: '', pos: o.pos || '', lv: 0, t: o.t || 'Từ của tôi', cl: o.cl || '', e: o.e || '', ep: o.ep || '', ev: o.ev || '', ee: '', src: o.src || 'own', added: Date.now() };
+      (S.custom ||= []).push(w); D.byId[w.id] = w; D.wordSet.add(h);
+    } else if (w.lv === 0 && !w.e && o.e) Object.assign(w, { e: o.e, ep: o.ep || '', ev: o.ev || '' });
+    return w;
+  }
+  /** Ghi dấu "đã xóa" cho một mục (xem mergeState). */
+  function forget(key) { (S.gone ||= {})[key] = Date.now(); }
 
   /* Lộ trình: mỗi cấp chia thành các ngày, mỗi ngày N từ mới, xếp theo chủ đề (dễ → khó). */
   const PER_DAY = { 1: 10, 2: 10, 3: 12, 4: 15, 5: 20 };
@@ -394,6 +433,109 @@
     return { score: Math.min(100, score), html: a.map((c, i) => `<span class="${hit[i] ? 'hit' : 'miss'}">${c}</span>`).join('') };
   }
 
+  /* ---------- Chấm phát âm theo từng chữ: so ÂM + THANH ĐIỆU (không so mặt chữ) ----------
+     Máy nhận giọng trả về chữ Hán. Chữ nghe được khác chữ mẫu nhưng CÙNG âm cùng thanh (đồng âm) thì tính đúng: người học phát âm đúng.
+     Cùng âm khác thanh → lỗi thanh điệu. Khác âm → lỗi âm. Không nghe thấy → thiếu chữ. Mỗi lỗi có lời chỉ bằng tiếng Việt (coach). */
+  const SYL = /(?:zh|ch|sh|[bpmfdtnlgkhjqxrzcsyw])?[aeiouv]+(?:ng(?![aeiouv])|n(?![aeiouv])|r(?![aeiouv]))?|r/g;
+  /** Tách pinyin có dấu thành âm tiết: "Wǒ gēn māma" → [{k:'wo3', t:'wǒ'}, {k:'gen1'}, {k:'ma1'}, {k:'ma0'}]. k: chữ thường không dấu + số thanh (0 = thanh nhẹ). */
+  function sylls(py) {
+    const out = [];
+    for (const word of String(py || '').normalize('NFC').toLowerCase().replace(/u:/g, 'ü').split(/[^a-zāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜü]+/)) {
+      if (!word) continue;
+      let p = ''; const tones = [], src = [...word];
+      for (const ch of src) { const b = BASE[ch]; p += b ? (b[0] === 'ü' ? 'v' : b[0]) : ch === 'ü' ? 'v' : ch; tones.push(b ? b[1] : 0); }
+      let m; SYL.lastIndex = 0;
+      while ((m = SYL.exec(p))) {
+        const a = m.index, z = a + m[0].length, tone = tones.slice(a, z).find(Boolean) || 0;
+        if (m[0].length > 2 && m[0].endsWith('r') && !/^er$/.test(m[0])) { out.push({ k: m[0].slice(0, -1) + tone, t: src.slice(a, z - 1).join('') }, { k: 'r0', t: 'r' }); } /* âm cuốn lưỡi: nǎr = 哪 + 儿 */
+        else out.push({ k: m[0] + tone, t: src.slice(a, z).join('') });
+      }
+    }
+    return out;
+  }
+  const markPy = k => {
+    const t = +k.slice(-1), b = k.slice(0, -1).replace(/v/g, 'ü'); if (!t) return b;
+    const i = /[ae]/.test(b) ? b.search(/[ae]/) : b.includes('ou') ? b.indexOf('o') : [...b].reduce((p, c, j) => 'aeiouü'.includes(c) ? j : p, -1);
+    return i < 0 ? b : b.slice(0, i) + TONED[b[i]][t - 1] + b.slice(i + 1);
+  };
+  let CR = null; /* chữ → Map(cách đọc → số lần gặp), dựng từ kho từ và câu ví dụ */
+  function readings(ch) {
+    if (!CR) {
+      CR = new Map();
+      const add = (h, py) => { const cs = [...hanOnly(h)], sy = sylls(py); if (cs.length && cs.length === sy.length) cs.forEach((c, i) => { let s = CR.get(c); if (!s) CR.set(c, s = new Map()); s.set(sy[i].k, (s.get(sy[i].k) || 0) + 1); }); };
+      for (const w of D.words) { add(w.h, w.p); if (w.e && w.ep) add(w.e, w.ep); }
+    }
+    return CR.get(ch);
+  }
+  const mainReading = c => { const r = readings(c); return r ? [...r.entries()].sort((x, y) => y[1] - x[1])[0][0] : ''; };
+  function judge(target, said, py) {
+    const a = [...hanOnly(target)], b = [...hanOnly(said)], n = a.length, m = b.length;
+    const sy = sylls(py), aligned = sy.length === n;
+    const ak = a.map((c, i) => aligned ? sy[i].k : mainReading(c)), stem = k => k.slice(0, -1);
+    const same = (i, j) => a[i] === b[j] || !!(ak[i] && readings(b[j])?.has(ak[i]));
+    const near = (i, j) => { const r = readings(b[j]); return !!(ak[i] && r && [...r.keys()].some(k => stem(k) === stem(ak[i]))); };
+    const sub = (i, j) => same(i, j) ? 0 : near(i, j) ? 3 : 5; /* chi phí nguyên để so sánh chính xác */
+    const C = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+    for (let i = n; i >= 0; i--) for (let j = m; j >= 0; j--) C[i][j] = i === n ? (m - j) * 5 : j === m ? (n - i) * 5 : Math.min(C[i + 1][j + 1] + sub(i, j), C[i + 1][j] + 5, C[i][j + 1] + 5);
+    const st = new Array(n).fill(null), extra = [];
+    for (let i = 0, j = 0; i < n || j < m;) {
+      if (i < n && j < m) {
+        const x = sub(i, j);
+        if (C[i][j] === C[i + 1][j + 1] + x) { st[i] = x ? { kind: x === 3 ? 'tone' : 'sound', heard: b[j] } : { ok: true }; i++; j++; continue; }
+        if (C[i][j] === C[i + 1][j] + 5) { st[i] = { kind: 'miss' }; i++; continue; }
+        extra.push(b[j]); j++; continue;
+      }
+      if (i < n) { st[i] = { kind: 'miss' }; i++; } else { extra.push(b[j]); j++; }
+    }
+    const hits = st.filter(x => x?.ok).length;
+    const errs = st.map((x, i) => {
+      if (!x || x.ok) return null;
+      const r = x.heard ? readings(x.heard) : null;
+      const hk = !r ? '' : x.kind === 'tone' ? [...r.keys()].find(k => stem(k) === stem(ak[i])) : mainReading(x.heard);
+      return { i, c: a[i], k: ak[i], py: aligned ? sy[i].t : markPy(ak[i] || ''), kind: x.kind, heard: x.heard || '', hk, hpy: hk ? markPy(hk) : '' };
+    }).filter(Boolean);
+    return { score: n ? Math.min(100, Math.round(100 * hits / Math.max(n, m))) : 0, errs, extra, html: a.map((c, i) => `<span class="${st[i]?.ok ? 'hit' : st[i]?.kind === 'tone' ? 'miss tone' : 'miss'}">${c}</span>`).join('') };
+  }
+  const TONE_TIP = ['đọc nhẹ và ngắn, không nhấn', 'cao và ngang, giữ đều như ngân một nốt cao', 'đi từ giữa lên cao, như khi hỏi lại “hả?”', 'xuống thật thấp rồi mới nhích lên, giọng trầm', 'rơi mạnh từ cao xuống, dứt khoát như ra lệnh'];
+  const TONE_NAME = ['thanh nhẹ', 'thanh 1', 'thanh 2', 'thanh 3', 'thanh 4'];
+  const INIT_TIP = {
+    zh: 'cong đầu lưỡi lên vòm miệng, không bật hơi', ch: 'cong đầu lưỡi lên vòm miệng và bật hơi mạnh', sh: 'cong đầu lưỡi lên, cho hơi xì ra', r: 'cong đầu lưỡi lên, không rung mạnh như “r” tiếng Việt',
+    j: 'mặt lưỡi áp lên vòm, môi kéo ngang như cười, không bật hơi', q: 'như j nhưng bật hơi mạnh', x: 'môi kéo ngang như cười, hơi xì nhẹ qua mặt lưỡi',
+    z: 'đầu lưỡi chạm sau răng trên, không bật hơi', c: 'như z nhưng bật hơi mạnh (ts + hơi)', s: 'đầu lưỡi thẳng sau răng, không cong lưỡi',
+    p: 'bật hơi mạnh: để tay trước miệng phải thấy hơi', t: 'bật hơi mạnh: để tay trước miệng phải thấy hơi', k: 'bật hơi mạnh: để tay trước miệng phải thấy hơi',
+    b: 'không bật hơi (gần “p” tiếng Việt)', d: 'không bật hơi (gần “t” tiếng Việt)', g: 'không bật hơi (gần “c/k” tiếng Việt)', h: 'hơi khàn từ cuống họng, gần “kh” nhẹ',
+  };
+  const initOf = k => (String(k).match(/^(zh|ch|sh|[bpmfdtnlgkhjqxrzcsyw])/) || [''])[0];
+  /** Lời chỉ bằng tiếng Việt cho kết quả judge(): mỗi lỗi một dòng HTML. say: câu ngắn để đọc to bằng giọng Việt. */
+  function coach(j, max = 4) {
+    const lines = j.errs.slice(0, max).map(e => {
+      const head = `<b class="han">${esc(e.c)}</b> <span class="py">${esc(e.py)}</span>: `, got = e.heard ? ` «<span class="han">${esc(e.heard)}</span>${e.hpy ? ' ' + esc(e.hpy) : ''}»` : '';
+      if (e.kind === 'miss') return head + '<b>thiếu chữ này</b>, máy không nghe thấy. Đọc chậm, rõ từng chữ, đừng nuốt âm.';
+      const t = +String(e.k).slice(-1) || 0, ht = +String(e.hk).slice(-1) || 0;
+      if (e.kind === 'tone') return head + `<b>sai thanh điệu</b>. Đúng là ${TONE_NAME[t]}: ${TONE_TIP[t]}. Máy nghe ra ${TONE_NAME[ht]}${got}.`;
+      const a = initOf(e.k), b = initOf(e.hk), fin = k => String(k).slice(initOf(k).length, -1), fa = fin(e.k), fb = fin(e.hk); let tip = '';
+      if (a && a !== b && INIT_TIP[a]) tip = ` Âm đầu <b>${a}</b>: ${INIT_TIP[a]}.`;
+      else if (fa && fb && fa.endsWith('ng') !== fb.endsWith('ng')) tip = fa.endsWith('ng') ? ' Vần có <b>-ng</b>: lưỡi lùi về sau, âm vang trong mũi.' : ' Vần kết thúc bằng <b>-n</b>: đầu lưỡi chạm lợi trên, không kéo thành -ng.';
+      else if (fa.includes('v') || /^[jqxy]u/.test(e.k)) tip = ' Vần <b>ü</b>: chu môi tròn như huýt sáo rồi nói “i”.';
+      return head + `<b>sai âm</b>${got ? ', máy nghe ra' + got : ''}.${tip}${t && ht && t !== ht ? ` Thanh điệu cũng chưa đúng: phải là ${TONE_NAME[t]} (${TONE_TIP[t]}).` : ''}`;
+    });
+    if (j.errs.length > max) lines.push(`…và ${j.errs.length - max} chữ nữa (chữ màu đỏ ở trên).`);
+    if (j.extra.length) lines.push(`Thừa chữ «<span class="han">${esc(j.extra.join(''))}</span>». Chỉ đọc đúng câu mẫu, không thêm chữ.`);
+    const k = j.errs.map(e => e.kind), nT = k.filter(x => x === 'tone').length, nS = k.filter(x => x === 'sound').length, nM = k.filter(x => x === 'miss').length;
+    /* Lời nói bằng tiếng Việt (đọc to ngay khi sai): chỉ đúng chữ sai đầu tiên và cách sửa, không nói chung chung.
+       Pinyin bỏ dấu thanh để giọng Việt đọc được; thanh điệu nói bằng tên ("thanh 3"). */
+    const bare = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''), txt = s => String(s).replace(/<[^>]+>/g, '');
+    let say = !j.errs.length ? (j.extra.length ? 'Bạn đọc thừa chữ. Chỉ đọc đúng câu mẫu.' : '') : '';
+    if (j.errs.length) {
+      const e = j.errs[0], t = +String(e.k).slice(-1) || 0, ht = +String(e.hk).slice(-1) || 0, at = `Chữ thứ ${e.i + 1}, ${bare(e.py)}`;
+      if (e.kind === 'miss') say = `Chưa đủ câu. Thiếu ${at.toLowerCase()}. Đọc chậm, rõ từng chữ.`;
+      else if (e.kind === 'tone') say = `Chưa đúng. ${at}: sai thanh điệu. Phải là ${TONE_NAME[t]}: ${TONE_TIP[t]}.${ht ? ` Bạn đang đọc thành ${TONE_NAME[ht]}.` : ''}`;
+      else { const a = initOf(e.k), b = initOf(e.hk); say = `Chưa đúng. ${at}: sai âm${e.hpy ? ', máy nghe ra ' + bare(e.hpy) : ''}.${a && a !== b && INIT_TIP[a] ? ` Âm đầu ${a}: ${txt(INIT_TIP[a])}.` : ' Nghe lại mẫu rồi đọc chậm chữ này.'}`; }
+      if (j.errs.length > 1) say += ` Còn ${j.errs.length - 1} chữ nữa, xem chữ màu đỏ.`;
+    }
+    return { lines, say };
+  }
+
   /* ---------- Pinyin ---------- */
   const TONED = { a: 'āáǎà', e: 'ēéěè', i: 'īíǐì', o: 'ōóǒò', u: 'ūúǔù', ü: 'ǖǘǚǜ' };
   const BASE = {}; for (const [b, t] of Object.entries(TONED)) [...t].forEach((c, i) => BASE[c] = [b, i + 1]);
@@ -445,19 +587,22 @@
 
   /** Câu hỏi trắc nghiệm dùng chung. opts: {prompt, choices:[{label, ok}], onDone(ok)} */
   // say: câu/từ đọc ngay khi trả lời xong (đọc XONG mới sang câu sau, để tiếng không bị lệch sang câu kế tiếp).
-  function mcq(box, { prompt, choices, onDone, big = false, audio, say }) {
+  function mcq(box, { prompt, choices, onDone, big = false, audio, say, info }) {
     box.innerHTML = `<div class="q-prompt">${prompt}</div><div class="choices ${big ? 'big' : ''}">${choices.map((c, i) => `<button class="choice" data-i="${i}">${c.label}</button>`).join('')}</div><div class="q-fb" aria-live="polite"></div>`;
     stopSpeak();
-    if (audio) speak(audio);
-    let done = false; const t0 = performance.now();
+    let done = false; const t0 = performance.now(), tok = speakToken;
+    /* Âm thanh của câu mới bắt đầu sau 0,2 giây (không đè lên lúc màn hình vừa đổi); trả lời trước đó thì thôi không đọc. */
+    if (audio) setTimeout(() => { if (!done && tok === speakToken && box.isConnected) speak(audio); }, 200);
     box.querySelectorAll('.choice').forEach(b => b.onclick = async () => {
       if (done) return; done = true;
       const c = choices[+b.dataset.i]; beep(c.ok);
       App.lastMs = Math.round(performance.now() - t0); // thời gian trả lời: chấm "Khó" nếu đúng nhưng quá chậm
       b.classList.add(c.ok ? 'right' : 'wrong');
       if (!c.ok) box.querySelectorAll('.choice').forEach((x, i) => choices[i].ok && x.classList.add('right'));
-      const min = sleep(c.ok ? 650 : 1500);
-      if (say) { await sleep(150); await Promise.race([speak(say), sleep(3000 + String(say).length * 400)]); }
+      /* Trả lời xong: hiện chữ Hán + pinyin + nghĩa để nhớ từ, giữ đủ lâu để kịp đọc. */
+      if (info) { const fb = box.querySelector('.q-fb'); fb.innerHTML = info; fb.className = 'q-fb show ' + (c.ok ? 'ok' : 'no'); }
+      const min = sleep(c.ok ? (info ? 1400 : 650) : (info ? 2400 : 1500));
+      if (say) { await sleep(200); await Promise.race([speak(say), sleep(3000 + String(say).length * 400)]); }
       await min;
       onDone(c.ok);
     });
@@ -503,8 +648,8 @@
 
   const App = window.App = {
     $, $$, esc, shuffle, pick, sleep, fmt, dateKey, dayNum, S, D, save, plan, dayTheme, PER_DAY, learned, due, grade, status,
-    speak, stopSpeak, listen, stopListen, finishListen, micHelp, hasMic: !!SR, compare, hanOnly, plain, toneVariants, beep, toast, modal, closeModal, mcq,
-    segment, markStreak, streakAlive, studied, act, dayRec, fsrs, retention, mergeState, migrateDoc, adopt, backups, snapshot, get restored() { return restored; }, pages, go, replaceAll, applyTheme, voices: () => voices, voiceReady, currentVoice, get page() { return current; },
+    speak, stopSpeak, listen, stopListen, finishListen, micHelp, hasMic: !!SR, compare, judge, coach, sylls, readings, markPy, hanOnly, plain, toneVariants, beep, toast, modal, closeModal, mcq,
+    segment, markStreak, streakAlive, studied, act, dayRec, fsrs, retention, mergeState, migrateDoc, adopt, customWord, injectCustom, forget, backups, snapshot, get restored() { return restored; }, pages, go, replaceAll, applyTheme, voices: () => voices, voiceReady, currentVoice, get page() { return current; },
   };
 
   document.addEventListener('DOMContentLoaded', () => {

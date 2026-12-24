@@ -85,24 +85,69 @@ QVI: <nghĩa>`;
     [5, '你认为短视频对年轻人有什么影响？', 'Nǐ rènwéi duǎn shìpín duì niánqīngrén yǒu shénme yǐngxiǎng?', 'Bạn nghĩ video ngắn ảnh hưởng gì đến giới trẻ?', '短视频让信息传播得更快，但是也容易让人分心。', 'Duǎn shìpín ràng xìnxī chuánbō de gèng kuài, dànshì yě róngyì ràng rén fēnxīn.', 'Video ngắn giúp thông tin lan nhanh hơn, nhưng cũng dễ khiến người ta mất tập trung.'],
     [5, '你怎么看待工作和生活的平衡？', 'Nǐ zěnme kàndài gōngzuò hé shēnghuó de pínghéng?', 'Bạn nhìn nhận cân bằng công việc và cuộc sống thế nào?', '我觉得无论多忙，都应该留时间给家人。', 'Wǒ juéde wúlùn duō máng, dōu yīnggāi liú shíjiān gěi jiārén.', 'Tôi nghĩ dù bận đến đâu cũng nên dành thời gian cho gia đình.'],
   ];
-  let curQ = null, used = [];
-  function offline(lastUser) {
-    let fix = '', praise = '';
-    if (curQ && lastUser) {
-      const r = A.compare(curQ[4].replace('Kiệt', ''), lastUser);
-      const han = A.hanOnly(lastUser).length;
-      if (han >= 2) {
-        praise = /喜欢|爱/.test(lastUser) ? pick(['我也喜欢！', '真好！']) : /不|没/.test(lastUser) ? '是吗？' : pick(['很好！', '不错！', '说得好！', '真的吗？']);
-        if (r.score < 40) fix = `Có thể nói: ${curQ[4]} (${curQ[5]}) — ${curQ[6]}`;
-      }
-      else { praise = '没关系。'; fix = `Hãy trả lời bằng tiếng Trung, ví dụ: ${curQ[4]} (${curQ[5]}) — ${curQ[6]}`; }
+  /* ---------- Trò chuyện khi CHƯA có AI: theo CHỦ ĐỀ người học chọn, không hỏi lung tung ----------
+     Mỗi chủ đề là một mạch 5 câu nối nhau. Sau mỗi câu trả lời cô PHẢN ỨNG theo điều người học vừa nói (bắt từ khóa), thỉnh thoảng kể chuyện của mình,
+     rồi mới hỏi tiếp câu cùng chủ đề. Hết mạch mới sang chủ đề khác. Đây là kịch bản dựng sẵn: muốn cô hiểu và đáp đúng ý thật sự thì cần khóa AI.
+     Nút: [hỏi, pinyin, nghĩa, câu mẫu, pinyin, nghĩa, [[từ khóa, phản ứng, pinyin, nghĩa]…], [phản ứng chung, pinyin, nghĩa], [cô kể, pinyin, nghĩa]?] */
+  const TOPICS = [
+    { key: 'food', re: /ăn|uống|món|ẩm thực|cà phê|吃|喝|饭|菜/i, intro: ['今天我们聊聊吃的吧。', 'Jīntiān wǒmen liáoliao chī de ba.', 'Hôm nay mình nói chuyện ăn uống nhé.'], nodes: [
+      ['你喜欢吃什么？', 'Nǐ xǐhuan chī shénme?', 'Bạn thích ăn gì?', '我喜欢吃米饭和鱼。', 'Wǒ xǐhuan chī mǐfàn hé yú.', 'Tôi thích ăn cơm và cá.', [[/鱼/, '哇，我也爱吃鱼！', 'Wā, wǒ yě ài chī yú!', 'Ồ, tôi cũng thích ăn cá!'], [/饺子/, '饺子！我妈妈做的饺子最好吃。', 'Jiǎozi! Wǒ māma zuò de jiǎozi zuì hǎochī.', 'Sủi cảo! Sủi cảo mẹ tôi làm là ngon nhất.'], [/面/, '面条好吃！我也常常吃。', 'Miàntiáo hǎochī! Wǒ yě chángcháng chī.', 'Mì ngon đấy! Tôi cũng hay ăn.'], [/粉/, '越南河粉！我很想吃。', 'Yuènán héfěn! Wǒ hěn xiǎng chī.', 'Phở Việt Nam! Tôi rất muốn ăn.'], [/饭/, '我也每天吃米饭。', 'Wǒ yě měitiān chī mǐfàn.', 'Tôi cũng ăn cơm mỗi ngày.']], ['听起来很好吃！', 'Tīng qǐlai hěn hǎochī!', 'Nghe ngon quá!']],
+      ['你会做饭吗？', 'Nǐ huì zuò fàn ma?', 'Bạn biết nấu ăn không?', '我会做一点儿。', 'Wǒ huì zuò yìdiǎnr.', 'Tôi biết nấu một chút.', [[/不会|不太会/, '哈哈，没关系，我也不太会。', 'Hāhā, méi guānxi, wǒ yě bú tài huì.', 'Haha, không sao, tôi cũng không giỏi lắm.'], [/会/, '真厉害！', 'Zhēn lìhai!', 'Giỏi thật!']], ['是吗？', 'Shì ma?', 'Vậy à?'], ['我只会做鸡蛋面。', 'Wǒ zhǐ huì zuò jīdàn miàn.', 'Tôi chỉ biết nấu mì trứng.']],
+      ['你常常在家吃饭，还是在外面吃？', 'Nǐ chángcháng zài jiā chī fàn, háishi zài wàimiàn chī?', 'Bạn thường ăn ở nhà hay ăn ngoài?', '我常常在家吃饭。', 'Wǒ chángcháng zài jiā chī fàn.', 'Tôi thường ăn cơm ở nhà.', [[/外/, '我也喜欢去饭店，不用洗碗！', 'Wǒ yě xǐhuan qù fàndiàn, búyòng xǐ wǎn!', 'Tôi cũng thích đi quán, khỏi rửa bát!'], [/家/, '在家吃好，又便宜又好吃。', 'Zài jiā chī hǎo, yòu piányi yòu hǎochī.', 'Ăn ở nhà tốt, vừa rẻ vừa ngon.']], ['明白了。', 'Míngbai le.', 'Hiểu rồi.']],
+      ['你喜欢喝茶还是喝咖啡？', 'Nǐ xǐhuan hē chá háishi hē kāfēi?', 'Bạn thích uống trà hay cà phê?', '我喜欢喝咖啡。', 'Wǒ xǐhuan hē kāfēi.', 'Tôi thích uống cà phê.', [[/咖啡/, '越南咖啡很有名！我很想喝。', 'Yuènán kāfēi hěn yǒumíng! Wǒ hěn xiǎng hē.', 'Cà phê Việt Nam rất nổi tiếng! Tôi rất muốn uống.'], [/茶/, '我也爱喝茶，每天都喝。', 'Wǒ yě ài hē chá, měitiān dōu hē.', 'Tôi cũng thích uống trà, ngày nào cũng uống.']], ['好的。', 'Hǎo de.', 'Được.']],
+      ['今天你想吃什么？', 'Jīntiān nǐ xiǎng chī shénme?', 'Hôm nay bạn muốn ăn gì?', '今天我想吃面条。', 'Jīntiān wǒ xiǎng chī miàntiáo.', 'Hôm nay tôi muốn ăn mì.', [], ['好主意！说得我都饿了。', 'Hǎo zhǔyi! Shuō de wǒ dōu è le.', 'Ý hay! Nói mà tôi cũng thấy đói rồi.']],
+    ] },
+    { key: 'family', re: /gia đình|người nhà|bố|mẹ|anh chị|家人|家|爸|妈/i, intro: ['今天我们聊聊你的家人吧。', 'Jīntiān wǒmen liáoliao nǐ de jiārén ba.', 'Hôm nay mình nói về gia đình bạn nhé.'], nodes: [
+      ['你家有几口人？', 'Nǐ jiā yǒu jǐ kǒu rén?', 'Nhà bạn có mấy người?', '我家有四口人。', 'Wǒ jiā yǒu sì kǒu rén.', 'Nhà tôi có bốn người.', [[/[五六七八九十]/, '哇，你家人真多，很热闹吧！', 'Wā, nǐ jiā rén zhēn duō, hěn rènao ba!', 'Ồ, nhà bạn đông thật, chắc vui lắm!'], [/[两二三四]/, '跟我家差不多。', 'Gēn wǒ jiā chàbuduō.', 'Gần giống nhà tôi.']], ['是吗？', 'Shì ma?', 'Vậy à?'], ['我家有三口人：爸爸、妈妈和我。', 'Wǒ jiā yǒu sān kǒu rén: bàba, māma hé wǒ.', 'Nhà tôi có ba người: bố, mẹ và tôi.']],
+      ['你有兄弟姐妹吗？', 'Nǐ yǒu xiōngdì jiěmèi ma?', 'Bạn có anh chị em không?', '我有一个姐姐。', 'Wǒ yǒu yí ge jiějie.', 'Tôi có một chị gái.', [[/没有/, '我也没有，我是独生女。', 'Wǒ yě méiyǒu, wǒ shì dúshēngnǚ.', 'Tôi cũng không có, tôi là con một.'], [/哥|姐|弟|妹/, '真好！我一直想要一个姐姐。', 'Zhēn hǎo! Wǒ yìzhí xiǎng yào yí ge jiějie.', 'Thích thật! Tôi luôn muốn có một chị gái.']], ['明白了。', 'Míngbai le.', 'Hiểu rồi.']],
+      ['你爸爸妈妈做什么工作？', 'Nǐ bàba māma zuò shénme gōngzuò?', 'Bố mẹ bạn làm nghề gì?', '我爸爸是医生，我妈妈是老师。', 'Wǒ bàba shì yīshēng, wǒ māma shì lǎoshī.', 'Bố tôi là bác sĩ, mẹ tôi là giáo viên.', [[/老师/, '跟我一样，都是老师！', 'Gēn wǒ yíyàng, dōu shì lǎoshī!', 'Giống tôi, đều là giáo viên!'], [/医生/, '医生很忙吧？', 'Yīshēng hěn máng ba?', 'Bác sĩ chắc bận lắm nhỉ?'], [/不工作|退休/, '那他们可以好好休息了。', 'Nà tāmen kěyǐ hǎohǎo xiūxi le.', 'Vậy bố mẹ được nghỉ ngơi rồi.']], ['他们一定很辛苦。', 'Tāmen yídìng hěn xīnkǔ.', 'Chắc bố mẹ vất vả lắm.']],
+      ['你常常跟家人一起吃饭吗？', 'Nǐ chángcháng gēn jiārén yìqǐ chī fàn ma?', 'Bạn có hay ăn cơm cùng gia đình không?', '我每天晚上跟家人一起吃饭。', 'Wǒ měitiān wǎnshang gēn jiārén yìqǐ chī fàn.', 'Tối nào tôi cũng ăn cơm cùng gia đình.', [[/不|很少/, '工作忙的时候是这样的。', 'Gōngzuò máng de shíhou shì zhèyàng de.', 'Lúc công việc bận thì vậy đó.']], ['真好，一家人一起吃饭最开心。', 'Zhēn hǎo, yì jiā rén yìqǐ chī fàn zuì kāixīn.', 'Thích thật, cả nhà ăn cơm cùng nhau là vui nhất.'], ['我爸爸妈妈在北京，我很想他们。', 'Wǒ bàba māma zài Běijīng, wǒ hěn xiǎng tāmen.', 'Bố mẹ tôi ở Bắc Kinh, tôi rất nhớ họ.']],
+      ['你家里谁做饭最好吃？', 'Nǐ jiā li shéi zuò fàn zuì hǎochī?', 'Trong nhà bạn ai nấu ăn ngon nhất?', '我妈妈做饭最好吃。', 'Wǒ māma zuò fàn zuì hǎochī.', 'Mẹ tôi nấu ăn ngon nhất.', [[/妈/, '妈妈做的菜都是最好吃的！', 'Māma zuò de cài dōu shì zuì hǎochī de!', 'Món mẹ nấu lúc nào cũng ngon nhất!'], [/我/, '哇，那你很厉害！', 'Wā, nà nǐ hěn lìhai!', 'Ồ, vậy bạn giỏi quá!']], ['哈哈，我想去你家吃饭！', 'Hāhā, wǒ xiǎng qù nǐ jiā chī fàn!', 'Haha, tôi muốn đến nhà bạn ăn cơm!']],
+    ] },
+    { key: 'work', re: /công việc|đi làm|nghề|công ty|工作|上班|公司/i, intro: ['今天我们聊聊工作吧。', 'Jīntiān wǒmen liáoliao gōngzuò ba.', 'Hôm nay mình nói chuyện công việc nhé.'], nodes: [
+      ['你做什么工作？', 'Nǐ zuò shénme gōngzuò?', 'Bạn làm nghề gì?', '我在一家公司工作。', 'Wǒ zài yì jiā gōngsī gōngzuò.', 'Tôi làm việc ở một công ty.', [[/老师/, '我们是同行！', 'Wǒmen shì tóngháng!', 'Chúng ta cùng nghề!'], [/公司/, '在公司工作，很忙吧？', 'Zài gōngsī gōngzuò, hěn máng ba?', 'Làm ở công ty chắc bận lắm nhỉ?'], [/学生/, '学生时代最开心了。', 'Xuésheng shídài zuì kāixīn le.', 'Thời học sinh là vui nhất.']], ['听起来很有意思！', 'Tīng qǐlai hěn yǒu yìsi!', 'Nghe thú vị đấy!']],
+      ['你每天几点上班？', 'Nǐ měitiān jǐ diǎn shàngbān?', 'Mỗi ngày bạn đi làm lúc mấy giờ?', '我每天八点上班。', 'Wǒ měitiān bā diǎn shàngbān.', 'Mỗi ngày tôi đi làm lúc tám giờ.', [[/[五六七]点/, '这么早！我起不来。', 'Zhème zǎo! Wǒ qǐ bu lái.', 'Sớm thế! Tôi không dậy nổi.'], [/[八九十]点/, '跟我差不多。', 'Gēn wǒ chàbuduō.', 'Gần giống tôi.']], ['明白了。', 'Míngbai le.', 'Hiểu rồi.'], ['我八点半开始上课。', 'Wǒ bā diǎn bàn kāishǐ shàngkè.', 'Tôi bắt đầu dạy lúc tám rưỡi.']],
+      ['你的工作忙不忙？', 'Nǐ de gōngzuò máng bu máng?', 'Công việc của bạn có bận không?', '我的工作很忙。', 'Wǒ de gōngzuò hěn máng.', 'Công việc của tôi rất bận.', [[/不忙|不太忙/, '真好，有时间学中文！', 'Zhēn hǎo, yǒu shíjiān xué Zhōngwén!', 'Thích thật, có thời gian học tiếng Trung!'], [/忙/, '辛苦了！忙的时候要多休息。', 'Xīnkǔ le! Máng de shíhou yào duō xiūxi.', 'Vất vả rồi! Lúc bận nhớ nghỉ ngơi nhiều nhé.']], ['是吗？', 'Shì ma?', 'Vậy à?']],
+      ['你喜欢你的工作吗？', 'Nǐ xǐhuan nǐ de gōngzuò ma?', 'Bạn có thích công việc của mình không?', '我很喜欢我的工作。', 'Wǒ hěn xǐhuan wǒ de gōngzuò.', 'Tôi rất thích công việc của mình.', [[/不喜欢|不太喜欢/, '哎呀，工作不开心很累。', 'Āiyā, gōngzuò bù kāixīn hěn lèi.', 'Ôi, làm việc mà không vui thì mệt lắm.'], [/喜欢/, '太好了！喜欢自己的工作很重要。', 'Tài hǎo le! Xǐhuan zìjǐ de gōngzuò hěn zhòngyào.', 'Tuyệt quá! Thích công việc của mình là rất quan trọng.']], ['我明白。', 'Wǒ míngbai.', 'Tôi hiểu.']],
+      ['下班以后你常常做什么？', 'Xiàbān yǐhòu nǐ chángcháng zuò shénme?', 'Tan làm bạn thường làm gì?', '下班以后我常常学中文。', 'Xiàbān yǐhòu wǒ chángcháng xué Zhōngwén.', 'Tan làm tôi thường học tiếng Trung.', [[/学|中文|汉语/, '哇，你真努力！', 'Wā, nǐ zhēn nǔlì!', 'Ồ, bạn chăm thật!'], [/睡|休息/, '哈哈，我也是，下班只想睡觉。', 'Hāhā, wǒ yě shì, xiàbān zhǐ xiǎng shuìjiào.', 'Haha, tôi cũng vậy, tan làm chỉ muốn ngủ.'], [/运动|跑步|打球/, '运动好，身体最重要。', 'Yùndòng hǎo, shēntǐ zuì zhòngyào.', 'Vận động tốt, sức khỏe là quan trọng nhất.']], ['听起来不错！', 'Tīng qǐlai búcuò!', 'Nghe hay đấy!']],
+    ] },
+    { key: 'hobby', re: /sở thích|cuối tuần|rảnh|giải trí|phim|nhạc|thể thao|爱好|周末|运动|电影|音乐/i, intro: ['今天我们聊聊周末吧。', 'Jīntiān wǒmen liáoliao zhōumò ba.', 'Hôm nay mình nói chuyện cuối tuần nhé.'], nodes: [
+      ['周末你喜欢做什么？', 'Zhōumò nǐ xǐhuan zuò shénme?', 'Cuối tuần bạn thích làm gì?', '周末我喜欢看电影。', 'Zhōumò wǒ xǐhuan kàn diànyǐng.', 'Cuối tuần tôi thích xem phim.', [[/电影/, '我也爱看电影！', 'Wǒ yě ài kàn diànyǐng!', 'Tôi cũng thích xem phim!'], [/书/, '爱看书的人最聪明。', 'Ài kàn shū de rén zuì cōngming.', 'Người thích đọc sách là thông minh nhất.'], [/睡/, '哈哈，周末睡觉最舒服。', 'Hāhā, zhōumò shuìjiào zuì shūfu.', 'Haha, cuối tuần ngủ là sướng nhất.'], [/运动|球|跑/, '你真健康！', 'Nǐ zhēn jiànkāng!', 'Bạn khỏe khoắn thật!'], [/朋友/, '跟朋友在一起最开心。', 'Gēn péngyou zài yìqǐ zuì kāixīn.', 'Ở bên bạn bè là vui nhất.']], ['听起来很有意思！', 'Tīng qǐlai hěn yǒu yìsi!', 'Nghe thú vị đấy!'], ['我周末喜欢在家看书、喝茶。', 'Wǒ zhōumò xǐhuan zài jiā kàn shū, hē chá.', 'Cuối tuần tôi thích ở nhà đọc sách, uống trà.']],
+      ['你喜欢运动吗？', 'Nǐ xǐhuan yùndòng ma?', 'Bạn có thích thể thao không?', '我喜欢跑步。', 'Wǒ xǐhuan pǎobù.', 'Tôi thích chạy bộ.', [[/不喜欢|不太/, '哈哈，我也不太喜欢，太累了。', 'Hāhā, wǒ yě bú tài xǐhuan, tài lèi le.', 'Haha, tôi cũng không thích lắm, mệt quá.'], [/跑|球|游泳|喜欢/, '真棒！我应该向你学习。', 'Zhēn bàng! Wǒ yīnggāi xiàng nǐ xuéxí.', 'Giỏi quá! Tôi phải học theo bạn.']], ['是吗？', 'Shì ma?', 'Vậy à?']],
+      ['你喜欢听什么音乐？', 'Nǐ xǐhuan tīng shénme yīnyuè?', 'Bạn thích nghe nhạc gì?', '我喜欢听中文歌。', 'Wǒ xǐhuan tīng Zhōngwén gē.', 'Tôi thích nghe nhạc Trung.', [[/中文|中国/, '太好了！听中文歌学中文很快。', 'Tài hǎo le! Tīng Zhōngwén gē xué Zhōngwén hěn kuài.', 'Tuyệt! Nghe nhạc Trung học tiếng Trung nhanh lắm.'], [/越南/, '我也想听听越南歌。', 'Wǒ yě xiǎng tīngting Yuènán gē.', 'Tôi cũng muốn nghe thử nhạc Việt.']], ['我也想听听。', 'Wǒ yě xiǎng tīngting.', 'Tôi cũng muốn nghe thử.']],
+      ['你常常跟朋友出去玩儿吗？', 'Nǐ chángcháng gēn péngyou chūqu wánr ma?', 'Bạn có hay đi chơi với bạn bè không?', '我周末常常跟朋友出去玩儿。', 'Wǒ zhōumò chángcháng gēn péngyou chūqu wánr.', 'Cuối tuần tôi hay đi chơi với bạn bè.', [[/不|很少/, '在家休息也很好。', 'Zài jiā xiūxi yě hěn hǎo.', 'Ở nhà nghỉ ngơi cũng tốt.']], ['真好！有好朋友很幸福。', 'Zhēn hǎo! Yǒu hǎo péngyou hěn xìngfú.', 'Thích thật! Có bạn tốt là hạnh phúc.']],
+      ['这个周末你打算做什么？', 'Zhège zhōumò nǐ dǎsuàn zuò shénme?', 'Cuối tuần này bạn định làm gì?', '这个周末我打算在家学中文。', 'Zhège zhōumò wǒ dǎsuàn zài jiā xué Zhōngwén.', 'Cuối tuần này tôi định ở nhà học tiếng Trung.', [], ['好计划！周末愉快！', 'Hǎo jìhuà! Zhōumò yúkuài!', 'Kế hoạch hay! Cuối tuần vui vẻ nhé!']],
+    ] },
+    { key: 'study', re: /học|tiếng trung|du lịch|trung quốc|学|中文|汉语|旅游|中国/i, intro: ['今天我们聊聊学中文吧。', 'Jīntiān wǒmen liáoliao xué Zhōngwén ba.', 'Hôm nay mình nói chuyện học tiếng Trung nhé.'], nodes: [
+      ['你为什么学中文？', 'Nǐ wèishénme xué Zhōngwén?', 'Vì sao bạn học tiếng Trung?', '因为我想去中国工作。', 'Yīnwèi wǒ xiǎng qù Zhōngguó gōngzuò.', 'Vì tôi muốn sang Trung Quốc làm việc.', [[/工作|公司|客户/, '会中文对工作很有帮助。', 'Huì Zhōngwén duì gōngzuò hěn yǒu bāngzhù.', 'Biết tiếng Trung rất có ích cho công việc.'], [/旅游|玩/, '中国有很多好玩儿的地方！', 'Zhōngguó yǒu hěn duō hǎowánr de dìfang!', 'Trung Quốc có rất nhiều nơi thú vị!'], [/喜欢|有意思/, '我听了真开心！', 'Wǒ tīng le zhēn kāixīn!', 'Nghe mà tôi vui quá!']], ['这个理由很好！', 'Zhège lǐyóu hěn hǎo!', 'Lý do này hay đấy!']],
+      ['你学中文多长时间了？', 'Nǐ xué Zhōngwén duō cháng shíjiān le?', 'Bạn học tiếng Trung bao lâu rồi?', '我学了三个月了。', 'Wǒ xué le sān ge yuè le.', 'Tôi học được ba tháng rồi.', [], ['你说得已经很不错了！', 'Nǐ shuō de yǐjīng hěn búcuò le!', 'Bạn nói đã khá tốt rồi đấy!'], ['我学越南语学了五年，还常常说错。', 'Wǒ xué Yuènányǔ xué le wǔ nián, hái chángcháng shuō cuò.', 'Tôi học tiếng Việt năm năm rồi mà vẫn hay nói sai.']],
+      ['你觉得中文什么最难？', 'Nǐ juéde Zhōngwén shénme zuì nán?', 'Bạn thấy tiếng Trung khó nhất là gì?', '我觉得汉字最难。', 'Wǒ juéde Hànzì zuì nán.', 'Tôi thấy chữ Hán khó nhất.', [[/汉字|写/, '汉字是难，每天写几个就好了。', 'Hànzì shì nán, měitiān xiě jǐ ge jiù hǎo le.', 'Chữ Hán đúng là khó, mỗi ngày viết vài chữ là được.'], [/声调|发音|说/, '声调多听多说就好了，别怕。', 'Shēngdiào duō tīng duō shuō jiù hǎo le, bié pà.', 'Thanh điệu thì nghe nhiều nói nhiều là ổn, đừng sợ.'], [/听/, '听力要每天练，慢慢来。', 'Tīnglì yào měitiān liàn, mànmàn lái.', 'Nghe thì phải luyện mỗi ngày, từ từ thôi.']], ['我明白，慢慢来。', 'Wǒ míngbai, mànmàn lái.', 'Tôi hiểu, cứ từ từ.']],
+      ['你去过中国吗？', 'Nǐ qù guo Zhōngguó ma?', 'Bạn từng đến Trung Quốc chưa?', '我还没去过。', 'Wǒ hái méi qù guo.', 'Tôi chưa từng đi.', [[/没/, '以后一定要去看看！', 'Yǐhòu yídìng yào qù kànkan!', 'Sau này nhất định phải đi xem nhé!'], [/去过/, '真的吗？太好了！', 'Zhēn de ma? Tài hǎo le!', 'Thật à? Tuyệt quá!']], ['是吗？', 'Shì ma?', 'Vậy à?'], ['我是北京人，北京的秋天最漂亮。', 'Wǒ shì Běijīng rén, Běijīng de qiūtiān zuì piàoliang.', 'Tôi là người Bắc Kinh, mùa thu Bắc Kinh đẹp nhất.']],
+      ['你最想去中国的哪个城市？', 'Nǐ zuì xiǎng qù Zhōngguó de nǎge chéngshì?', 'Bạn muốn đến thành phố nào của Trung Quốc nhất?', '我最想去北京。', 'Wǒ zuì xiǎng qù Běijīng.', 'Tôi muốn đến Bắc Kinh nhất.', [[/北京/, '欢迎你来北京，我请你吃烤鸭！', 'Huānyíng nǐ lái Běijīng, wǒ qǐng nǐ chī kǎoyā!', 'Chào mừng bạn đến Bắc Kinh, tôi mời bạn ăn vịt quay!'], [/上海/, '上海很漂亮，晚上特别好看。', 'Shànghǎi hěn piàoliang, wǎnshang tèbié hǎokàn.', 'Thượng Hải rất đẹp, buổi tối đặc biệt đẹp.'], [/成都/, '成都的火锅和熊猫都很有名！', 'Chéngdū de huǒguō hé xióngmāo dōu hěn yǒumíng!', 'Lẩu và gấu trúc ở Thành Đô đều rất nổi tiếng!']], ['好地方！你一定会喜欢的。', 'Hǎo dìfang! Nǐ yídìng huì xǐhuan de.', 'Nơi hay đấy! Bạn chắc chắn sẽ thích.']],
+    ] },
+  ];
+  let curQ = null, th = null, thN = 0;
+  const hintOf = n => [1, n[0], n[1], n[2], n[3], n[4], n[5]]; /* cùng dạng một dòng của BANK: [cấp, hỏi, pinyin, nghĩa, mẫu trả lời, pinyin, nghĩa] */
+  const join3 = (...xs) => { const L = xs.filter(Boolean); return { zh: L.map(x => x[0]).join(''), py: L.map(x => x[1]).join(' '), vi: L.map(x => x[2]).join(' ') }; };
+  /** how: 'open' = bắt đầu buổi, 'switch' = người học vừa đổi chủ đề, '' = lượt nói bình thường. */
+  function offline(lastUser, topic, how) {
+    const start = t => { th = { t, i: 0 }; curQ = hintOf(t.nodes[0]); return t; };
+    /* Mở đầu, hoặc người học vừa đổi chủ đề: vào đúng chủ đề họ chọn (không chọn thì xoay vòng). */
+    if (!th || how || (topic != null && th.asked !== topic)) {
+      const t = start(TOPICS.find(x => x.re.test(String(topic || ''))) || TOPICS[thN++ % TOPICS.length]); th.asked = topic ?? '';
+      return { ...join3(how === 'switch' ? ['好啊，换个话题！', 'Hǎo a, huàn ge huàtí!', 'Được, mình đổi chủ đề nhé!'] : ['你好！', 'Nǐ hǎo!', 'Chào bạn!'], t.intro, t.nodes[0]), fix: '', hint: curQ };
     }
-    let pool = BANK.filter(q => q[0] === S.level && !used.includes(q[1]));
-    if (!pool.length) pool = BANK.filter(q => q[0] <= S.level && !used.includes(q[1]));
-    if (!pool.length) { used = []; pool = BANK.filter(q => q[0] <= S.level); }
-    curQ = pick(pool); used.push(curQ[1]);
-    const pv = { '很好！': 'Hěn hǎo! ', '不错！': 'Búcuò! ', '说得好！': 'Shuō de hǎo! ', '真的吗？': 'Zhēn de ma? ', '我也喜欢！': 'Wǒ yě xǐhuan! ', '真好！': 'Zhēn hǎo! ', '是吗？': 'Shì ma? ', '没关系。': 'Méi guānxi. ' };
-    return { zh: praise + curQ[1], py: (pv[praise] || '') + curQ[2], vi: curQ[3], fix, hint: curQ };
+    const n = th.t.nodes[th.i], han = A.hanOnly(lastUser || '').length;
+    if (!lastUser) return { ...join3(n), fix: '', hint: curQ }; /* chưa nói gì: nhắc lại câu đang hỏi, không nhảy câu */
+    /* Chưa trả lời bằng tiếng Trung: động viên, giữ nguyên câu hỏi, đưa câu mẫu. */
+    if (han < 2) return { ...join3(['没关系，慢慢来。', 'Méi guānxi, mànmàn lái.', 'Không sao, cứ từ từ.'], n), fix: `Hãy trả lời bằng tiếng Trung, ví dụ: ${n[3]} (${n[4]}) — ${n[5]}`, hint: curQ };
+    const hit = (n[6] || []).find(k => k[0].test(lastUser)), react = hit ? hit.slice(1) : n[7];
+    const fix = han <= 2 ? `Nói cả câu sẽ tự nhiên hơn, ví dụ: ${n[3]} (${n[4]}) — ${n[5]}` : '';
+    th.i++;
+    if (th.i < th.t.nodes.length) { const nx = th.t.nodes[th.i]; curQ = hintOf(nx); return { ...join3(react, n[8], nx), fix, hint: curQ }; }
+    /* Hết mạch của chủ đề này: khép lại cho tự nhiên rồi mới sang chủ đề kế. */
+    const asked = th.asked, t = start(TOPICS[(TOPICS.indexOf(th.t) + 1) % TOPICS.length]); th.asked = asked;
+    return { ...join3(react, ['这个话题聊得真开心！', 'Zhège huàtí liáo de zhēn kāixīn!', 'Nói chuyện chủ đề này vui thật!'], t.intro, t.nodes[0]), fix, hint: curQ };
   }
 
   async function gfetch(url, opt, key) {
@@ -213,7 +258,9 @@ QVI: <nghĩa>`;
   function waitFrom(msg) { const m = String(msg).match(/try again in\s*(?:(\d+)h)?\s*(?:(\d+)m)?\s*(?:([\d.]+)s)?/i); return m ? ((+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0)) * 1000 + 1000 : 60000; }
   async function ensureModels(cfg) { if (!cfg.models?.length) { cfg.models = await listModels(cfg); save(); } return cfg.models; }
   async function ask(messages, onZh, opt = {}) {
-    const cfgs = [S.ai, S.ai.backup].filter(c => c?.key || c?.provider === 'cloud');
+    let cfgs = [S.ai, S.ai.backup].filter(c => c?.key || c?.provider === 'cloud');
+    /* Tin nhắn có ảnh (content là mảng [{t:'text',text}|{t:'img',mime,data}]): chỉ các nhà cung cấp đọc được ảnh. */
+    if (messages.some(m => Array.isArray(m.content))) { cfgs = cfgs.filter(c => ['anthropic', 'gemini', 'openai', 'openrouter'].includes(c.provider)); if (!cfgs.length) throw Error('Đọc chữ trong ảnh cần khóa Claude hoặc Gemini (⚙️ Cài đặt → AI trò chuyện).'); }
     if (opt.search) cfgs.sort((a, b) => (b.provider === 'gemini') - (a.provider === 'gemini')); // chỉ Gemini tra được Google
     let lastErr = null;
     for (const cfg of cfgs) {
@@ -268,7 +315,7 @@ QVI: <nghĩa>`;
     try {
       let r, d;
       if (P === 'gemini') {
-        const body = JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })), ...(opt.search ? { tools: [{ google_search: {} }] } : {}), generationConfig: { temperature: TEMP, maxOutputTokens: MAX, thinkingConfig: { thinkingBudget: 0 } } });
+        const body = JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: Array.isArray(m.content) ? m.content.map(p => p.t === 'img' ? { inlineData: { mimeType: p.mime, data: p.data } } : { text: p.text }) : [{ text: m.content }] })), ...(opt.search ? { tools: [{ google_search: {} }] } : {}), generationConfig: { temperature: TEMP, maxOutputTokens: MAX, thinkingConfig: { thinkingBudget: 0 } } });
         if (opt.search) { // tra Google: cần metadata nguồn → gọi một lần
           r = await gfetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { signal: ctl.signal, method: 'POST', headers: { 'Content-Type': 'application/json' }, body }, K);
           if (!r.ok) throw await fail(r); d = await r.json();
@@ -295,7 +342,7 @@ QVI: <nghĩa>`;
         return text;
       }
       // OpenAI/Groq/OpenRouter: nhận từng phần để đọc câu tiếng Trung ngay khi có.
-      r = await fetch(base(P) + '/chat/completions', { signal: ctl.signal, method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await bearer(cfg) }, body: JSON.stringify({ model, messages: [{ role: 'system', content: sys }, ...messages], temperature: TEMP, max_tokens: MAX, stream: true, ...(['groq', 'cloud'].includes(P) && /qwen/i.test(model) ? { reasoning_effort: 'none' } : /gpt-oss/.test(model) ? { reasoning_effort: 'low' } : {}) }) });
+      r = await fetch(base(P) + '/chat/completions', { signal: ctl.signal, method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await bearer(cfg) }, body: JSON.stringify({ model, messages: [{ role: 'system', content: sys }, ...messages.map(m => Array.isArray(m.content) ? { role: m.role, content: m.content.map(p => p.t === 'img' ? { type: 'image_url', image_url: { url: `data:${p.mime};base64,${p.data}` } } : { type: 'text', text: p.text }) } : m)], temperature: TEMP, max_tokens: MAX, stream: true, ...(['groq', 'cloud'].includes(P) && /qwen/i.test(model) ? { reasoning_effort: 'none' } : /gpt-oss/.test(model) ? { reasoning_effort: 'low' } : {}) }) });
       if (!r.ok) throw await fail(r);
       return clean(await readSSE(r, j => j.choices?.[0]?.delta?.content, zhWatch, guard)).trim();
     } catch (e) {
@@ -311,8 +358,10 @@ QVI: <nghĩa>`;
   function antMessages(list) {
     const out = [];
     for (const m of list) {
-      const role = m.role === 'assistant' ? 'assistant' : 'user', content = String(m.content ?? '').trim(); if (!content) continue;
-      if (out.length && out.at(-1).role === role) out.at(-1).content += '\n' + content; else out.push({ role, content });
+      const role = m.role === 'assistant' ? 'assistant' : 'user';
+      if (Array.isArray(m.content)) { out.push({ role, content: m.content.map(p => p.t === 'img' ? { type: 'image', source: { type: 'base64', media_type: p.mime, data: p.data } } : { type: 'text', text: String(p.text || '') }) }); continue; } /* tin có ảnh */
+      const content = String(m.content ?? '').trim(); if (!content) continue;
+      if (out.length && out.at(-1).role === role && typeof out.at(-1).content === 'string') out.at(-1).content += '\n' + content; else out.push({ role, content });
     }
     if (!out.length || out[0].role !== 'user') out.unshift({ role: 'user', content: '(Bắt đầu)' });
     if (out.at(-1).role !== 'user') out.push({ role: 'user', content: '(Tiếp tục)' });
@@ -320,7 +369,7 @@ QVI: <nghĩa>`;
   }
   A.ask = (messages, opt) => ask(messages, null, opt); // opt.search: cho Gemini tra Google; opt.onSearched(): gọi khi câu trả lời có nguồn từ Google
   A.askStream = ask; // (messages, onZh, {sys, max, temp, timeout, onText})
-  A.talkOffline = (u) => offline(u); A.TALK_BANK = BANK;
+  A.talkOffline = (u, topic, how) => offline(u, topic, how); A.TALK_BANK = BANK;
   const clean = t => String(t).replace(/<think>[\s\S]*?(<\/think>|$)/g, '');
 
   /* ---------- Câu chưa biết: lưu lại, hôm sau hỏi lại ---------- */
@@ -468,10 +517,10 @@ QVI: <nghĩa>`;
         o = parse(reply);
       } catch (e) {
         hist.pop();
-        o = offline(opening ? '' : userText);
+        o = offline(opening ? '' : userText, undefined, opening ? 'open' : '');
         note = /hết lượt|rate|quota|limit/i.test(e.message) ? 'AI hết lượt miễn phí hôm nay → tạm dùng câu hỏi có sẵn. Thêm khóa dự phòng ở mục 🤖 phía trên.' : `AI lỗi (${esc(e.message.slice(0, 100))}) → tạm dùng câu hỏi có sẵn.`;
       }
-    } else o = offline(opening ? '' : userText);
+    } else o = offline(opening ? '' : userText, undefined, opening ? 'open' : '');
     dots.remove();
     if (t !== token) return;
     if (o.say) return runHelp(o, t);

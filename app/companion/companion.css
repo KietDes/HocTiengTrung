@@ -181,3 +181,6 @@ body[data-theme=dark] .chart .bar path{fill:#3d6fb3}body[data-theme=dark] .chart
 @media (max-height:640px){.c-room .chibi-wrap{height:clamp(96px,30%,160px)}}
 @media (min-width:761px) and (min-height:700px){.c-room .chibi-wrap{height:clamp(170px,36%,260px);flex:none}}
 .chart .zero{stroke:#7fb2f5;stroke-width:2}.chart path[hidden]{display:none}
+/* v54: tên chủ đề ở đầu màn hình trò chuyện là nút đổi chủ đề */
+.c-title-btn{border:0;background:none;text-align:left;color:inherit;cursor:pointer;min-height:40px;justify-content:center}
+.c-title-btn #c-topic-lb{color:var(--blue);font-weight:600}

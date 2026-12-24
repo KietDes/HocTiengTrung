@@ -60,7 +60,7 @@
         <div class="card c-hero">
           <div class="chibi-wrap hello">${chibi()}</div>
           <h2>Chào ${esc(name || 'bạn')}! Mình nói chuyện nhé?</h2>
-          <p class="muted small">${aiOn ? 'Bạn nói — cô Vương nghe, trả lời bằng giọng nói và sửa lỗi nhẹ nhàng.' : 'Chưa bật AI: cô hỏi bằng bộ câu có sẵn.'}</p>
+          <p class="muted small">${aiOn ? 'Bạn nói — cô Vương nghe, trả lời bằng giọng nói và sửa lỗi nhẹ nhàng.' : 'Chưa bật AI: cô nói theo kịch bản soạn sẵn của chủ đề bạn chọn.'}</p>
           <button class="btn big c-talk" id="c-talk">🎙 Nói chuyện ngay</button>
           ${aiOn ? '' : '<button class="link" id="c-key">⚡ Bật AI để cô trả lời theo ý bạn (miễn phí với Groq)</button>'}
         </div>
@@ -106,7 +106,8 @@
   function setup(mode, preset) {
     if (!MODES[mode]) mode = 'free';
     S.comp.mode = mode; save();
-    if (['free', 'quick'].includes(mode) || (preset != null && preset !== '')) return start(mode, preset || '');
+    if (mode === 'quick' || (preset != null && preset !== '')) return start(mode, preset || '');
+    if (mode === 'free') return topicSheet(t => { if (location.hash !== '#ai') { location.hash = '#ai'; setTimeout(() => start('free', t), 60); } else start('free', t); });
     const x = MODES[mode], needAI = ['teacher', 'roleplay'].includes(mode) && !S.ai.key, errs = B.topErrors(3);
     if (needAI) { const b = A.modal(`<h3>${x.icon} ${x.name}</h3><p>Kiểu luyện này cần AI để cô trả lời theo ý bạn.</p><div class="row"><button class="btn" id="n-key">⚡ Bật AI (miễn phí với Groq)</button><button class="btn ghost" data-close>Để sau</button></div>`, 'c-sheet'); b.querySelector('#n-key').onclick = () => openOpts(true); return; }
     const pick = (t, label, cls = '') => `<button class="c-pick ${cls}" data-topic="${esc(t)}">${label}</button>`;
@@ -131,12 +132,28 @@
     const c = $('#c-chibi'); if (c) c.className = 'chibi-wrap ' + p;
     if (p !== 'speak') { stopBarge(); stopBarge = () => { }; }
   }
+  /* Trò chuyện tự do: NGƯỜI HỌC chọn chủ đề (trước khi nói, và đổi bất cứ lúc nào bằng cách chạm tên chủ đề ở đầu màn hình). */
+  const TALK_TOPICS = [['🍜', 'Ăn uống'], ['👨‍👩‍👧', 'Gia đình'], ['💼', 'Công việc'], ['🎬', 'Sở thích, cuối tuần'], ['✈️', 'Học tiếng Trung, du lịch']];
+  function topicSheet(done, now) {
+    const box = A.modal(`<h3>🎯 Bạn muốn nói về chuyện gì?</h3><p class="muted small">Cô nói theo chủ đề bạn chọn và ở lại chủ đề đó. Muốn đổi thì chạm tên chủ đề ở đầu màn hình.</p>
+      <div class="c-picks">${TALK_TOPICS.map(([ic, t]) => `<button class="c-pick${now === t ? ' hot' : ''}" data-topic="${esc(t)}">${ic} ${esc(t)}</button>`).join('')}<button class="c-pick" data-topic="">✨ Tùy cô</button></div>
+      ${S.ai.key ? `<div class="row c-ask"><input class="input" id="c-topic" placeholder="Chủ đề khác: bóng đá, mua nhà, chuyện hôm nay…"><button class="btn" id="c-start">Nói chuyện</button></div>` : `<p class="small muted">Chưa bật AI: cô nói theo kịch bản soạn sẵn của 5 chủ đề trên. Bật AI (⚙️) để nói về bất cứ chuyện gì và cô đáp đúng ý bạn.</p>`}`, 'c-sheet');
+    const go = t => { A.closeModal(); done(t); };
+    box.querySelectorAll('[data-topic]').forEach(b => b.onclick = () => go(b.dataset.topic));
+    if (box.querySelector('#c-start')) { const send = () => { const v = box.querySelector('#c-topic').value.trim(); if (v) go(v); }; box.querySelector('#c-start').onclick = send; box.querySelector('#c-topic').onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') send(); }; }
+  }
+  function switchTopic(tp) {
+    if (!cur || cur.mode !== 'free' || !$('#c-stage')) return;
+    cur.topic = tp; const lb = $('#c-topic-lb'); if (lb) lb.textContent = `🎯 ${tp || 'Tùy cô'} ▾`;
+    A.stopSpeak(); sayQ = Promise.resolve(); V.stopHear();
+    aiTurn(`(ĐỔI CHỦ ĐỀ) Mình muốn chuyển sang nói về: ${tp || 'chủ đề cô chọn'}.`, ++token);
+  }
   function frame(mode, topic) {
     const x = MODES[mode];
     msgN = 0; aiSinceMe = 0;
     document.body.classList.add('in-room');
     $('#view').innerHTML = `<div class="card c-room">
-      <div class="c-top"><button class="btn ghost sm" id="c-end" title="Kết thúc và xem nhận xét">✕ Xong</button><div class="c-title"><b>${x.icon} ${esc(SHORT[mode] || 'Trò chuyện')}</b><span class="muted small">${esc(SCEN[topic]?.name || (mode === 'hsk' ? 'HSK ' + topic : topic || ''))}</span></div><span class="c-clock small muted" id="c-clock">0:00</span>
+      <div class="c-top"><button class="btn ghost sm" id="c-end" title="Kết thúc và xem nhận xét">✕ Xong</button>${mode === 'free' ? `<button class="c-title c-title-btn" id="c-topic-btn" title="Đổi chủ đề"><b>${x.icon} Trò chuyện</b><span class="small" id="c-topic-lb">🎯 ${esc(topic || 'Tùy cô')} ▾</span></button>` : `<div class="c-title"><b>${x.icon} ${esc(SHORT[mode] || 'Trò chuyện')}</b><span class="muted small">${esc(SCEN[topic]?.name || (mode === 'hsk' ? 'HSK ' + topic : topic || ''))}</span></div>`}<span class="c-clock small muted" id="c-clock">0:00</span>
         <button class="icon" id="c-type" title="Gõ phím thay vì nói" aria-label="Gõ phím">⌨️</button><button class="icon" id="c-hist-btn" title="Xem lại cả đoạn hội thoại" aria-label="Đoạn hội thoại">📜</button><button class="icon" id="c-opt" title="Cài đặt trò chuyện" aria-label="Cài đặt">⚙️</button></div>
       <div class="c-scene" id="c-scene">
         <div class="chibi-wrap idle" id="c-chibi">${chibi()}</div>
@@ -152,7 +169,8 @@
         <button class="c-act" id="c-replay" title="Nghe lại câu cô vừa nói (bấm 2 lần: chậm hơn)"><span>🔁</span>Nghe lại</button>
       </div></div>`;
     const t0 = Date.now(); clock = setInterval(() => { const c = $('#c-clock'); if (c) c.textContent = A.fmt((Date.now() - t0) / 1000); else clearInterval(clock); }, 1000);
-    $('#c-end').onclick = () => finish(mode, topic);
+    $('#c-end').onclick = () => finish(mode, cur?.topic ?? topic);
+    if ($('#c-topic-btn')) $('#c-topic-btn').onclick = () => topicSheet(switchTopic, cur?.topic);
     $('#c-replay').onclick = () => { if (!lastZh) return; replayN++; A.speak(lastZh, replayN > 1 ? Math.max(0.6, rate() - 0.2) : rate()); setTimeout(() => replayN = 0, 4000); };
     $('#c-opt').onclick = () => openOpts();
     const showHist = on => { // 📜 gồm cả các câu đang hiện trên sân khấu (bản sao tạm, xóa khi đóng)
@@ -208,7 +226,7 @@
       if (mode === 'free') await review(t);
       if (!alive(t)) return;
       const name = B.mem().profile.name;
-      const open = mode === 'free' ? `(BẮT ĐẦU) Chào ${name} thật tự nhiên (nếu bộ nhớ có chuyện buổi trước thì hỏi thăm ngắn), rồi mở đầu chủ đề: ${topic || 'hỏi hôm nay muốn nói chuyện gì'}.`
+      const open = mode === 'free' ? `(BẮT ĐẦU) Chào ${name} thật tự nhiên (nếu bộ nhớ có chuyện buổi trước thì hỏi thăm ngắn). ${topic ? `Người học đã CHỌN chủ đề: «${topic}». Mở đầu bằng một điều thật của bạn về chủ đề này (một câu ngắn), rồi mời họ kể chuyện của họ.` : 'Người học để bạn chọn: kể một chuyện nhỏ hôm nay của bạn rồi hỏi lại họ, hoặc hỏi hôm nay họ muốn nói chuyện gì.'}`
         : mode === 'teacher' ? `(BẮT ĐẦU) Nội dung người học muốn học hôm nay: "${topic || 'tùy cô chọn theo lỗi hay gặp và cấp HSK'}". Chào ngắn rồi bắt đầu điểm kiến thức đầu tiên theo chu trình.`
           : `(BẮT ĐẦU) Mô tả bối cảnh và nhiệm vụ trong EXPLAIN, rồi nhân vật nói câu đầu tiên.`;
       return aiTurn(open, t);
@@ -220,6 +238,7 @@
   }
   const extraFor = () => cur.mode === 'roleplay' && SCEN[cur.topic] ? `TÌNH HUỐNG: ${SCEN[cur.topic].name}. Bạn đóng vai: ${SCEN[cur.topic].you}. Nhiệm vụ của người học: ${SCEN[cur.topic].goal}.` : cur.topic ? `CHỦ ĐỀ/NỘI DUNG: ${cur.topic}` : '';
 
+  const offHow = u => u.startsWith('(BẮT ĐẦU)') ? 'open' : u.startsWith('(ĐỔI CHỦ ĐỀ)') ? 'switch' : '';
   /* ---------- Một lượt của AI ---------- */
   async function aiTurn(userText, t) {
     setPhase('think'); status('');
@@ -252,9 +271,9 @@
       } catch (e) {
         hist.pop();
         if (cur.mode !== 'free') { dots.remove(); addMsg('ai', { note: `<span class="bad">AI lỗi: ${esc(e.message.slice(0, 140))}</span> — chạm nút để thử lại.` }); setPhase('wait', 'Chạm để thử lại'); $('#c-orb').onclick = () => { $('#c-orb').onclick = orbTap; aiTurn(userText, ++token); }; return; }
-        o = A.talkOffline(userText.startsWith('(') ? '' : userText); note = `AI tạm lỗi (${esc(e.message.slice(0, 80))}) → dùng câu hỏi có sẵn.`;
+        o = A.talkOffline(userText.startsWith('(') ? '' : userText, cur.topic, offHow(userText)); note = `AI tạm lỗi (${esc(e.message.slice(0, 80))}) → cô tạm nói theo kịch bản soạn sẵn.`;
       }
-    } else { o = A.talkOffline(userText.startsWith('(') ? '' : userText); note = 'Chưa bật AI → câu hỏi có sẵn.'; }
+    } else { o = A.talkOffline(userText.startsWith('(') ? '' : userText, cur.topic, offHow(userText)); note = 'Chưa bật AI: cô nói theo kịch bản soạn sẵn của chủ đề. Bật AI (⚙️) để cô hiểu và đáp đúng ý bạn.'; }
     dots.remove();
     if (!alive(t)) return;
     if (o.say) return runHelp(o, t);

@@ -334,7 +334,8 @@
       <div id="st-ai"></div>
       <h3>Mail nhắc học</h3><p class="muted small">Dán link Web app của Google Apps Script (xem hướng dẫn trong file <code>scripts/reminder.gs</code>) để mail 12:00 và 21:00 báo đúng điểm, chuỗi ngày và từ cần học của bạn.</p>
       <div class="row"><input class="input" id="st-hook" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(S.mailHook || '')}" style="flex:1"><button class="btn ghost" id="st-hook-test">Gửi thử</button></div><p class="small" id="st-hook-msg"></p>
-      <h3>Dữ liệu & sao lưu</h3><p class="muted small">Tiến độ lưu trong trình duyệt này, có bản sao tự động mỗi ngày (giữ 14 ngày). Muốn dùng chung điện thoại và máy tính: bật <b>Tài khoản & đồng bộ</b> bên dưới. Lưu ý iPhone: Safari và biểu tượng ngoài màn hình chính là hai kho dữ liệu riêng.</p>
+      <h3>Dữ liệu & sao lưu</h3><p class="muted small">Tiến độ lưu trong trình duyệt này, có bản sao tự động mỗi ngày (giữ 14 ngày). Muốn điện thoại và máy tính luôn giống nhau: bật <b>☁️ Đồng bộ GitHub</b> ở đầu trang này. Lưu ý iPhone: Safari và biểu tượng ngoài màn hình chính là hai kho dữ liệu riêng, bật đồng bộ ở cả hai là chúng giống nhau.</p>
+      <div class="row"><button class="btn ghost" id="st-lock">🔒 Khóa app (hỏi lại mã 4 số)</button></div>
       <div class="row"><button class="btn ghost" id="st-export">⬇ Xuất tiến độ</button><label class="btn ghost">⬆ Nhập tiến độ (gộp)<input type="file" id="st-import" accept=".json" hidden></label><button class="btn danger" id="st-reset">Xóa toàn bộ tiến độ</button></div>
       <details><summary>🗂 Bản sao lưu tự động</summary><div class="bk-list" id="st-bk"><span class="muted small">Đang đọc…</span></div></details>`);
     A.backups.list().then(L => { const el = box.querySelector('#st-bk'); if (!el) return; el.innerHTML = L.length ? L.map(b => `<div class="row small"><span>📅 ${b.day} · ${b.words} từ · ${b.lessons} buổi</span><button class="btn ghost sm" data-bk="${b.day}">Khôi phục</button></div>`).join('') : '<span class="muted small">Chưa có bản sao nào (app tự chụp sau vài giây sử dụng).</span>'; el.querySelectorAll('[data-bk]').forEach(b => b.onclick = async () => { if (!confirm(`Khôi phục tiến độ về ngày ${b.dataset.bk}? Tiến độ hiện tại sẽ được thay thế.`)) return; try { await A.backups.restore(b.dataset.bk); } catch (e) { A.toast('❌ ' + esc(e.message)); } }); });
@@ -346,15 +347,16 @@
     box.querySelector('#st-hook-test').onclick = () => { box.querySelector('#st-hook').dispatchEvent(new Event('change')); if (!S.mailHook) return; A.syncMail(true); box.querySelector('#st-hook-msg').innerHTML = '<span class="good">Đã gửi tiến độ. Trong Apps Script chạy hàm <b>sendReminder</b> để xem mail mẫu.</span>'; };
     A.aiPanel(box.querySelector('#st-ai'));
     box.querySelector('#st-export').onclick = () => { const a = document.createElement('a'); const data = { ...S, ai: { ...S.ai, key: '', backup: undefined } }; /* không bao giờ xuất khóa AI ra file */ a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' })); a.download = `tien-do-tieng-trung-${A.dateKey()}.json`; a.click(); };
+    box.querySelector('#st-lock').onclick = () => { if (confirm('Khóa app trên máy này? Lần mở tới phải nhập mã 4 số.')) window.AppLock?.lock(); };
     box.querySelector('#st-import').onchange = async e => {
       try {
         const d = JSON.parse(await e.target.files[0].text()); if (!(d.v >= 2) || !d.words) throw Error('File không đúng định dạng.');
         A.migrateDoc(d);
         const merged = A.learned().length ? A.mergeState(S, d) : d; // đã có tiến độ → gộp (không mất bên nào)
-        merged.ai = S.ai; A.replaceAll(merged);
+        merged.ai = S.ai; A.replaceAll(merged, A.learned().length ? 'merge' : '');
       }
       catch (err) { A.toast('❌ ' + esc(err.message)); }
     };
-    box.querySelector('#st-reset').onclick = () => { if (confirm('Xóa TOÀN BỘ tiến độ, lịch sử, chuỗi ngày? Không hoàn tác được.')) A.replaceAll({ ai: S.ai }); };
+    box.querySelector('#st-reset').onclick = () => { if (confirm('Xóa TOÀN BỘ tiến độ, lịch sử, chuỗi ngày trên máy này? Không hoàn tác được.' + (A.sync?.on ? '\n\nĐồng bộ GitHub sẽ được ngắt ở máy này. Bản trên GitHub vẫn còn: kết nối lại là lấy về được.' : ''))) A.replaceAll({ ai: S.ai }); };
   };
 })();
