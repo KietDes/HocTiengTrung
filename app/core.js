@@ -245,7 +245,9 @@
      Chuỗi = số ngày học liên tiếp tính tới hôm nay (hôm nay chưa học thì tính tới hôm qua). Trọn một ngày không học → chuỗi về 0. */
   const DAYMIN = 10;
   const dayRec = (k = dateKey()) => (S.daily ||= {})[k] ||= { sec: 0, words: 0, known: 0 };
-  const studied = k => { const d = S.daily?.[k]; return !!d && ((d.acts || 0) >= DAYMIN || (d.sec || 0) >= 600); };
+  /* Yêu cầu của Kiệt 24/12: chuỗi chỉ tính ngày HOÀN THÀNH một bài học (đi hết buổi tới báo cáo), không tính "làm 10 câu".
+     Tính lại từ dữ liệu đã đồng bộ (daily.lessons + history) chứ không lưu một con số riêng → máy nào cũng ra cùng một chuỗi. */
+  const studied = k => (S.daily?.[k]?.lessons || 0) > 0 || (S.history || []).some(h => h.date === k);
   function streakAlive() {
     const k = new Date(); if (!studied(dateKey(k))) k.setDate(k.getDate() - 1);
     let n = 0; while (n < 4000 && studied(dateKey(k))) { n++; k.setDate(k.getDate() - 1); }

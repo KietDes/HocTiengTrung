@@ -9,9 +9,9 @@
   const A = window.App || (window.App = {});
   const CUR = +((document.currentScript?.src || '').match(/[?&]v=(\d+)/) || [])[1] || 0;
   const TRIED = 'tlt.upd.tried'; /* sessionStorage: bản đã thử tải lại, để không lặp vô hạn nếu máy chủ còn trả trang cũ */
-  let latest = CUR, lastAt = 0, checking = false;
+  let latest = CUR, lastAt = 0, checking = false, reloading = false;
   /* Vừa tải lại bằng địa chỉ có ?v=N: trả thanh địa chỉ về dạng gọn. */
-  try { if (/^\?v=\d+$/.test(location.search)) window.history.replaceState(null, '', location.pathname + location.hash); } catch { }
+  try { if (/^\?v=\d+(&r=\w+)?$/.test(location.search)) window.history.replaceState(null, '', location.pathname + location.hash); } catch { }
 
   const busy = () => !!(A.session?.running || document.querySelector('#modal, #lock')
     || /^#(ai|talk)\b/.test(location.hash) || window.speechSynthesis?.speaking);
@@ -43,15 +43,27 @@
   }
 
   function offer() {
+    if (reloading) return;
     let tried = 0; try { tried = +sessionStorage[TRIED] || 0; } catch { }
     if (tried >= latest) return bar();      /* đã thử tải lại mà vẫn bản cũ → không tự lặp, để người học bấm */
     if (busy()) return bar();               /* đang học / đang nói: không cắt ngang */
     apply();
   }
 
-  A.update = { get version() { return CUR; }, get latest() { return latest; }, check: () => check(true), apply };
+  /** Nút 🔄 trên thanh trên cùng: lưu, đẩy dữ liệu lên GitHub (nếu đã bật), rồi tải lại trang bằng bản mới nhất trên máy chủ.
+      App thêm vào màn hình chính không có nút tải lại của trình duyệt → đây là nút đó. KHÔNG cần xóa app rồi thêm lại (xóa app trên iPhone/iPad là mất dữ liệu trong máy). */
+  async function reload() {
+    if (reloading) return; reloading = true;
+    document.getElementById('reload')?.classList.add('spin'); A.toast?.('🔄 Đang tải lại, lấy bản mới nhất…', 4000);
+    try { A.stopSpeak?.(); A.save?.(); await Promise.race([Promise.resolve(A.sync?.flush?.()).catch(() => { }), new Promise(r => setTimeout(r, 4000))]); } catch { }
+    checking = false; await Promise.race([check(true), new Promise(r => setTimeout(r, 5000))]);
+    location.replace(location.pathname + '?v=' + Math.max(latest, CUR) + '&r=' + Date.now().toString(36) + location.hash);
+  }
+
+  A.update = { get version() { return CUR; }, get latest() { return latest; }, check: () => check(true), apply, reload };
 
   document.addEventListener('DOMContentLoaded', () => setTimeout(() => check(true), 1500));
+  document.addEventListener('DOMContentLoaded', () => { const b = document.getElementById('reload'); if (b) b.onclick = reload; });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check(Date.now() - lastAt > 6e4); });
   addEventListener('pageshow', e => { if (e.persisted) check(true); });
   addEventListener('online', () => check(false));

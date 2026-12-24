@@ -41,6 +41,79 @@
   const sig = d => { const o = strip(d); delete o.at; return hash(cs(o)); };
   const enc = s => { const b = new TextEncoder().encode(s); let o = ''; for (let i = 0; i < b.length; i += 0x8000) o += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(o); };
   const dec = s => new TextDecoder().decode(Uint8Array.from(atob(String(s).replace(/\s/g, '')), c => c.charCodeAt(0)));
+  /* ---------- Link kết nối: một máy đã bật → mọi máy khác chỉ cần MỞ LINK (hoặc dán link), không tạo kho, không tạo token nữa ----------
+     Link = địa chỉ app + #k=<tên kho + token, mã hóa base64url>. Phần sau dấu # không bao giờ được gửi lên máy chủ; app đọc xong là xóa khỏi thanh địa chỉ.
+     Link là chìa khóa vào kho dữ liệu riêng: chỉ gửi cho chính mình. */
+  const linkOf = () => location.origin + location.pathname + '#k=' + enc(cfg.repo + ' ' + cfg.token).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  /** Ô nhập nhận token trần HOẶC link kết nối. */
+  function parseKey(v, repo) {
+    v = String(v || '').trim();
+    const m = v.match(/[#&?]k=([\w-]+)/);
+    if (!m) return { repo, token: v };
+    try { const [r, t] = dec(m[1].replace(/-/g, '+').replace(/_/g, '/')).split(' '); if (r && /^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(t || '')) return { repo: r, token: t }; } catch { }
+    throw Error('Link kết nối bị thiếu hoặc hỏng. Ở máy đã bật: ☁️ → "Sao chép link kết nối" rồi dán lại nguyên cả link.');
+  }
+  let pendKey = null;
+  { const m = location.hash.match(/^#k=[\w-]+/); if (m) { pendKey = m[0]; try { window.history.replaceState(null, '', location.pathname + location.search + '#today'); } catch { location.hash = '#today'; } } }
+
+  /* ---------- Nhắc học qua mail: một lịch chạy trên GitHub (trong chính kho dữ liệu), không cần máy nào đang mở ----------
+     12:00 và 21:00 giờ Việt Nam, GitHub đọc state.json; hôm nay chưa xong bài nào thì ghi một lời nhắc vào mục Issues của kho, có gọi tên chủ kho
+     → GitHub gửi mail tới địa chỉ mail của tài khoản GitHub. Không cần khóa gửi mail nào. Cần token có quyền Workflows. */
+  const WF = '.github/workflows/nhac-hoc.yml';
+  const wfText = () => [
+    'name: Nhac hoc tieng Trung',
+    'on:',
+    '  schedule:',
+    "    - cron: '0 5 * * *'   # 12:00 gio Viet Nam",
+    "    - cron: '0 14 * * *'  # 21:00 gio Viet Nam",
+    '  workflow_dispatch:',
+    'permissions:',
+    '  contents: read',
+    '  issues: write',
+    'jobs:',
+    '  nhac:',
+    '    runs-on: ubuntu-latest',
+    '    steps:',
+    '      - uses: actions/checkout@v4',
+    '      - uses: actions/github-script@v7',
+    '        with:',
+    '          script: |',
+    ...[
+      "const fs = require('fs');",
+      "const APP = '" + location.origin + location.pathname + "';",
+      "let s = {};",
+      "try { const raw = JSON.parse(fs.readFileSync('state.json', 'utf8')); s = raw.state || raw; } catch (e) { core.info('Chua co state.json'); }",
+      "const VN = 7 * 3600e3;",
+      "const day = n => new Date(Date.now() + VN - n * 864e5).toISOString().slice(0, 10);",
+      "const done = k => (((s.daily || {})[k] || {}).lessons || 0) > 0 || (s.history || []).some(h => h.date === k);",
+      "const manual = context.eventName === 'workflow_dispatch';",
+      "if (done(day(0)) && !manual) { core.info('Hom nay da hoc xong mot bai: khong nhac.'); return; }",
+      "let streak = 0; while (streak < 4000 && done(day(streak + 1))) streak++;",
+      "const last = (s.history || []).slice(-1)[0];",
+      "const { owner, repo } = context.repo;",
+      "const lines = ['@' + owner + ' Hôm nay (' + day(0) + ') bạn chưa hoàn thành bài học tiếng Trung nào.', ''];",
+      "lines.push(streak ? '🔥 Chuỗi đang là ' + streak + ' ngày. Hết hôm nay mà chưa học xong một bài là chuỗi về 0.' : 'Chuỗi đang là 0. Học xong một bài hôm nay để bắt đầu chuỗi mới.');",
+      "if (last) lines.push('', 'Buổi gần nhất: ' + last.date + ' · HSK ' + last.level + ' ngày ' + last.day + ' · ' + last.overall + ' điểm.');",
+      "lines.push('', '▶ Mở app học ngay: ' + APP, '', '(Tắt lời nhắc: trong app bấm ☁️ → Tắt nhắc học qua mail.)');",
+      "if (manual) lines.unshift('(Thư thử, gửi bằng nút Run workflow.)', '');",
+      "const TITLE = '⏰ Nhắc học tiếng Trung';",
+      "const open = (await github.rest.issues.listForRepo({ owner, repo, state: 'open', per_page: 100 })).data.find(i => !i.pull_request && i.title === TITLE);",
+      "if (open) await github.rest.issues.createComment({ owner, repo, issue_number: open.number, body: lines.join('\\n') });",
+      "else await github.rest.issues.create({ owner, repo, title: TITLE, body: lines.join('\\n') });",
+    ].map(l => '            ' + l),
+    ''].join('\n');
+  /** Bật / tắt lịch nhắc (ghi hoặc xóa tệp lịch trong kho dữ liệu). */
+  async function mail(want) {
+    const p = `/repos/${cfg.repo}/contents/${WF}`; let cur = null;
+    try { cur = await gh(p); } catch (e) { if (e.status !== 404) throw e; }
+    try {
+      if (want) { const content = enc(wfText()); if (!cur || String(cur.content || '').replace(/\s/g, '') !== content) await gh(p, { method: 'PUT', body: { message: 'Bat nhac hoc qua mail', content, ...(cur ? { sha: cur.sha } : {}) } }); }
+      else if (cur) await gh(p, { method: 'DELETE', body: { message: 'Tat nhac hoc qua mail', sha: cur.sha } });
+    } catch (e) { if (e.status === 403 || e.status === 404) throw Error('Token của máy này chưa có quyền Workflows nên chưa đặt được lịch nhắc. Tạo token mới có thêm quyền Workflows: Read and write rồi kết nối lại.'); throw e; }
+    cfg.mail = want ? 1 : 0; saveCfg(); return !!want;
+  }
+  const mailOn = async () => { try { await gh(`/repos/${cfg.repo}/contents/${WF}`); cfg.mail = 1; } catch (e) { if (e.status !== 404) throw e; cfg.mail = 0; } saveCfg(); return !!cfg.mail; };
+
   const getBase = () => { try { return JSON.parse(localStorage[BK] || 'null'); } catch { return null; } };
   const mkBase = d => { const b = {}; for (const k in d) if (!SKIP.has(k) && d[k] !== undefined) b[k] = cs(d[k]); return b; };
   const putBase = b => { try { localStorage[BK] = JSON.stringify(b); } catch { } };
@@ -192,6 +265,7 @@
   function flush() { if (!on()) return; clearTimeout(pushTimer); pushTimer = 0; return sync({ push: true }); }
 
   async function connect(repo, token) {
+    ({ repo, token } = parseKey(token, repo));
     repo = String(repo || '').trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/, '').replace(/\/+$/, ''); token = String(token || '').trim();
     if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw Error('Tên kho phải có dạng chủ/kho, ví dụ ' + DEF_REPO);
     if (!/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(token)) throw Error('Mã truy cập không đúng dạng. Token GitHub bắt đầu bằng github_pat_ (sao chép nguyên cả dòng).');
@@ -203,27 +277,43 @@
     Object.assign(cfg, { repo, token }); delete cfg.sha; delete cfg.pushed; delete cfg.okAt; saveCfg(); localStorage.removeItem(BK);
     await sync({ force: true });
     if (state === 'err') { const m = lastMsg; disconnect(); throw Error(m); } /* lần đầu không chạy được thì coi như chưa kết nối */
+    mail(true).catch(() => { cfg.mail = 0; saveCfg(); }); /* nhắc học qua mail: bật sẵn nếu token cho phép; không được thì màn hình ☁️ nói rõ */
   }
   function disconnect() { for (const k of Object.keys(cfg)) delete cfg[k]; saveCfg(); localStorage.removeItem(BK); clearTimeout(pushTimer); pushTimer = 0; dirty = false; setState('off'); }
 
   /* ---------- Giao diện ---------- */
   function open() {
     const newRepo = `https://github.com/new?name=${encodeURIComponent(DEF_REPO.split('/')[1])}&visibility=private&description=${encodeURIComponent('Du lieu hoc tieng Trung (dong bo giua cac may)')}`;
-    const newTok = `https://github.com/settings/personal-access-tokens/new?name=${encodeURIComponent('Hoc tieng Trung - dong bo')}&description=${encodeURIComponent('Dong bo du lieu hoc giua dien thoai va may tinh')}&contents=write&expires_in=none`;
+    const newTok = `https://github.com/settings/personal-access-tokens/new?name=${encodeURIComponent('Hoc tieng Trung - dong bo')}&description=${encodeURIComponent('Dong bo du lieu hoc giua dien thoai va may tinh')}&contents=write&workflows=write&expires_in=none`;
     const box = A.modal(`<h2>☁️ Đồng bộ qua GitHub</h2>
       <p>Điện thoại và máy tính dùng chung một kho dữ liệu <b>riêng tư</b> trên GitHub của bạn. Máy nào đổi gì, máy kia tự có: tiến độ, chuỗi ngày, sổ từ, ghi chú lỗi.</p>
       <p class="gs-state" id="gs-state">${statusHtml()}</p>
       ${on() ? `<div class="row"><button class="btn" id="gs-now">🔄 Đồng bộ ngay</button><button class="btn ghost" id="gs-off">Ngắt khỏi máy này</button></div>
-        <p class="small muted">Máy khác (điện thoại, máy tính thứ hai): mở app ở máy đó → bấm ☁️ → dán <b>cùng tên kho và cùng token</b> ở Bước 3. Nên lưu token trong ứng dụng quản lý mật khẩu của bạn.</p>
+        <div class="gs-add"><b>📲 Dùng trên máy khác</b>
+          <div class="small muted">Không phải tạo gì thêm: gửi link kết nối sang máy kia rồi <b>mở link</b> là máy đó dùng chung dữ liệu. Riêng app đã thêm vào màn hình chính của iPhone/iPad: mở app → <b>Bật đồng bộ</b> → dán link vào ô.</div>
+          <div class="row"><button class="btn" id="gs-copy">📋 Sao chép link kết nối</button>${navigator.share ? '<button class="btn ghost" id="gs-share">📤 Gửi sang máy khác</button>' : ''}</div>
+          <div class="small muted">🔒 Link này là chìa khóa vào dữ liệu học của bạn: chỉ gửi cho chính mình (Zalo "Cloud của tôi", AirDrop, ghi chú).</div></div>
+        <div class="gs-add"><b>📧 Nhắc học qua mail</b> · <span id="gs-mail-st" class="muted">đang kiểm tra…</span>
+          <div class="small muted">12:00 và 21:00, nếu hôm đó chưa học xong bài nào thì GitHub gửi mail nhắc tới địa chỉ mail của tài khoản GitHub. Không cần mở máy nào.</div>
+          <div class="row"><button class="btn ghost sm" id="gs-mail" disabled>…</button></div><div class="small" id="gs-mail-msg"></div></div>
         <p class="small muted">Ghi chú lỗi (💬 → 📝 Lỗi) tự lên kho này. Khi vào chỗ lập trình nói “sửa feedback”, Claude đọc thẳng từ kho, không cần gửi gì thêm.</p>`
-        : `<ol class="gs-steps">
-        <li><b>Tạo kho riêng tư</b> (làm 1 lần cho mọi máy)<br><a class="btn ghost sm" target="_blank" rel="noopener" href="${newRepo}">1️⃣ Mở GitHub: tạo kho ${esc(DEF_REPO.split('/')[1])}</a><br><span class="small muted">Trang mở ra đã chọn sẵn <b>Private</b>. Chỉ cần bấm nút xanh <b>Create repository</b>. Đã tạo rồi thì bỏ qua bước này.</span></li>
-        <li><b>Tạo mã truy cập (token) chỉ cho kho đó</b><br><a class="btn ghost sm" target="_blank" rel="noopener" href="${newTok}">2️⃣ Mở trang tạo token</a><br><span class="small muted">Ở mục <b>Repository access</b> chọn <b>Only select repositories</b> → chọn kho vừa tạo. Ở <b>Permissions → Repository permissions → Contents</b> chọn <b>Read and write</b>. Bấm <b>Generate token</b> rồi <b>sao chép</b> dòng bắt đầu bằng <code>github_pat_</code>.</span></li>
-        <li><b>Dán vào đây</b> (làm trên từng máy)<label class="field">Kho dữ liệu<input class="input" id="gs-repo" value="${esc(cfg.repo || DEF_REPO)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-          <label class="field">Token<input class="input" id="gs-token" type="password" placeholder="github_pat_…" autocomplete="off"></label>
-          <button class="btn big" id="gs-go">☁️ Kết nối và đồng bộ</button></li></ol>
+        : `<label class="field"><b>Đã bật ở một máy khác?</b> Dán link kết nối vào đây<input class="input" id="gs-token" type="password" placeholder="Dán link kết nối (hoặc token github_pat_…)" autocomplete="off"></label>
+        <button class="btn big" id="gs-go">☁️ Kết nối và đồng bộ</button>
         <p class="small" id="gs-msg"></p>
-        <p class="small muted">🔒 Token chỉ nằm trong máy này: không vào tệp xuất tiến độ, không được đẩy lên GitHub. Đừng gửi token cho ai, kể cả dán vào khung chat với AI. Khóa AI (Claude, Groq) cũng không bao giờ được đồng bộ.</p>`}`);
+        <details class="gs-first"><summary><b>Lần đầu tiên, chưa máy nào bật</b> (làm đúng 1 lần cho mọi máy, khoảng 3 phút)</summary><ol class="gs-steps">
+        <li><b>Tạo kho riêng tư</b><br><a class="btn ghost sm" target="_blank" rel="noopener" href="${newRepo}">1️⃣ Mở GitHub: tạo kho ${esc(DEF_REPO.split('/')[1])}</a><br><span class="small muted">Trang mở ra đã chọn sẵn <b>Private</b>. Chỉ cần bấm nút xanh <b>Create repository</b>.</span></li>
+        <li><b>Tạo mã truy cập (token) chỉ cho kho đó</b><br><a class="btn ghost sm" target="_blank" rel="noopener" href="${newTok}">2️⃣ Mở trang tạo token</a><br><span class="small muted">Ở mục <b>Repository access</b> chọn <b>Only select repositories</b> → chọn kho vừa tạo. Ở <b>Permissions → Repository permissions</b>: <b>Contents</b> và <b>Workflows</b> đều chọn <b>Read and write</b> (Workflows để GitHub gửi mail nhắc học). Bấm <b>Generate token</b> rồi <b>sao chép</b> dòng bắt đầu bằng <code>github_pat_</code>.</span></li>
+        <li><b>Dán token vào ô phía trên</b> rồi bấm Kết nối. Các máy sau không làm lại 3 bước này: chỉ cần link kết nối.<label class="field">Kho dữ liệu<input class="input" id="gs-repo" value="${esc(cfg.repo || DEF_REPO)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label></li></ol></details>
+        <p class="small muted">🔒 Token chỉ nằm trong máy này: không vào tệp xuất tiến độ, không được đẩy lên GitHub. Đừng gửi token hay link kết nối cho ai, kể cả dán vào khung chat với AI. Khóa AI (Claude, Groq) cũng không bao giờ được đồng bộ.</p>`}`);
+    if (on()) {
+      const copy = box.querySelector('#gs-copy');
+      copy.onclick = async () => { try { await navigator.clipboard.writeText(linkOf()); copy.textContent = '✅ Đã sao chép. Dán sang máy kia'; } catch { prompt('Sao chép link này rồi mở ở máy kia:', linkOf()); } };
+      box.querySelector('#gs-share')?.addEventListener('click', () => navigator.share({ title: 'Link kết nối app tiếng Trung', url: linkOf() }).catch(() => { }));
+      const mb = box.querySelector('#gs-mail'), ms = box.querySelector('#gs-mail-st'), mm = box.querySelector('#gs-mail-msg');
+      const drawMail = v => { ms.innerHTML = v ? '<span class="good">đang bật</span>' : '<span class="bad">chưa bật</span>'; mb.textContent = v ? 'Tắt nhắc học qua mail' : '📧 Bật nhắc học qua mail'; mb.disabled = false; };
+      mailOn().then(drawMail, e => { ms.textContent = 'chưa kiểm tra được'; mb.textContent = 'Thử lại'; mb.disabled = false; });
+      mb.onclick = async () => { const want = !cfg.mail; mb.disabled = true; mm.textContent = 'Đang ghi lịch nhắc lên GitHub…'; try { drawMail(await mail(want)); mm.innerHTML = want ? 'Đã đặt lịch. Thư đầu tiên đến vào 12:00 hoặc 21:00 của ngày chưa học. Chưa thấy thư: xem hộp Quảng cáo/Spam, và GitHub → Settings → Notifications phải bật Email.' : 'Đã tắt.'; } catch (e) { mm.innerHTML = `<span class="bad">❌ ${esc(String(e.message).slice(0, 300))}</span>`; mb.disabled = false; } };
+    }
     box.querySelector('#gs-now')?.addEventListener('click', async () => { await sync({ force: true }); if (state === 'ok') A.toast('✅ Đã đồng bộ.', 2000); });
     box.querySelector('#gs-off')?.addEventListener('click', () => { if (!confirm('Ngắt đồng bộ ở máy này?\n\nDữ liệu trong máy và trên GitHub đều được giữ nguyên. Máy này sẽ không tự cập nhật nữa cho đến khi kết nối lại.')) return; disconnect(); open(); });
     const go = box.querySelector('#gs-go');
@@ -259,7 +349,7 @@
   A.sync = {
     get on() { return on(); }, get repo() { return cfg.repo || ''; }, get state() { return state; },
     has: t => on() && t <= (cfg.okAt || 0), /* mục ghi lúc t đã có trên GitHub chưa (okAt: lần gần nhất máy này khớp với GitHub) */
-    touch, flush, now: () => { retryAt = 0; return sync({ force: true }); }, open, homeCard, connect, disconnect,
+    touch, flush, now: () => { retryAt = 0; return sync({ force: true }); }, open, homeCard, connect, disconnect, mail, get link() { return on() ? linkOf() : ''; }, _wf: wfText,
     /** Khôi phục / nhập / xóa toàn bộ (A.replaceAll). Có dữ liệu → bản này thay bản trên GitHub ở lần đồng bộ tới. Xóa trắng → ngắt đồng bộ ở máy này, GitHub giữ nguyên. */
     onReplace(d) { if (!on()) return; if (d && d.words) { d.epoch = Date.now(); cfg.replace = 1; saveCfg(); } else disconnect(); },
     _merge: merge, _strip: strip, /* cho việc kiểm thử */
@@ -267,6 +357,17 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     setState(on() ? 'ok' : 'off');
+    if (pendKey) { /* vừa mở app bằng link kết nối */
+      const k = pendKey; pendKey = null;
+      A.D.ready.then(async () => {
+        try {
+          if (on() && parseKey(k).repo === cfg.repo) return A.toast('☁️ Máy này đã dùng chung dữ liệu từ trước rồi.', 3500);
+          A.toast('☁️ Đang kết nối máy này với dữ liệu của bạn…', 6000);
+          await connect('', k); A.toast('✅ Xong. Máy này đã dùng chung dữ liệu và tự đồng bộ từ giờ.', 5000); homeCard();
+        } catch (e) { A.toast('❌ Chưa kết nối được: ' + esc(String(e.message).slice(0, 200)), 8000); }
+      }).catch(() => { });
+      return;
+    }
     if (!on()) return;
     A.D.ready.then(() => setTimeout(() => sync(), 600)).catch(() => { });
   });

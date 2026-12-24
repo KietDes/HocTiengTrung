@@ -912,7 +912,7 @@
         <div class="hero-side">
           <div class="streak-big"><span>🔥</span><b>${streak}</b><small>ngày liên tiếp${S.streak?.best > streak ? ` · kỷ lục ${S.streak.best}` : ''}</small></div>
           <div class="dots">${last14.map(x => `<i class="${x.ok ? 'ok' : x.st ? 'half' : ''}" title="${x.k}${x.ok ? ' · qua bài' : x.st ? ' · có học' : ''}"></i>`).join('')}</div>
-          <p class="small muted">${doneToday ? '✓ Hôm nay đã tính là ngày học.' : streak ? 'Hôm nay chưa học: làm ít nhất 10 câu để giữ chuỗi (hết hôm nay mà chưa học là chuỗi về 0).' : 'Chuỗi đang là 0. Làm 10 câu hôm nay là bắt đầu chuỗi mới.'}</p>
+          <p class="small muted">${doneToday ? '✓ Hôm nay đã tính là ngày học.' : streak ? 'Hôm nay chưa xong bài nào: học xong một bài để giữ chuỗi (hết hôm nay mà chưa xong là chuỗi về 0).' : 'Chuỗi đang là 0. Học xong một bài hôm nay là bắt đầu chuỗi mới.'}</p>
         </div>
       </section>
       <section class="stats">

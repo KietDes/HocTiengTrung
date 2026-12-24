@@ -501,3 +501,20 @@ Phản hồi của người học: màn AI "rối, nhiều bước, nhiều mụ
 **Sửa thêm ở cuối phiên:** AI treo → tối đa 16 giây rồi cô nói tiếp theo kịch bản (không đứng im); câu trả lời một chữ Hán (好, 是) được nhận; gợi ý của kịch bản không còn bị ghi thành lỗi của người học; Whisper lỗi trên iPhone → chuyển sang gõ (không rơi vào nhận giọng của trình duyệt vốn hỏng trên iOS); không có micro thì nhãn là "Gõ câu trả lời bên dưới"; báo cáo AI trả về mảng có phần tử rỗng không làm sập; Chép chữ: chữ không tải được nét thì bỏ qua, không tính sai; trang Từ vựng tìm được nghĩa tiếng Việt gõ không dấu (hoc, cam on) và không báo lỗi khi rời trang lúc đang gõ; ôn từ: từ sai được hỏi lại sau 3 rồi 9 câu.
 
 **Để ngỏ có chủ ý:** hai tab cùng mở trên một máy ghi đè nhau (hiếm); `save()` chưa gộp nhịp ghi; trang `#talk` cũ giữ nguyên; thời gian chờ im lặng mặc định 5 giây (người học tự chỉnh ở ⚙️ Cài đặt trò chuyện, hoặc chạm để gửi ngay). Phiên bản `?v=55`.
+
+## Phiên 2026-12-24 (chiều) — Một link cho mọi máy, chuỗi theo bài học, nút tải lại, nhắc mail (v56)
+
+**Sự thật tìm ra:** kho `KietDes/HocTiengTrung-data` CHƯA từng được tạo → chưa máy nào đồng bộ; mỗi máy (và mỗi app trên màn hình chính của iPhone/iPad, vốn có kho lưu riêng, tách khỏi Safari) giữ dữ liệu riêng. Kiệt xóa app rồi thêm lại để nhận bản mới → iOS xóa luôn dữ liệu của app đó. Đó là lý do "mất 2 bài đã học" và chuỗi lúc 2 lúc 1 lúc 0.
+
+**Vì sao không thể "mở link là tự đồng bộ, không cài gì":** trang là web tĩnh công khai; muốn ghi vào kho riêng tư phải có token, mà token đặt trong mã công khai thì ai cũng đọc được dữ liệu (GitHub cũng tự thu hồi token lộ). Cách làm thay thế, giữ đúng ý "đưa link tới máy nào thì máy đó dùng":
+- **Lần đầu (1 lần duy nhất, trên 1 máy):** tạo kho riêng tư + tạo token (Contents và Workflows: Read and write) + dán token.
+- **Mọi máy sau:** ☁️ → "Sao chép link kết nối" → mở link ở máy kia (`…/app/#k=<kho + token, base64url>`), app đọc xong xóa khỏi thanh địa chỉ. App trên màn hình chính iPhone/iPad: Bật đồng bộ → dán link vào ô (ô nhận cả link lẫn token). `sync.js`: `linkOf`, `parseKey`, `pendKey`.
+- Link là chìa khóa vào dữ liệu: chỉ gửi cho chính mình, không dán vào chat với AI.
+
+**Chuỗi ngày (quy tắc mới của Kiệt):** ngày học = ngày HOÀN THÀNH ít nhất một bài (đi hết buổi tới báo cáo): `studied(k)` = `daily[k].lessons > 0` hoặc có bản ghi `history` ngày đó. Không còn tính "10 câu" hay "10 phút". Trọn một ngày (theo lịch, tới 24:00) không xong bài nào → chuỗi về 0. Chuỗi luôn TÍNH LẠI từ dữ liệu đã đồng bộ, không lưu con số riêng → máy nào cũng ra cùng kết quả.
+
+**Nút 🔄 (thanh trên cùng, `#reload`, `A.update.reload`):** lưu → đẩy lên GitHub → tải lại bằng bản mới nhất. Không bao giờ cần xóa app rồi thêm lại.
+
+**Nhắc học qua mail (không cần máy chủ, không cần khóa gửi mail):** khi kết nối, app ghi `.github/workflows/nhac-hoc.yml` vào kho dữ liệu (`sync.js`: `wfText`, `mail`). GitHub Actions chạy 12:00 và 21:00 giờ VN (cron 05:00 và 14:00 UTC), đọc `state.json`; hôm nay chưa xong bài nào thì ghi một bình luận vào issue "⏰ Nhắc học tiếng Trung" có gọi @chủ kho → GitHub gửi mail tới địa chỉ mail của tài khoản GitHub. Bật/tắt ở màn hình ☁️. Cần token có quyền Workflows. Giờ VN (UTC+7) viết cứng trong tệp lịch: nhân bản cho người ở múi giờ khác phải đổi `VN` và cron. `scripts/reminder.gs` (Apps Script cũ) không còn cần.
+
+**Đã thử (GitHub giả trong trình duyệt):** kết nối bằng token, tệp lịch được ghi; bật/tắt nhắc mail; máy "trắng" dán link → nhận lại đủ lịch sử và từ; link hỏng báo rõ; mở app bằng `#k=` → thanh địa chỉ sạch ngay; 8 tình huống chuỗi ngày; đoạn mã của tệp lịch chạy với 5 tình huống (đã học, chưa học, có sẵn issue, chưa có state.json, chạy tay); nút 🔄 tải lại giữ nguyên trang. **CHƯA thử được với GitHub thật:** mail có tới hộp thư không, trang tạo token có điền sẵn quyền Workflows không.
