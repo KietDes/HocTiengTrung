@@ -543,3 +543,18 @@ Ghi chú lấy bằng `git clone` kho riêng `KietDes/HocTiengTrung-data` → `s
 **Nhân bản sang ngôn ngữ khác:** `SAY_AS` và `POS` là riêng của tiếng Trung; `grammar.json` giữ dạng `q: [câu, [đáp án], số đúng, nghĩa, vì sao]`.
 
 **v58 (cùng ngày):** thẻ 📝 Lỗi chỉ để ghi chú CHỜ SỬA ở trên; ghi chú đã sửa gom vào ô gập «✅ Đã sửa (N)», làm mờ, có nút «Xóa hết ghi chú đã sửa» (`feedback.js` `draw`). Sửa xong một đợt thì đánh dấu trong kho dữ liệu: `done: true, fixedAt, mt` cho từng ghi chú trong `state.json`, app gộp theo `mt` mới hơn.
+
+## Phiên 2026-12-25 (chiều) — «Học bài của tôi»: tải ảnh lên là soạn được bài, không cần khóa AI (v59)
+
+**Ghi chú của người học (iPad, kèm 2 ảnh màn hình):** "Tôi tải hình ảnh lên để bạn làm bài học thì chưa được". Màn hình: chọn 2 ảnh → chỉ nhận dòng "Đọc chữ trong ảnh cần khóa Claude hoặc Gemini"; gõ "Soạn bài học từ vựng này" → "Nội dung chưa có chữ Hán nào".
+
+**Nguyên nhân:** đọc ảnh chỉ có một đường là AI, mà khóa AI nằm riêng từng máy (không đồng bộ, xem luật ở mục đồng bộ) → trên iPad tính năng coi như chết.
+
+**Đã sửa (`app/own.js`):**
+- `ocr(files, say)`: không có AI đọc ảnh thì máy TỰ ĐỌC chữ in bằng Tesseract.js 5.1.1 (tải từ jsDelivr khi cần, ~4 MB lần đầu, chạy trong trình duyệt, ảnh không gửi đi đâu). `forOcr`: thu ảnh, đổi đen trắng, kéo tương phản.
+- Đọc mỗi ảnh ở HAI cỡ (cạnh dài 2000 và 1150 px), giữ lần có độ tin cậy cao hơn. Lý do đo được: chữ cao ~30 px đọc đúng 59/59, cùng trang đó chữ 54 px sai 3/59 (非常 → 非党).
+- Chữ đọc được đổ vào ô văn bản để người học thấy và sửa; có dòng nhắc "máy đọc có thể sai vài chữ, sửa rồi bấm soạn lại". Lời dặn gõ bằng tiếng Việt trong ô không bị coi là nội dung bài.
+- `byDict(text, fromOcr)`: bài soạn từ ảnh thì từ ngoài kho HSK xếp sau (chữ đọc nhầm hay ghép thành từ lạ).
+- Có AI đọc được ảnh (Claude, Gemini…) thì vẫn đi đường AI như cũ: soạn kỹ hơn, đọc được chữ viết tay.
+
+**Đã thử (trình duyệt, 375×812 và máy tính):** ảnh tự tạo giống ảnh chụp (3000×2200 và 2400×3200, nền xám loang, nghiêng nhẹ, có nhiễu) → 7 giây, đọc đúng cả 6 câu, soạn ra 12 từ + 6 câu. **CHƯA thử:** ảnh chụp sách thật trên iPad (tốc độ, độ chính xác với trang nhiều cột, có pinyin xen kẽ, chữ viết tay chắc chắn kém).
