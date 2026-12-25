@@ -730,9 +730,14 @@ Quy tắc: tiếng Trung giản thể, pinyin có dấu thanh. Chỉ viết đi�
     const box = $('#fb-list'); if (!box) return;
     const L = list().map((x, i) => ({ ...x, i })).sort((a, b) => a.done - b.done || b.at - a.at);
     const tag = x => x.done ? (x.fixedAt ? ' · <b class="good">✅ đã sửa</b>' : '') : x.issue ? ` · <b class="good">📤 đã gửi #${x.issue}</b>` : A.sync?.on ? (synced(x) ? ' · <b class="good">☁️ đã đồng bộ</b>' : ' · <b class="warn">⏳ chờ đồng bộ</b>') : x.sent ? ' · <b class="warn">⏳ chưa tới GitHub</b>' : ' · <b class="bad">chưa gửi</b>';
-    box.innerHTML = L.length ? L.map(x => `<div class="fb-item ${x.done ? 'done' : ''}"><div class="small muted">${stamp(x.at)} · ${esc(x.page)}${x.step ? ' › ' + esc(x.step) : ''}${x.shown ? ` · <span class="han">${esc(x.shown)}</span>` : ''}${tag(x)}</div>
-      <div>${esc(x.text)}</div><div class="fb-act"><button class="link" data-done="${x.i}">${x.done ? '↺ Chưa sửa' : '✓ Đã sửa'}</button> <button class="link" data-del="${x.i}">🗑 Xóa</button></div></div>`).join('')
-      : '<p class="small muted">Chưa có ghi chú nào.</p>';
+    /* Ghi chú ĐÃ SỬA không nằm chung với ghi chú mới: gom vào một ô gập «✅ Đã sửa (N)», làm mờ, kèm nút xóa hết. Phía trên chỉ còn việc đang chờ sửa. */
+    const item = x => `<div class="fb-item ${x.done ? 'done' : ''}"><div class="small muted">${stamp(x.at)} · ${esc(x.page)}${x.step ? ' › ' + esc(x.step) : ''}${x.shown ? ` · <span class="han">${esc(x.shown)}</span>` : ''}${tag(x)}</div>
+      <div>${esc(x.text)}</div><div class="fb-act"><button class="link" data-done="${x.i}">${x.done ? '↺ Chưa sửa' : '✓ Đã sửa'}</button> <button class="link" data-del="${x.i}">🗑 Xóa</button></div></div>`;
+    const open = L.filter(x => !x.done), fixed = L.filter(x => x.done);
+    box.innerHTML = (open.length ? open.map(item).join('') : `<p class="small muted">${fixed.length ? 'Không còn ghi chú nào chờ sửa. Gặp lỗi mới thì ghi ở ô trên.' : 'Chưa có ghi chú nào.'}</p>`)
+      + (fixed.length ? `<details class="fb-fixed"><summary>✅ Đã sửa (${fixed.length})</summary>${fixed.map(item).join('')}<button class="btn ghost sm" id="fb-clear">🗑 Xóa hết ${fixed.length} ghi chú đã sửa</button></details>` : '');
+    const clr = box.querySelector('#fb-clear');
+    if (clr) clr.onclick = () => { if (!confirm(`Xóa ${fixed.length} ghi chú đã sửa? Ghi chú chờ sửa vẫn giữ nguyên.`)) return; for (let k = list().length - 1; k >= 0; k--) if (list()[k].done) { A.forget?.('fb:' + list()[k].at); list().splice(k, 1); } save(); draw(); render(); A.sync?.flush?.(); };
     box.querySelectorAll('[data-done]').forEach(b => b.onclick = () => { const x = list()[+b.dataset.done]; x.done = !x.done; x.mt = Date.now(); if (!x.done) delete x.fixedAt; save(); draw(); render(); });
     box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { if (!confirm('Xóa ghi chú này?')) return; const x = list()[+b.dataset.del]; A.forget?.('fb:' + x.at); list().splice(+b.dataset.del, 1); save(); draw(); render(); });
   }

@@ -541,3 +541,5 @@ Ghi chú lấy bằng `git clone` kho riêng `KietDes/HocTiengTrung-data` → `s
 **Đã thử (trình duyệt 375×812, micro GIẢ LẬP):** thẻ 地 đọc bằng 的 và có dòng nhắc; lời giải thích hiện đúng cho câu ngữ pháp, câu điền từ, bài xếp câu, nút «Tiếp» nằm trên thanh dưới; Hỏi cô không AI cho từ 地 và cho câu; chấm Shadowing 50 → 82 (độ rõ 45%) → 100 cho điểm câu 75; nút sang phần sau không trừ điểm; báo cáo có mục thu hoạch; 8 trang không lỗi JS. **CHƯA thử được:** tiếng thật trên iPhone (giọng 的 thay 地, phát lại bản ghi, độ rõ của Whisper với giọng người học). Ngưỡng độ rõ 75% là ước lượng, cần chỉnh theo phản hồi.
 
 **Nhân bản sang ngôn ngữ khác:** `SAY_AS` và `POS` là riêng của tiếng Trung; `grammar.json` giữ dạng `q: [câu, [đáp án], số đúng, nghĩa, vì sao]`.
+
+**v58 (cùng ngày):** thẻ 📝 Lỗi chỉ để ghi chú CHỜ SỬA ở trên; ghi chú đã sửa gom vào ô gập «✅ Đã sửa (N)», làm mờ, có nút «Xóa hết ghi chú đã sửa» (`feedback.js` `draw`). Sửa xong một đợt thì đánh dấu trong kho dữ liệu: `done: true, fixedAt, mt` cho từng ghi chú trong `state.json`, app gộp theo `mt` mới hơn.
