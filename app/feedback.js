@@ -155,7 +155,7 @@
       <div class="dc-head"><b class="han dc-h">${esc(w.h)}</b><span class="py">${esc(w.p)}</span><span class="dc-tag">HSK ${w.lv}</span>${w.pos ? `<span class="dc-tag">${esc(w.pos)}</span>` : ''}${w.cl ? `<span class="dc-tag">lượng từ <b class="han">${esc(w.cl)}</b></span>` : ''}</div>
       <div class="dc-m">${esc(w.m)}</div>${!small && w.mx ? `<div class="small muted">Nghĩa khác: ${esc(w.mx)}</div>` : ''}
       ${!small && w.e ? `<div class="dc-ex"><div class="han">${esc(w.e)}</div><div class="py small">${esc(w.ep || '')}</div><div class="small">${esc(w.ev || '')}</div></div>` : ''}
-      <div class="row"><button class="btn ghost sm" data-say="${esc(w.h)}">🔊 Từ</button>${!small && w.e ? `<button class="btn ghost sm" data-say="${esc(w.e)}">🔊 Ví dụ</button>` : ''}<button class="link" data-card="${w.id}">Xem thẻ · tập viết</button><button class="link" data-nb="${esc(w.h)}|${esc(w.p)}|${esc(String(w.m).replace(/\|/g, '/'))}">📒 Ghi sổ</button></div></div>`;
+      <div class="row"><button class="btn ghost sm" data-say="${esc(A.tts(w))}">🔊 Từ</button>${!small && w.e ? `<button class="btn ghost sm" data-say="${esc(w.e)}">🔊 Ví dụ</button>` : ''}<button class="link" data-card="${w.id}">Xem thẻ · tập viết</button><button class="link" data-nb="${esc(w.h)}|${esc(w.p)}|${esc(String(w.m).replace(/\|/g, '/'))}">📒 Ghi sổ</button></div></div>`;
   /* ---------- Từ điển mở rộng: data/dict.txt (~116.000 mục từ CVDICT, tải một lần khi tra lần đầu) ----------
      Dòng: giản thể \t pinyin \t cấp HSK (0 = ngoài HSK, 7 = cấp 7–9) \t lượng từ \t nghĩa 1/nghĩa 2…
      Xếp hạng Việt → Trung: nghĩa khớp đúng cả cụm > chứa cụm; từ có cấp HSK (thông dụng) xếp trước; tên riêng, từ cổ/phương ngữ xếp sau. */
@@ -590,11 +590,19 @@ Quy tắc: tiếng Trung giản thể, pinyin có dấu thanh. Chỉ viết đi�
   /* Mẫu ngữ pháp trong kho bài học có mặt trong câu (các phần của mẫu xuất hiện đúng thứ tự). */
   function grammarIn(text) {
     const hit = [];
+    /* So theo TỪ đã tách, không so theo chuỗi con: trước đây 正在 bị nhận nhầm là mẫu «在 + nơi chốn».
+       Mẫu ghi nhiều lựa chọn (会 · 能 · 可以, 想 / 要): có một trong các từ đó là khớp. Mẫu nhiều phần (因为…所以…): đủ các phần, đúng thứ tự. */
+    const toks = A.segment(String(text)).map(t => t.replace(/[^\u4e00-\u9fff]/g, '')).filter(Boolean);
+    const at = (p, from) => { for (let k = from; k < toks.length; k++) { if (toks[k] === p) return k; } const j = toks.slice(from).join(''); return p.length > 1 && j.includes(p) ? from : -1; };
     for (const g of A.D.grammar || []) {
       const parts = String(g.p).split(/[^\u4e00-\u9fff]+/).filter(Boolean); if (!parts.length) continue;
-      let i = 0, ok = true; for (const p of parts) { const k = text.indexOf(p, i); if (k < 0) { ok = false; break; } i = k + p.length; }
-      if (ok) hit.push({ g, n: parts.join('').length });
+      if (/[·/]/.test(g.p)) { if (/^Bổ ngữ/.test(g.p)) continue; /* 来·去, 完·好·见·懂, 得·不: chữ có mặt trong câu chưa chắc là bổ ngữ → không đoán */ const p = parts.find(x => at(x, 0) >= 0); if (p) hit.push({ g, n: p.length }); continue; }
+      let i = 0, ok = true; for (const p of parts) { const k = at(p, i); if (k < 0) { ok = false; break; } i = k + 1; }
+      if (ok) hit.push({ g, n: parts.join('').length, parts });
     }
+    /* Đã khớp mẫu dài (正在…呢) thì không kể thêm mẫu lẻ của chính chữ đó (呢 hỏi lại): dễ gây hiểu nhầm. */
+    const big = hit.filter(x => x.parts?.length > 1);
+    for (let k = hit.length - 1; k >= 0; k--) { const x = hit[k]; if (x.parts?.length === 1 && big.some(b => b.parts.includes(x.parts[0]))) hit.splice(k, 1); }
     return hit.sort((a, b) => b.n - a.n || a.g.hsk - b.g.hsk).slice(0, 2).map(x => x.g);
   }
   function askTab(box, ctx = where()) {
@@ -610,21 +618,45 @@ Quy tắc: tiếng Trung giản thể, pinyin có dấu thanh. Chỉ viết đi�
       root.querySelectorAll('[data-say]').forEach(b => b.addEventListener('click', () => A.speak(b.dataset.say)));
       root.querySelectorAll('[data-nb]').forEach(b => b.addEventListener('click', () => { const [h, p, m] = b.dataset.nb.split('|'); if (!book().some(x => x.h === h)) noteWord(h, p, m, { ctx: what.value.trim() }); b.classList.add('on'); }));
     };
-    const offline = async item => { /* phần tra sẵn, không cần AI */
-      const gs = grammarIn(item); let parts = [];
-      try { await loadBig(); const b = bigLookup(item, 'zh'); parts = b.parts ? b.rel : b.exact.slice(0, 1); } catch { parts = lookup(item, 'zh').rel; }
-      return `${gs.map(g => `<div class="dc"><div class="dc-head"><b class="han dc-h">${esc(g.p)}</b><span class="dc-tag">mẫu ngữ pháp HSK ${g.hsk}</span></div><div class="formula">${esc(g.f || '')}</div><div class="dc-m">${esc(g.m || '')}</div>${(g.ex || []).slice(0, 2).map(([zh, py, vi]) => `<div class="dc-ex"><div class="han">${esc(zh)} <button class="link" data-say="${esc(zh)}">🔊</button></div><div class="py small">${esc(py)}</div><div class="small">${esc(vi)}</div></div>`).join('')}</div>`).join('')}
+    /* Phần CÔ SOẠN SẴN, không cần AI (trước đây chưa bật AI thì chỉ hiện một thẻ từ điển + câu "chưa giải thích được": hỏi mà không nhận được lời giải thích).
+       Một TỪ: các cách đọc (地 de / dì), nghĩa, từ loại, lượng từ, câu ví dụ, từ này trong các câu khác, từ ghép, mẫu ngữ pháp có từ đó.
+       Một CÂU: nghĩa cả câu (dịch máy), pinyin, mẫu ngữ pháp khớp kèm công thức + giải thích, rồi từng từ. */
+    const sm = m => String(m || '').split(' · ')[0];
+    const gCard = g => `<div class="dc"><div class="dc-head"><b class="han dc-h">${esc(g.p)}</b><span class="dc-tag">mẫu ngữ pháp HSK ${g.hsk}</span></div><div class="formula">${esc(g.f || '')}</div><div class="dc-m">${esc(g.m || '')}</div>${(g.ex || []).slice(0, 2).map(([zh, py, vi]) => `<div class="dc-ex"><div class="han">${esc(zh)} <button class="link" data-say="${esc(zh)}">🔊</button></div><div class="py small">${esc(py)}</div><div class="small">${esc(vi)}</div></div>`).join('')}</div>`;
+    const offline = async item => {
+      const core = A.hanOnly(item), exact = A.D.words.filter(w => w.h === core), gs = grammarIn(item);
+      if (exact.length) {
+        const multi = new Set(exact.map(w => w.p.toLowerCase())).size > 1;
+        const ex = examples(core, 'zh', new Set(exact.map(w => w.id)));
+        const comp = core.length === 1 ? A.D.words.filter(w => w.h.length > 1 && w.h.includes(core)).sort((x, y) => x.lv - y.lv).slice(0, 8) : [];
+        return `${multi ? `<div class="ask-s ask-warn"><b>⚠️ Chữ <span class="han">${esc(core)}</span> có ${exact.length} cách đọc, mỗi cách một nghĩa</b>${exact.map(w => `<div><b class="py">${esc(w.p)}</b> = ${esc(sm(w.m))} <span class="dc-tag">HSK ${w.lv}</span> <button class="link" data-say="${esc(w.e || A.tts(w))}">🔊 nghe trong câu</button></div>`).join('')}<div class="small muted">Đọc theo NGHĨA trong câu. Đứng riêng một chữ thì không biết đọc âm nào: hãy nhìn pinyin và nghe cả câu ví dụ.</div></div>` : ''}
+          ${exact.map(w => card(w)).join('')}
+          ${ex.length ? `<div class="dc-title">Từ này trong câu khác</div>${ex.map(w => `<div class="dc-ex"><div class="han">${esc(w.e)} <button class="link" data-say="${esc(w.e)}">🔊</button></div><div class="py small">${esc(w.ep || '')}</div><div class="small">${esc(w.ev || '')}</div></div>`).join('')}` : ''}
+          ${comp.length ? `<div class="dc-title">Từ ghép có chữ <span class="han">${esc(core)}</span></div><div class="ask-w">${comp.map(w => `<button class="chip" data-say="${esc(w.h)}" data-nb="${esc(w.h)}|${esc(w.p)}|${esc(sm(w.m).replace(/\|/g, '/'))}"><span class="han">${esc(w.h)}</span> <span class="py">${esc(w.p)}</span> ${esc(sm(w.m))}</button>`).join('')}</div>` : ''}
+          ${gs.length ? `<div class="dc-title">Mẫu ngữ pháp có từ này</div>${gs.map(gCard).join('')}` : ''}`;
+      }
+      /* Nghĩa cả câu: câu có sẵn trong kho bài học thì lấy bản dịch ĐÃ RÀ (dịch máy từng dịch 妹妹 thành «chị»); không có mới dùng dịch máy. */
+      const coreS = A.hanOnly(item), sameS = z => A.hanOnly(z) === coreS;
+      let vi = A.D.words.find(w => w.e && w.ev && sameS(w.e))?.ev || '', byMT = false;
+      if (!vi) for (const g of A.D.grammar || []) { const e = (g.ex || []).find(x => sameS(x[0])); if (e) { vi = e[2]; break; } const q = (g.q || []).find(x => sameS(x[0].replace('___', x[1][x[2]]))); if (q) { vi = q[3]; break; } }
+      if (!vi) { try { const r = await Promise.race([translate(item, 'zh-CN', 'vi'), new Promise(r => setTimeout(() => r(null), 6000))]); vi = r?.text || ''; byMT = !!vi; } catch { } }
+      let parts = [];
+      try { await loadBig(); const bl = bigLookup(item, 'zh'); parts = bl.parts ? bl.rel : bl.exact.slice(0, 1); } catch { parts = lookup(item, 'zh').rel; }
+      return `${hasHan(item) ? `<div class="ask-s"><b>Ý nghĩa cả câu</b><div class="py small">${esc(pinyinOf(item))} <button class="link" data-say="${esc(item)}">🔊</button></div>${vi ? `<div>${esc(vi)}</div>${byMT ? '<div class="small muted">Dịch máy (tham khảo)</div>' : ''}` : '<div class="small muted">Chưa dịch được cả câu (mất mạng). Xem nghĩa từng từ bên dưới.</div>'}</div>` : ''}
+        ${gs.length ? `<div class="dc-title">Vì sao câu được nói như vậy: mẫu ngữ pháp trong câu</div>${gs.map(gCard).join('')}` : ''}
         ${parts.length ? `<div class="dc-title">Từng từ trong câu</div>${parts.map(e => e.senses ? bcard(e, true) : card(e, true)).join('')}` : ''}`;
+    };
+    const aiHint = why => `<div class="ask-off"><p class="small">${why} Bật AI một lần trên máy này để cô giảng riêng cho đúng câu hỏi của bạn (vì sao, khi nào dùng, hỏi tiếp được).</p><button class="btn ghost sm" id="ask-set">⚙️ Bật AI</button></div>`;
+    const showOffline = async (slot, head, hint) => {
+      slot.innerHTML = '<p class="small muted">Cô đang tra…</p>';
+      const html = (await offline(what.value.trim())).trim();
+      slot.innerHTML = `${head}${html || '<p class="small muted">Chưa tra được câu này trong kho bài học.</p>'}${hint}`;
+      const st = slot.querySelector('#ask-set'); if (st) st.onclick = () => { $('#fb-panel')?.remove(); A.openSettings?.(); };
+      wire(slot);
     };
     const go = async question => {
       const item = what.value.trim(); if (!item) { what.focus(); return A.toast('Gõ hoặc dán từ / câu tiếng Trung bạn chưa hiểu vào ô trên.', 2500); }
-      if (!aiOn()) {
-        out.innerHTML = '<p class="small muted">Đang tra…</p>';
-        const html = await offline(item);
-        out.innerHTML = `<div class="ask-off"><p class="small"><b>Chưa bật AI</b> nên cô chưa giải thích được “vì sao / khi nào”. Dưới đây là phần tra sẵn. Bật AI: ⚙️ Cài đặt → AI trò chuyện.</p><button class="btn ghost sm" id="ask-set">⚙️ Mở Cài đặt</button></div>${html || '<p class="small muted">Không tra được câu này khi chưa có AI.</p>'}`;
-        out.querySelector('#ask-set').onclick = () => { $('#fb-panel')?.remove(); A.openSettings?.(); };
-        return wire(out);
-      }
+      if (!aiOn()) return showOffline(out, '<p class="small ask-me">📖 Phần cô soạn sẵn cho từ / câu này:</p>', aiHint('Đây là phần tra sẵn, chưa trả lời riêng câu hỏi của bạn.'));
       const first = !thread.length;
       thread.push({ role: 'user', content: first ? `TỪ/CÂU: ${item}\n${ctx.step ? 'ĐANG HỌC: ' + ctx.step + '\n' : ''}CÂU HỎI: ${question}` : question });
       const slot = document.createElement('div'); slot.innerHTML = `<p class="small ask-me">🙋 ${esc(question)}</p><p class="small muted ask-wait">Cô đang soạn câu trả lời…</p>`; out.appendChild(slot);
@@ -634,7 +666,8 @@ Quy tắc: tiếng Trung giản thể, pinyin có dấu thanh. Chỉ viết đi�
         thread.push({ role: 'assistant', content: txt });
         slot.querySelector('.ask-wait').outerHTML = askCard(askParse(txt)); wire(slot);
         own.placeholder = 'Hỏi tiếp: còn chỗ nào chưa rõ?';
-      } catch (e) { thread.pop(); slot.querySelector('.ask-wait').outerHTML = `<p class="bad small">Cô chưa trả lời được: ${esc(String(e.message).slice(0, 140))}. Thử lại sau ít phút.</p>`; }
+      } catch (e) { /* AI lỗi (hết lượt, mất mạng): vẫn đưa phần soạn sẵn, không để người học ra về tay trắng */
+        thread.pop(); await showOffline(slot, `<p class="small ask-me">🙋 ${esc(question)}</p><p class="bad small">AI chưa trả lời được (${esc(String(e.message).slice(0, 120))}). Dưới đây là phần cô soạn sẵn:</p>`, ''); }
       box.querySelectorAll('.ask-q .chip, #ask-go').forEach(b => b.disabled = false);
       slot.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     };
@@ -710,7 +743,10 @@ Quy tắc: tiếng Trung giản thể, pinyin có dấu thanh. Chỉ viết đi�
       `${i + 1}. [${stamp(x.at)}] ${x.page}${x.step ? ' › ' + x.step : ''} (${x.hash})${x.shown ? ` — đang hiện: "${x.shown}"` : ''}\n   ${x.text.replace(/\n/g, '\n   ')}`).join('\n');
   }
 
-  A.feedback = { list, toMd, open: tab => toggle(tab || 'fb'), unsent, batch, check: checkIssues, repo: REPO, refresh: () => { render(); if ($('#fb-list')) draw(); } };
+  /** Mở thẳng thẻ «Hỏi cô» với một câu cho sẵn và hỏi luôn «vì sao dùng vậy» (nút dưới mỗi lời giải thích trong bài học). */
+  function askAbout(text) { toggle('ask'); const p = $('#fb-panel'), ta = p?.querySelector('#ask-what'); if (!ta) return; ta.value = String(text || '').trim(); p.querySelector('.ask-q [data-q="2"]')?.click(); }
+  A.grammarIn = grammarIn;
+  A.feedback = { list, toMd, ask: askAbout, open: tab => toggle(tab || 'fb'), unsent, batch, check: checkIssues, repo: REPO, refresh: () => { render(); if ($('#fb-list')) draw(); } };
   A.dict = { load: loadBig, lookup: bigLookup, pinyin: bigPinyin, seg: segZh, translate, hsk: lookup, info: wordInfo, entries: h => big ? (big.byH.get(h) || []).map(entry) : [], has: h => !!big?.byH.has(h) };
   A.notebook = { add: noteWord, list: book };
   setTimeout(checkIssues, 5000);

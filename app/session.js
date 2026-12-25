@@ -116,12 +116,42 @@
     const hanChoices = all.map(x => ({ label: `<span class="han">${esc(x.h)}</span>`, ok: x === w }));
     /* say: đọc đáp án ngay lúc trả lời (không đọc lúc câu sau đã hiện). info: chữ Hán + pinyin + nghĩa hiện ra sau khi trả lời để nhớ từ. */
     const info = `<b class="han">${esc(w.h)}</b><span class="py">${esc(w.p)}</span><span>${esc(short(w.m))}</span>`;
-    if (mode === 'h2m') return { info, say: w.h, prompt: `<div class="q-han">${esc(w.h)}</div><p class="muted">Nghĩa của từ này là gì?</p>`, choices: all.map(x => ({ label: esc(short(x.m)), ok: x === w })) };
-    if (mode === 'm2h') return { info, say: w.h, prompt: `<div class="q-mean">${esc(short(w.m))}</div><p class="muted">Chọn chữ Hán đúng</p>`, choices: hanChoices, big: true };
-    if (mode === 'a2h') return { info, say: w.h, prompt: `${sayBtn(w.h, '🔊 Nghe lại')}<p class="muted">Nghe và chọn chữ đúng</p>`, choices: hanChoices, big: true, audio: w.h };
-    return { info, say: w.h, prompt: `<div class="q-han">${esc(w.h)}</div><p class="muted">Pinyin đúng là gì? (chú ý thanh điệu)</p>`, choices: A.toneVariants(w.p).map(p => ({ label: esc(p), ok: p === w.p })) };
+    if (mode === 'h2m') return { info, say: A.tts(w), prompt: `<div class="q-han">${esc(w.h)}</div><p class="muted">Nghĩa của từ này là gì?</p>`, choices: all.map(x => ({ label: esc(short(x.m)), ok: x === w })) };
+    if (mode === 'm2h') return { info, say: A.tts(w), prompt: `<div class="q-mean">${esc(short(w.m))}</div><p class="muted">Chọn chữ Hán đúng</p>`, choices: hanChoices, big: true };
+    if (mode === 'a2h') return { info, say: A.tts(w), prompt: `${sayBtn(A.tts(w), '🔊 Nghe lại')}<p class="muted">Nghe và chọn chữ đúng</p>`, choices: hanChoices, big: true, audio: A.tts(w) };
+    return { info, say: A.tts(w), prompt: `<div class="q-han">${esc(w.h)}</div><p class="muted">Pinyin đúng là gì? (chú ý thanh điệu)</p>`, choices: A.toneVariants(w.p).map(p => ({ label: esc(p), ok: p === w.p })) };
   }
   const ask = (box, q) => new Promise(res => A.mcq(box, { ...q, onDone: res }));
+  /** Dòng nhắc trên thẻ từ: chữ này còn cách đọc khác (地 de ≠ 地 dì). */
+  const otherRead = w => { const o = A.otherReadings(w); return o.length ? `<div class="small wc-alt">⚠️ Ở nghĩa này đọc là <b class="py">${esc(w.p)}</b>. Cùng chữ còn đọc: ${o.map(x => `<b class="py">${esc(x.p)}</b> = ${esc(short(x.m))}`).join(' · ')}.</div>` : ''; };
+  A.otherReadHtml = otherRead;
+
+  /* ---------- Giải thích "vì sao" ngay sau mỗi câu (không cần AI) ----------
+     Tách câu thành từng từ kèm pinyin + nghĩa, chỉ ra mẫu ngữ pháp có trong câu. Muốn hỏi sâu hơn: nút «Hỏi cô» mở sẵn câu đó. */
+  let byH = null;
+  const wordOf = (h, p) => { if (!byH) { byH = new Map(); for (const w of D.words) { const a = byH.get(w.h); a ? a.push(w) : byH.set(w.h, [w]); } } const L = byH.get(h); return !L ? null : (p && L.find(w => A.plain(w.p) === A.plain(p) && w.p.toLowerCase() === p.toLowerCase())) || (p && L.find(w => A.plain(w.p) === A.plain(p))) || L[0]; };
+  const PUNC = /[，。！？、；：,.!?]/g;
+  function breakdown(zh, py) {
+    const toks = A.segment(zh).map(t => t.replace(PUNC, '')).filter(t => /[\u4e00-\u9fff]/.test(t));
+    const sy = py ? A.sylls(py) : [], aligned = sy.length === [...A.hanOnly(zh)].length; let k = 0;
+    const chips = toks.map(t => {
+      const n = [...A.hanOnly(t)].length, p = aligned ? sy.slice(k, k + n).map(x => x.t).join('') : ''; k += n;
+      const w = wordOf(t, p);
+      return `<button class="bd" data-say="${esc(w ? A.tts(w) : t)}"><b class="han">${esc(t)}</b><i class="py">${esc(p || w?.p || '')}</i><span>${esc(w ? String(w.m).split(' · ').slice(0, 2).join(' · ') : '')}</span></button>`;
+    }).join('');
+    const gs = (A.grammarIn?.(zh) || []).map(g => `<div class="bd-g">🧩 <b class="han">${esc(g.p)}</b> · <span class="formula-in">${esc(g.f)}</span><br><span class="small">${esc(g.m)}</span></div>`).join('');
+    return `<div class="bd-row">${chips}</div>${gs}`;
+  }
+  const askBtn = zh => `<button class="link why-ask" data-askco="${esc(zh)}">💬 Chưa rõ? Hỏi cô về câu này</button>`;
+  document.addEventListener('click', e => { const b = e.target.closest('[data-askco]'); if (b) { e.preventDefault(); A.feedback?.ask?.(b.dataset.askco); } });
+  /** Lời giải thích cho một câu bài tập ngữ pháp có sẵn đáp án (g.q). */
+  const gramWhy = (g, [s, opts, ans, vi, why]) => (ok, i) => {
+    const full = s.replace('___', opts[ans]);
+    return `<p><b class="${ok ? 'good' : 'bad'}">${ok ? '✅ Đúng.' : `❌ Bạn chọn «${esc(opts[i])}». Đáp án đúng: «${esc(opts[ans])}».`}</b></p>
+      <div class="why-s"><span class="han">${esc(s).replace('___', `<mark>${esc(opts[ans])}</mark>`)}</span><span class="muted small">${esc(vi)}</span></div>
+      <p class="why-t">💡 <b>Vì sao:</b> ${esc(why || g.m)}</p>${askBtn(full)}`;
+  };
+  A.explain = { breakdown, gramWhy };
 
   /* ---------- Cấu trúc buổi học ----------
      Thứ tự phần cố định mỗi ngày (thói quen ổn định), DẠNG BÀI đổi theo "lộ trình" của ngày: hai ngày liền nhau không giống nhau.
@@ -235,7 +265,8 @@
     $('#ses-look').onclick = lookBack;
     $('#ses-quit').onclick = quitSession;
     $('#ses-skip').onclick = () => {
-      if (!confirm('Bỏ qua phần này? Mỗi phần bỏ qua bị trừ 10 điểm.')) return;
+      if (ctx?.core) { ses.left[ses.step] = 0; return endStep(); } /* bài chính đã xong: sang phần sau, KHÔNG trừ điểm (phần còn lại chỉ là luyện thêm cho đủ giờ) */
+      if (!confirm('Bỏ qua phần này khi CHƯA làm xong bài chính? Mỗi phần bỏ qua bị trừ 10 điểm.')) return;
       ses.skip.push(STEPS[ses.step].key); ses.left[ses.step] = 0; endStep();
     };
     if (ctx) ctx.dead = true;
@@ -245,6 +276,14 @@
     // Dùng ngữ cảnh RIÊNG của phần này: phần cũ (bị bỏ qua) kết thúc muộn không được làm kết thúc phần mới.
     const mine = ctx;
     run(mine).then(() => { if (!mine.dead) endStep(); }).catch(e => { console.error(e); if (!mine.dead) { A.toast('Lỗi trong phần này: ' + esc(e.message)); endStep(); } });
+  }
+  /** Bài chính của phần đã xong (đủ từ, đủ câu): từ đây chỉ là luyện thêm cho đủ giờ. Nút «Bỏ qua» đổi thành «sang phần sau», không trừ điểm.
+      Trước đây học xong 10 từ mà đồng hồ còn 6 phút thì hoặc ngồi làm lặp, hoặc bấm Bỏ qua và mất 10 điểm (điểm 93 thành 63, trượt bài). */
+  function coreDone(c) {
+    if (c.core) return; c.core = true; if (c !== ctx || c.dead) return;
+    const b = $('#ses-skip'); if (!b) return;
+    b.textContent = '✅ Đủ bài phần này · sang phần sau ▶'; b.className = 'btn ghost sm core-go'; b.title = 'Bài chính đã xong. Sang phần sau không bị trừ điểm; ở lại thì luyện thêm cho đủ giờ.';
+    if (!c.timeUp) A.toast('✅ Xong bài chính của phần này. Luyện thêm cho đủ giờ, hoặc bấm «sang phần sau» ở cuối trang (không trừ điểm).', 3800);
   }
   /** Xem lại nội dung đã học của phần đang làm (không ảnh hưởng điểm). */
   function lookBack() {
@@ -308,12 +347,17 @@
     const same = pool.filter(h => h.length === ans.length);
     pool = shuffle(same.length >= 3 ? same : pool).slice(0, 3);
     const shown = toks.map((t, i) => i === idx ? esc(t).replace(esc(ans), '<u>　　</u>') : esc(t)).join('');
-    return { say: s.zh, prompt: `<div class="q-sent han">${shown}</div><p class="muted">${esc(s.vi)}</p><p class="muted small">Chọn từ điền vào chỗ trống</p>`, choices: shuffle([ans, ...pool]).map(o => ({ label: `<span class="han">${esc(o)}</span>`, ok: o === ans })) };
+    const opts = shuffle([ans, ...pool]), gl = (h, all) => { const w = wordOf(h); return `<b class="han">${esc(h)}</b>${w ? ` <i class="py">${esc(w.p)}</i> = ${esc(all ? w.m : short(w.m))}` : ''}`; };
+    const why = (ok, i) => `<p><b class="${ok ? 'good' : 'bad'}">${ok ? '✅ Đúng.' : `❌ Bạn chọn «${esc(opts[i])}». Đáp án đúng: «${esc(ans)}».`}</b></p>
+      <div class="why-s"><span class="han">${esc(s.zh)}</span><span class="py small">${esc(s.py || '')}</span><span class="muted small">${esc(s.vi)}</span></div>
+      <p class="why-t">💡 <b>Vì sao:</b> chỗ trống là ${gl(ans, true)}. Có từ này câu mới ra nghĩa «${esc(s.vi)}». Các từ kia không hợp nghĩa: ${opts.filter(o => o !== ans).map(o => gl(o)).join(' · ')}.</p>
+      ${breakdown(s.zh, s.py)}${askBtn(s.zh)}`;
+    return { say: s.zh, why, prompt: `<div class="q-sent han">${shown}</div><p class="muted">${esc(s.vi)}</p><p class="muted small">Chọn từ điền vào chỗ trống</p>`, choices: opts.map(o => ({ label: `<span class="han">${esc(o)}</span>`, ok: o === ans })) };
   }
   /** Một câu ôn ngữ pháp đến hạn (điền vào chỗ trống). */
   function grammarQ(box, g) {
-    const [s, opts, ans, vi] = pick(g.q);
-    return ask(box, { say: s.replace('___', opts[ans]), prompt: `<p class="small"><span class="badge">Ôn ngữ pháp</span> <b class="han">${esc(g.p)}</b></p>${peek(g)}<div class="q-sent han">${esc(s).replace('___', '<u>　　</u>')}</div><p class="muted">${esc(vi)}</p>`, choices: opts.map((o, i) => ({ label: `<span class="han">${esc(o)}</span>`, ok: i === ans })) });
+    const q = pick(g.q), [s, opts, ans, vi] = q;
+    return ask(box, { say: s.replace('___', opts[ans]), why: gramWhy(g, q), prompt: `<p class="small"><span class="badge">Ôn ngữ pháp</span> <b class="han">${esc(g.p)}</b></p>${peek(g)}<div class="q-sent han">${esc(s).replace('___', '<u>　　</u>')}</div><p class="muted">${esc(vi)}</p>`, choices: opts.map((o, i) => ({ label: `<span class="han">${esc(o)}</span>`, ok: i === ans })) });
   }
   /* Ngân hàng câu chưa nói được (dùng chung với Trợ lý AI): hôm sau gặp lại trong Shadowing. */
   const DAY = 864e5, day0 = () => new Date(new Date().toDateString()).getTime(), SGAP = [1, 2, 4, 7, 15, 30];
@@ -349,6 +393,7 @@
         const li = later.findIndex(x => x.at <= n); let again = li >= 0;
         let id = again ? later.splice(li, 1)[0].id : queue.shift(), extra = id == null;
         if (extra) {
+          if (!later.length && !gq.length) coreDone(c);
           const free = others.filter(x => !later.some(l => l.id === x));
           if (!free.length) { if (!later.length) break; id = later.shift().id; extra = false; again = true; }
           else { const weak = free.filter(x => S.hard.includes(x) || (S.words[x].box ?? 0) <= 2); id = pick(weak.length && Math.random() < 0.7 ? weak : free); }
@@ -376,7 +421,7 @@
           const [p, h] = pick(lesson.items);
           const opts = shuffle([[p, h], ...shuffle(lesson.items.filter(x => x[0] !== p)).slice(0, 3)]);
           const ok = await ask(c.el, { prompt: `${sayBtn(h, '🔊 Nghe lại', 0.7)}<p class="muted">Bạn nghe thấy âm nào?</p>`, audio: h, choices: opts.map(([q]) => ({ label: `<b class="py">${q}</b>`, ok: q === p })) });
-          if (c.dead) return; score(ok);
+          if (c.dead) return; score(ok); if ((c.n = (c.n || 0) + 1) >= 8) coreDone(c);
         }
       } else {
         // Sau 13 ngày: luyện thanh điệu bằng từ đã học.
@@ -387,8 +432,8 @@
         const q = c.el.querySelector('#q');
         while (!c.dead && !c.timeUp) {
           const w = pick(src);
-          const ok = await ask(q, { prompt: `${sayBtn(w.h, '🔊 Nghe lại')}<p class="muted">Pinyin nào đúng?</p>`, audio: w.h, choices: A.toneVariants(w.p).map(p => ({ label: `<b class="py">${esc(p)}</b>`, ok: p === w.p })) });
-          if (c.dead) return; score(ok); if (!ok) miss(w.id);
+          const ok = await ask(q, { prompt: `${sayBtn(A.tts(w), '🔊 Nghe lại')}<p class="muted">Pinyin nào đúng?</p>`, audio: A.tts(w), choices: A.toneVariants(w.p).map(p => ({ label: `<b class="py">${esc(p)}</b>`, ok: p === w.p })) });
+          if (c.dead) return; score(ok); if (!ok) miss(w.id); if ((c.n = (c.n || 0) + 1) >= 8) coreDone(c);
         }
       }
     },
@@ -396,10 +441,10 @@
     async new(c) {
       const ws = words(), route = routeOf(ses);
       const card = (w, i) => `<div class="wcard">
-        <div class="wc-top"><span class="muted">Từ ${i + 1}/${ws.length} · ${esc(w.t)}${w.pos ? ' · ' + esc(w.pos) : ''}</span>${sayBtn(w.h, '🔊')}${sayBtn(w.h, '🐢', 0.55)}</div>
+        <div class="wc-top"><span class="muted">Từ ${i + 1}/${ws.length} · ${esc(w.t)}${w.pos ? ' · ' + esc(w.pos) : ''}</span>${sayBtn(A.tts(w), '🔊')}${sayBtn(A.tts(w), '🐢', 0.55)}</div>
         <div class="wc-han">${esc(w.h)}</div><div class="wc-py">${esc(w.p)}</div>
         <div class="wc-sk" title="Cách viết: thứ tự nét, tự lặp lại"></div>
-        <div class="wc-mean">${esc(w.m)}</div>${w.mx ? `<div class="muted small">Nghĩa khác: ${esc(w.mx)}</div>` : ''}
+        <div class="wc-mean">${esc(w.m)}</div>${w.mx ? `<div class="muted small">Nghĩa khác: ${esc(w.mx)}</div>` : ''}${otherRead(w)}
         ${w.cl ? `<div class="small">Lượng từ đi kèm: <b class="han">${esc(w.cl)}</b></div>` : ''}
         ${w.e ? `<div class="wc-ex">${sayBtn(w.e, '🔊')}<div><div class="han">${esc(w.e)}</div><div class="py small">${esc(w.ep)}</div><div class="muted small">${esc(w.ev || ('EN: ' + w.ee))}</div></div></div>` : ''}
       </div>`;
@@ -413,7 +458,7 @@
           c.el.innerHTML = card(w, k) + `<div class="row end"><button class="btn ghost" id="pv" ${k ? '' : 'disabled'}>◀ Từ trước</button><span class="muted small grow">Đọc to từ và câu ví dụ 2 lần rồi mới bấm tiếp.</span><button class="btn" id="nx">Tiếp ▶</button></div>`;
           A.strokeShow(c.el.querySelector('.wc-sk'), w.h);
           // Chỉ đọc câu ví dụ nếu vẫn đang ở đúng thẻ này (bấm Tiếp nhanh thì không đọc câu của thẻ cũ).
-          (async () => { await sleep(200); if (c.dead || me !== shown) return; await A.speak(w.h); await sleep(400); if (!c.dead && !$('.paused') && me === shown && w.e) await A.speak(w.e); })(); /* thẻ mới hiện 0,2 giây rồi mới đọc */
+          (async () => { await sleep(200); if (c.dead || me !== shown) return; await A.speak(A.tts(w)); await sleep(400); if (!c.dead && !$('.paused') && me === shown && w.e) await A.speak(w.e); })(); /* thẻ mới hiện 0,2 giây rồi mới đọc */
           const step = await new Promise(r => { c.el.querySelector('#nx').onclick = () => r(1); c.el.querySelector('#pv').onclick = () => r(-1); });
           if (c.dead) return;
           if (!S.words[w.id]) { S.words[w.id] = { box: 0, due: A.dayNum(), ok: 0, bad: 0 }; save(); }
@@ -429,6 +474,7 @@
           if (!ok) { miss(w.id); if (n < 2) { if (!qs.length) { const f = group.filter(x => x !== w); if (f.length) qs.push(pick(f)); } /* chen một từ khác vào giữa, không hỏi lại ngay */ qs.splice(Math.min(qs.length, 2), 0, w); } }
         }
       }
+      coreDone(c);
       // Còn giờ: xoay vòng kiểm tra, ưu tiên từ vừa sai.
       let n = 0;
       while (!c.dead && !c.timeUp) {
@@ -447,8 +493,9 @@
         A.speak(g.ex[0][0]);
         await new Promise(r => { c.el.querySelector('#gq').onclick = r; });
         let right = 0;
-        for (const [s, opts, ans, vi] of g.q) {
-          const ok = await ask(c.el, { say: s.replace('___', opts[ans]), prompt: peek(g) + `<div class="q-sent han">${esc(s).replace('___', '<u>　　</u>')}</div><p class="muted">${esc(vi)}</p>`, choices: opts.map((o, i) => ({ label: `<span class="han">${esc(o)}</span>`, ok: i === ans })) });
+        for (const q of g.q) {
+          const [s, opts, ans, vi] = q;
+          const ok = await ask(c.el, { say: s.replace('___', opts[ans]), why: gramWhy(g, q), prompt: peek(g) + `<div class="q-sent han">${esc(s).replace('___', '<u>　　</u>')}</div><p class="muted">${esc(vi)}</p>`, choices: opts.map((o, i) => ({ label: `<span class="han">${esc(o)}</span>`, ok: i === ans })) });
           if (c.dead) return; score(ok); if (ok) right++;
         }
         rateGram(g, right === g.q.length ? 3 : right * 2 >= g.q.length ? 2 : 1);
@@ -465,7 +512,7 @@
         const cq = kind === 'cloze' ? clozeQ(s, today) : null;
         if (cq) ok = await ask(c.el, cq);
         else ok = await orderSentence(c, s, c.el, g, { listen: kind === 'listen' });
-        if (c.dead) return; score(ok);
+        if (c.dead) return; score(ok); if (k >= (g ? 2 : 4) || k >= sents.length) coreDone(c);
       }
     },
 
@@ -487,8 +534,8 @@
           <div class="wc-sk" id="wdemo" title="Thứ tự nét, lặp lại mỗi 2 giây" ${recall ? 'hidden' : ''}></div>
           <ol class="stages"><li data-s="watch">Xem thứ tự nét</li><li data-s="trace">Tô theo nét mờ</li><li data-s="memory">Tự viết, không nhìn mẫu</li></ol>
           <p class="tip small">${recall ? 'Tự nhớ và viết. Sai 3 nét sẽ có gợi ý; viết không ra thì app chuyển sang xem mẫu và tô theo.' : 'Viết bằng chuột/ngón tay. Sai nét sẽ báo đỏ. Vừa viết vừa đọc to.'}</p>
-          <button class="btn ghost sm" data-say="${esc(w?.h || ch)}">🔊 Nghe</button> <button class="btn ghost sm" id="wprev" ${i ? '' : 'disabled'}>◀ Chữ trước</button> <button class="btn ghost sm" id="wskip">Bỏ qua chữ này</button></div></div>`;
-        A.speak(w?.h || ch);
+          <button class="btn ghost sm" data-say="${esc(A.tts(w) || ch)}">🔊 Nghe</button> <button class="btn ghost sm" id="wprev" ${i ? '' : 'disabled'}>◀ Chữ trước</button> <button class="btn ghost sm" id="wskip">Bỏ qua chữ này</button></div></div>`;
+        A.speak(A.tts(w) || ch);
         const demo = c.el.querySelector('#wdemo');
         A.strokeShow(demo, ch, { size: 110 });
         const skip = new Promise(r => { c.el.querySelector('#wskip').onclick = () => r({ ok: false, mistakes: 9, skipped: true }); c.el.querySelector('#wprev').onclick = () => r({ prev: true }); });
@@ -502,7 +549,7 @@
         A.beep(res.ok); A.toast(res.ok ? (res.recalled ? `🌟 Tự nhớ ra chữ ${ch}!` : `✅ Viết đúng chữ ${ch}`) : `❌ Chữ ${ch}: ${res.mistakes} lỗi nét. Viết lại cho đúng.`, 1800);
         await sleep(900);
         if (!res.ok) continue; // sai thì viết lại chính chữ đó
-        i++;
+        i++; if (i >= chars.length) coreDone(c);
       }
     },
 
@@ -518,7 +565,7 @@
         const best = await shadowItem(c, s, { speed: route.speed, full: k < 3 }); // 3 câu đầu đủ 5 vòng, sau đó rút gọn
         k++;
         if (c.dead) return;
-        scoreVal(best); ses.said = (ses.said || 0) + 1;
+        scoreVal(best); ses.said = (ses.said || 0) + 1; if (k >= Math.min(3, sents.length)) coreDone(c);
         if (s.rev) reviewSent(s.rev, best); else if (best < 60) rememberSent(s);
         if (best < 60 && s.id) miss(s.id);
       }
@@ -579,38 +626,74 @@
         const ok = picked.map(x => x.t).join('') === toks.join('');
         A.beep(ok);
         box.querySelector('#ord-vi').classList.remove('veil');
-        box.querySelector('.q-fb').innerHTML = ok ? `<b class="good">✅ Đúng!</b> <span class="py">${esc(s.py)}</span>` : `<b class="bad">❌ Chưa đúng.</b> Câu đúng: <span class="han">${esc(s.zh)}</span><br><span class="py">${esc(s.py)}</span>`;
-        box.querySelector('#chk').disabled = true;
-        await A.speak(s.zh); await sleep(ok ? 500 : 1500);
+        const fb = box.querySelector('.q-fb');
+        fb.innerHTML = `<p><b class="${ok ? 'good' : 'bad'}">${ok ? '✅ Đúng!' : '❌ Chưa đúng. Câu đúng:'}</b></p>
+          <div class="why-s"><span class="han">${esc(s.zh)}</span><span class="py small">${esc(s.py || '')}</span><span class="muted small">${esc(s.vi || '')}</span></div>
+          <p class="why-t">💡 <b>Từng từ trong câu</b> (chạm để nghe):</p>${breakdown(s.zh, s.py)}${askBtn(s.zh)}
+          <div class="row end"><button class="btn" id="q-go">Tiếp ▶</button></div>`;
+        fb.className = 'q-fb show why-on ' + (ok ? 'ok' : 'no');
+        box.querySelector('#chk').disabled = true; box.querySelectorAll('#hint, #clr, .tok').forEach(b => b.disabled = true);
+        setTimeout(() => { if (fb.isConnected) fb.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 60);
+        A.speak(s.zh);
+        await new Promise(r => { fb.querySelector('#q-go').onclick = r; });
+        A.stopSpeak();
         res(ok);
       };
     });
   }
   A.orderSentence = orderSentence;
 
-  /** Ghi âm giọng mình rồi phát lại ngay sau giọng mẫu (so sánh A/B). */
-  async function recordCompare(s, btn) {
-    const label = btn.textContent;
+  /* ---------- Nghe lại giọng mình cạnh giọng mẫu ----------
+     Trước đây ghi xong máy TỰ phát lại: iPhone chặn âm thanh không do ngón tay bấm nên chỉ nghe thấy giọng mẫu, không nghe được giọng mình.
+     Nay ghi xong hiện 3 nút: ▶ Giọng tôi · 🔊 Giọng mẫu · 🔁 Tôi rồi mẫu. Mỗi lần nghe là một lần chạm (iPhone cho phép), nghe lại bao nhiêu lần cũng được.
+     Trước khi phát thì trả micro cho máy: iPhone đang giữ micro sẽ phát âm thanh rất nhỏ. */
+  let takeUrl = '', takeAudio = null;
+  const stopTake = () => { try { takeAudio?.pause(); } catch { } };
+  function takeRow(host, blob, s, rate) {
+    if (!host || !blob || blob.size < 600) return null;
+    if (takeUrl) URL.revokeObjectURL(takeUrl);
+    takeUrl = URL.createObjectURL(blob);
+    host.innerHTML = `<div class="take"><span class="small muted">So giọng:</span><button class="btn ghost sm" id="tk-me">▶ Giọng tôi</button><button class="btn ghost sm" id="tk-model">🔊 Giọng mẫu</button><button class="btn ghost sm" id="tk-both">🔁 Tôi rồi mẫu</button></div>`;
+    stopTake(); const a = takeAudio = new Audio(); a.preload = 'auto'; a.setAttribute('playsinline', ''); a.src = takeUrl;
+    const me = host.querySelector('#tk-me');
+    const mine = () => new Promise(r => {
+      A.stopSpeak(); A.stopListen(); try { A.voice?.releaseMic?.(); } catch { }
+      let done = false; const end = v => { if (done) return; done = true; clearTimeout(g); me.classList.remove('rec'); r(v); }, g = setTimeout(() => end(true), 20000);
+      a.onended = () => end(true); a.onerror = () => end(false);
+      try { a.pause(); a.currentTime = 0; } catch { }
+      me.classList.add('rec'); a.play().catch(() => end(false));
+    });
+    const model = () => { try { a.pause(); } catch { } return A.speak(s.zh, rate?.()); };
+    me.onclick = async () => { if (!await mine()) A.toast('Chưa phát được bản ghi. Chạm ▶ Giọng tôi lần nữa.', 2500); };
+    host.querySelector('#tk-model').onclick = model;
+    const both = async () => { const ok = await mine(); if (!host.isConnected) return ok; if (ok) { await sleep(250); if (host.isConnected) await model(); } return ok; };
+    host.querySelector('#tk-both').onclick = async () => { if (!await both()) A.toast('Chưa phát được bản ghi. Chạm ▶ Giọng tôi lần nữa.', 2500); };
+    const gone = setInterval(() => { if (!host.isConnected) { clearInterval(gone); try { a.pause(); } catch { } } }, 400); /* sang câu khác: tắt tiếng bản ghi cũ */
+    return { both };
+  }
+  /** Ghi âm giọng mình (chạm để dừng, tối đa 15 giây) rồi hiện hàng nút nghe lại. */
+  async function recordCompare(s, btn, host, rate) {
+    const label = btn.dataset.label ||= btn.textContent;
     try {
-      A.stopSpeak(); A.stopListen();
-      const st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-      const mr = new MediaRecorder(st), chunks = [];
+      A.stopSpeak(); A.stopListen(); stopTake(); try { A.voice?.releaseMic?.(); } catch { }
+      const st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      const type = (ios ? ['audio/mp4', 'audio/aac', 'audio/webm'] : ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4']).find(t => MediaRecorder.isTypeSupported?.(t)) || '';
+      const mr = new MediaRecorder(st, type ? { mimeType: type } : {}), chunks = [];
       mr.ondataavailable = e => e.data.size && chunks.push(e.data);
       const stopped = new Promise(r => mr.onstop = r);
-      mr.start(); btn.textContent = '⏺ Đang ghi… nói xong chạm để dừng'; btn.classList.add('rec');
-      const t = setTimeout(() => mr.state === 'recording' && mr.stop(), Math.min(15000, 3000 + [...s.zh].length * 700));
+      mr.start(); btn.textContent = '⏹ Đang ghi… nói xong chạm để dừng'; btn.classList.add('rec');
+      const t = setTimeout(() => mr.state === 'recording' && mr.stop(), Math.min(15000, 4000 + [...s.zh].length * 800));
       const gone = setInterval(() => { if (!btn.isConnected && mr.state === 'recording') mr.stop(); }, 300); /* đã sang câu khác / thoát: dừng ghi ngay */
       btn.onclick = () => mr.state === 'recording' && mr.stop();
       await stopped; clearTimeout(t); clearInterval(gone); st.getTracks().forEach(x => x.stop()); btn.classList.remove('rec');
       if (!btn.isConnected) return; /* không phát lại đè lên câu mới */
-      const url = URL.createObjectURL(new Blob(chunks, { type: mr.mimeType || 'audio/webm' }));
-      btn.textContent = '▶ Giọng bạn…';
-      await new Promise(r => { const a = new Audio(url); a.onended = a.onerror = r; a.play().catch(r); });
-      if (!btn.isConnected) { URL.revokeObjectURL(url); return; }
-      btn.textContent = '▶ Giọng mẫu…'; await sleep(300); await A.speak(s.zh);
-      URL.revokeObjectURL(url); A.act(1);
-    } catch { A.toast('Không ghi âm được (micro bị chặn hoặc không có).'); }
-    btn.textContent = label; btn.onclick = () => recordCompare(s, btn);
+      const blob = new Blob(chunks, { type: mr.mimeType || type || 'audio/webm' });
+      const row = takeRow(host, blob, s, rate);
+      if (!row) A.toast('Chưa thu được tiếng. Để máy gần miệng hơn rồi ghi lại.', 3000);
+      else { A.act(1); await sleep(350); if (!await row.both()) A.toast('Đã ghi xong. Chạm ▶ Giọng tôi để nghe lại.', 3000); } /* thử phát luôn; máy chặn thì người học chạm nút */
+    } catch { A.toast('Không ghi âm được (micro bị chặn hoặc không có). Kiểm tra quyền micro của trình duyệt.', 3500); }
+    btn.classList.remove('rec'); btn.textContent = label; btn.onclick = () => recordCompare(s, btn, host, rate);
   }
   const canRecord = !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
 
@@ -619,28 +702,29 @@
   function speakItem(c, s, box = c.el, opt = {}) {
     return new Promise(res => {
       const NEED = opt.strict ? 90 : 80;
-      let best = 0, tries = 0, finished = false;
+      let best = 0, first = null, tries = 0, finished = false;
       const slow = () => S.talk.slow ? 0.6 : opt.rate?.() || S.rate;
       const selfOnly = () => !A.hasMic || A.micBlocked || (A.iosSR && !A.voice?.whisperReady?.());
       box.innerHTML = `<div class="speak-card"><div class="sp-han han" id="sp-han">${esc(s.zh)}</div><div class="py">${esc(s.py)}</div><div class="muted">${esc(s.vi)}</div>
         <div class="row center"><button class="btn ghost" id="sp-listen">🔊 Nghe mẫu</button><button class="btn mic" id="sp-mic">🎤 Bấm và đọc to</button>${canRecord ? '<button class="btn ghost" id="sp-rec" title="Ghi âm giọng bạn, phát lại cạnh giọng mẫu">🎙 Ghi âm & so sánh</button>' : ''}</div>
         <div class="row center small"><label class="switch"><input type="checkbox" id="sp-auto" ${S.talk.auto ? 'checked' : ''}> Tự động bật micro sau khi nghe</label><label class="switch"><input type="checkbox" id="sp-slow" ${S.talk.slow ? 'checked' : ''}> Đọc chậm</label></div>
-        ${opt.strict ? `<p class="small muted center">Chấm gắt: đúng cả âm lẫn thanh điệu, từ ${NEED} điểm mới qua.</p>` : ''}
-        <div class="sp-heard" id="sp-heard"></div><div class="q-fb" id="sp-fb"></div>
+        ${opt.strict ? `<p class="small muted center">Chấm gắt: từ ${NEED} điểm mới qua. Điểm của câu = trung bình lần nói ĐẦU và lần tốt nhất, nên hãy nghe kỹ rồi mới nói.</p>` : ''}
+        <div class="sp-heard" id="sp-heard"></div><div id="sp-take"></div><div class="q-fb" id="sp-fb"></div>
         <div class="row end"><button class="link" id="sp-next">Câu tiếp ▶</button></div></div>`;
-      const fb = box.querySelector('#sp-fb'), heard = box.querySelector('#sp-heard');
-      const done = () => { if (finished) return; finished = true; A.stopSpeak(); res(best); };
+      const fb = box.querySelector('#sp-fb'), heard = box.querySelector('#sp-heard'), take = box.querySelector('#sp-take');
+      /* Điểm của câu: trung bình lần nói ĐẦU và lần tốt nhất. Nói sai 3 lần rồi mới đúng thì không còn là 100 (trước đây lấy lần tốt nhất nên làm chưa tốt vẫn 100). */
+      const done = () => { if (finished) return; finished = true; A.stopSpeak(); res(first == null ? best : Math.round((first + best) / 2)); };
       box.querySelector('#sp-next').onclick = () => { A.stopListen(); A.voice?.stopHear?.(); done(); };
       box.querySelector('#sp-auto').onchange = e => { S.talk.auto = e.target.checked; save(); };
       box.querySelector('#sp-slow').onchange = e => { S.talk.slow = e.target.checked; save(); };
-      const rb = box.querySelector('#sp-rec'); if (rb) rb.onclick = () => recordCompare(s, rb);
+      const rb = box.querySelector('#sp-rec'); if (rb) rb.onclick = () => recordCompare(s, rb, take, slow);
       /* Nửa song công: chỉ bật micro sau khi giọng mẫu đọc xong 350 ms (micro không thu lại tiếng loa). */
       const model = async () => { await A.speak(s.zh, slow()); await sleep(350); if (!c.dead && !finished && S.talk.auto && !selfOnly()) mic(); };
       box.querySelector('#sp-listen').onclick = model;
       const mic = async () => {
         if (document.body.classList.contains('listening')) return A.finishListen(); /* đang nghe: chạm lần nữa = nói xong */
-        if (selfOnly()) { fb.innerHTML = `<p class="bad">${A.micHelp(A.micBlocked ? 'blocked' : A.iosSR ? 'ios' : 'unsupported')}</p><p class="small">Tạm thời tự chấm: nghe mẫu, đọc to 3 lần rồi bấm.</p><div class="row center"><button class="btn" id="self-ok">Tôi đã đọc rõ ✓</button><button class="btn ghost" id="self-no">Chưa đọc được ✗</button></div>`; fb.querySelector('#self-ok').onclick = () => { best = 70; A.act(1); done(); }; fb.querySelector('#self-no').onclick = () => { best = 40; A.act(1); done(); }; return; }
-        A.stopSpeak();
+        if (selfOnly()) { fb.innerHTML = `<p class="bad">${A.micHelp(A.micBlocked ? 'blocked' : A.iosSR ? 'ios' : 'unsupported')}</p><p class="small">Tạm thời tự chấm: nghe mẫu, đọc to 3 lần rồi bấm.</p><div class="row center"><button class="btn" id="self-ok">Tôi đã đọc rõ ✓</button><button class="btn ghost" id="self-no">Chưa đọc được ✗</button></div>`; fb.querySelector('#self-ok').onclick = () => { best = 70; A.act(1); done(); }; fb.querySelector('#self-no').onclick = () => { best = 40; A.act(1); done(); }; if (rb) fb.insertAdjacentHTML('beforeend', '<p class="small muted">Mẹo: bấm 🎙 Ghi âm & so sánh, nghe giọng mình cạnh giọng mẫu rồi mới tự chấm.</p>'); return; }
+        A.stopSpeak(); stopTake();
         box.querySelector('#sp-mic').textContent = '👂 Đang nghe… nói xong chạm để chấm'; heard.textContent = '';
         const r = await A.listen(t => heard.textContent = t);
         if (c.dead || finished) return;
@@ -649,13 +733,24 @@
         if (r.error === 'ios') { A.iosSR = true; return mic(); }
         if (r.error) { fb.innerHTML = `<p class="bad">${A.micHelp(r.error)}</p>`; return; }
         tries++;
-        const j = [r.text, ...(r.alts || [])].map(t => A.judge(s.zh, t, s.py)).sort((x, y) => y.score - x.score)[0];
-        best = Math.max(best, j.score);
-        box.querySelector('#sp-han').innerHTML = j.html; heard.textContent = 'Máy nghe được: ' + r.text;
-        const ok = j.score >= NEED, tip = A.coach(j); A.beep(ok);
+        /* Chấm theo câu máy nghe ra ĐẦU TIÊN (không chọn phương án đẹp nhất trong các phương án dự phòng: cách đó nâng điểm ảo).
+           Máy phải đoán mới ra chữ (độ rõ thấp) thì trừ điểm: đúng chữ nhưng tiếng chưa rõ chưa phải là 100. */
+        const j = A.judge(s.zh, r.text, s.py), clear = typeof r.conf === 'number' && r.conf > 0 ? r.conf : null;
+        const dim = clear != null && clear < 75, sc = dim ? Math.round(j.score * (0.55 + 0.45 * clear / 75)) : j.score;
+        if (first == null) first = sc;
+        best = Math.max(best, sc);
+        box.querySelector('#sp-han').innerHTML = j.html; heard.textContent = 'Máy nghe được: ' + r.text + (clear != null ? ` · độ rõ ${clear}%` : '');
+        if (r.audio) takeRow(take, r.audio, s, slow);
+        const ok = sc >= NEED, tip = A.coach(j); A.beep(ok);
+        if (dim) tip.lines.unshift(`Máy phải đoán mới ra chữ (độ rõ ${clear}%): tiếng còn dính, chưa tròn âm nên bị trừ ${j.score - sc} điểm. Đọc chậm lại, mở miệng rõ từng chữ.`);
         const list = tip.lines.length ? `<ul class="coach">${tip.lines.map(l => `<li>${l}</li>`).join('')}</ul>` : '';
-        if (ok) { fb.innerHTML = `<b class="good">✅ ${j.score}/100. ${j.score === 100 ? 'Chuẩn từng chữ!' : 'Đạt!'}</b>${list}`; await sleep(list ? 2600 : 1200); return done(); }
-        fb.innerHTML = `<b class="bad">❌ ${j.score}/100: chưa đạt (cần ${NEED}).</b>${list}<p class="small muted">${tries < 3 ? 'Bấm 🔊 Nghe mẫu, rồi 🎤 đọc lại chậm và rõ từng chữ.' : 'Đã 3 lần. Câu này được lưu lại để hôm sau luyện tiếp. Bấm Câu tiếp ▶ hoặc thử thêm.'}</p>`;
+        const honest = '<p class="small muted">Máy chấm theo chữ nó nghe ra, chưa đo hết được thanh điệu. Nghe lại giọng mình cạnh giọng mẫu (🎙 / ▶ Giọng tôi) để tự so cho chắc.</p>';
+        if (ok) {
+          fb.innerHTML = `<b class="good">✅ ${sc}/100. ${sc === 100 ? 'Máy nghe ra đủ từng chữ!' : 'Đạt!'}</b>${tries > 1 ? ` <span class="small muted">Lần đầu ${first}: điểm câu này là ${Math.round((first + best) / 2)}.</span>` : ''}${list}${honest}`;
+          if (opt.manual) { box.querySelector('#sp-next').className = 'btn pulse'; return; } /* Shadowing: người học tự bấm sang câu, kịp nghe lại giọng mình */
+          await sleep(list ? 2600 : 1200); return done();
+        }
+        fb.innerHTML = `<b class="bad">❌ ${sc}/100: chưa đạt (cần ${NEED}).</b>${list}<p class="small muted">${tries < 3 ? 'Bấm 🔊 Nghe mẫu, rồi 🎤 đọc lại chậm và rõ từng chữ.' : 'Đã 3 lần. Câu này được lưu lại để hôm sau luyện tiếp. Bấm Câu tiếp ▶ hoặc thử thêm.'}</p>`;
         if (opt.manual) { /* người học tự quyết: đọc lời chỉ, nghe lại, đọc lại; đủ 3 lần thì nút Câu tiếp nổi lên */
           if (tip.say) A.speak(tip.say, 1, 'vi');
           if (tries >= 3) box.querySelector('#sp-next').className = 'btn';
@@ -757,7 +852,7 @@
 
   async function fallbackWrite(c, ws) {
     c.el.innerHTML = `<p class="bad">Không tải được bộ viết chữ (cần Internet). Chép tay ra giấy: mỗi từ 5 lần, vừa viết vừa đọc.</p>
-      <div class="copy-list">${ws.map(w => `<div class="copy-row"><span class="han big-word">${esc(w.h)}</span><span class="py">${esc(w.p)}</span><span>${esc(short(w.m))}</span>${sayBtn(w.h)}</div>`).join('')}</div>
+      <div class="copy-list">${ws.map(w => `<div class="copy-row"><span class="han big-word">${esc(w.h)}</span><span class="py">${esc(w.p)}</span><span>${esc(short(w.m))}</span>${sayBtn(A.tts(w))}</div>`).join('')}</div>
       <div class="row end"><button class="btn" id="wdone">Tôi đã chép xong ✓</button></div>`;
     await new Promise(r => { c.el.querySelector('#wdone').onclick = r; });
     ws.forEach(() => score(true));
@@ -779,7 +874,7 @@
   /** Nhận xét kiểu "chuẩn cao + tin bạn làm được + việc cụ thể" (wise feedback, Yeager 2014): 1 điểm tốt, tối đa 2 việc cần sửa. */
   function teacher(rep) {
     const P = rep.parts, lines = [];
-    const got = STEPS.filter(s => P[s.key] != null);
+    const got = STEPS.filter(s => P[s.key] != null && !rep.skip.includes(s.key)); /* phần bỏ dở không được khen «làm tốt nhất» */
     const top = [...got].sort((a, b) => P[b.key] - P[a.key])[0];
     const weak = [...got].filter(s => P[s.key] < 80).sort((a, b) => P[a.key] - P[b.key]).slice(0, 2);
     if (rep.passed) lines.push(rep.overall >= 90 ? `Xuất sắc: ${rep.overall}/100. Cô đặt chuẩn cao và hôm nay em vượt chuẩn. Giữ đúng nhịp này.` : `Đạt: ${rep.overall}/100 (chuẩn qua bài là ${PASS}). Làm được rồi, nhưng chưa phải giới hạn của em.`);
@@ -818,7 +913,7 @@
     const parts = {}; STEPS.forEach(s => parts[s.key] = pct(s.key));
     let sum = 0, wt = 0; for (const s of STEPS) { const v = parts[s.key]; if (v == null) continue; const x = WEIGHT[s.key] ?? 1; sum += v * x; wt += x; }
     const overall = Math.max(0, Math.round(wt ? sum / wt : 0) - ses.skip.length * 10);
-    const rep = { id: `${A.dateKey()}#${ses.level}-${ses.day}#${ses.started}`, date: A.dateKey(), level: ses.level, day: ses.day, ...(ses.own ? { own: ses.own.title } : {}), route: ses.route, minutes: Math.round(ses.spent / 60), parts, overall, skip: ses.skip, miss: ses.miss, exit: ses.exit, said: ses.said || 0, known: knownCount(), learned: A.learned().length };
+    const rep = { id: `${A.dateKey()}#${ses.level}-${ses.day}#${ses.started}`, date: A.dateKey(), level: ses.level, day: ses.day, ...(ses.own ? { own: ses.own.title } : {}), route: ses.route, minutes: Math.round(ses.spent / 60), parts, overall, skip: ses.skip, miss: ses.miss, exit: ses.exit, said: ses.said || 0, known: knownCount(), learned: A.learned().length, ids: (ses.ids || []).slice(0, 40), gram: todayGrammar()?.p || '' };
     rep.passed = rep.overall >= PASS;
     rep.notes = teacher(rep);
     S.history.push(rep); if (S.history.length > 400) S.history.shift();
@@ -836,6 +931,12 @@
     const grade = rep.overall >= 90 ? 'A' : rep.overall >= 75 ? 'B' : rep.overall >= PASS ? 'C' : 'D';
     const route = rep.route ? routeOf(rep) : null;
     const prevKnown = [...S.history].reverse().find(h => h !== rep && h.known != null)?.known;
+    /* 📦 Thu hoạch: đúng những gì mang về sau buổi học (từ mới, mẫu câu), xem lại được ngay tại báo cáo. */
+    const got = (rep.ids || []).map(id => D.byId[id]).filter(Boolean), gg = rep.gram ? D.grammar.find(x => x.p === rep.gram) : null;
+    const harvest = !got.length && !gg ? '' : `<h3>📦 Hôm nay bạn mang về</h3>
+      ${got.length ? `<p class="small muted">${got.length} từ (chạm để nghe). ✓ đã nhớ · ↻ còn phải ôn.</p><div class="chips">${got.map(w => `<button class="chip ${rep.miss.includes(w.id) ? 'weak' : 'got'}" data-say="${esc(A.tts(w))}"><span class="han">${esc(w.h)}</span> <span class="py">${esc(w.p)}</span> ${esc(short(w.m))} ${rep.miss.includes(w.id) ? '↻' : '✓'}</button>`).join('')}</div>` : ''}
+      ${gg ? `<details class="peek"><summary>🧩 Mẫu câu hôm nay: <b class="han">${esc(gg.p)}</b> · ${esc(gg.f)}</summary>${grammarCard(gg, true)}</details>` : ''}
+      <p class="small muted">Không cần chép lại: các từ này tự quay lại ở phần 🔁 Ôn từ cũ vào ngày mai, rồi thưa dần cho tới khi thuộc bền.</p>`;
     view.innerHTML = `<div class="report card pad">
       <div class="rep-head"><div class="grade g-${grade}">${grade}</div><div><h2>Đánh giá buổi học · ${rep.own ? '📎 ' + esc(rep.own) : `Ngày ${rep.day} · HSK ${rep.level}`}</h2><p class="muted">${rep.date} · ${rep.minutes} phút${route ? ` · ${route.icon} ${route.name}` : ''} · Điểm chung <b>${rep.overall}/100</b> · 🔥 chuỗi ${A.streakAlive()} ngày</p></div></div>
       <div class="rep-kpi">
@@ -845,8 +946,9 @@
         <div><b>${rep.minutes}′</b><span>học thật</span></div>
       </div>
       <div class="teacher"><div class="t-ava">👨‍🏫</div><div>${rep.notes.map(l => `<p>${esc(l)}</p>`).join('')}</div></div>
-      ${STEPS.map(s => bar(s.icon + ' ' + s.name, rep.parts[s.key], s.key === 'shadow' ? '' : '%')).join('')}
-      ${rep.miss.length ? `<h3>Từ phải học lại</h3><div class="chips">${rep.miss.map(id => D.byId[id]).filter(Boolean).map(w => `<button class="chip" data-say="${esc(w.h)}"><span class="han">${esc(w.h)}</span> ${esc(short(w.m))}</button>`).join('')}</div><p class="muted small">Các từ này đã vào "Từ khó" và sẽ quay lại ở phần ôn tập.</p><button class="btn ghost" id="rep-drill">⚡ Luyện ngay ${rep.miss.length} từ này (1 phút)</button><div id="drill-box"></div>` : ''}
+      ${STEPS.map(s => bar(s.icon + ' ' + s.name + (rep.skip.includes(s.key) ? ' <i class="small muted">(bỏ dở)</i>' : ''), rep.parts[s.key], s.key === 'shadow' ? '' : '%')).join('')}
+      ${harvest}
+      ${rep.miss.length ? `<h3>Từ phải học lại</h3><div class="chips">${rep.miss.map(id => D.byId[id]).filter(Boolean).map(w => `<button class="chip" data-say="${esc(A.tts(w))}"><span class="han">${esc(w.h)}</span> ${esc(short(w.m))}</button>`).join('')}</div><p class="muted small">Các từ này đã vào "Từ khó" và sẽ quay lại ở phần ôn tập.</p><button class="btn ghost" id="rep-drill">⚡ Luyện ngay ${rep.miss.length} từ này (1 phút)</button><div id="drill-box"></div>` : ''}
       <p class="${rep.passed ? 'good' : 'bad'}"><b>${rep.own ? (rep.passed ? `✅ Đạt (≥ ${PASS} điểm). Từ của bài này đã vào kho ôn tập.` : `❌ Chưa đạt ${PASS} điểm. Mở lại bài này ở 📎 Bài của tôi để học lại.`) : rep.passed ? `✅ Qua bài (≥ ${PASS} điểm). Buổi sau học ngày ${rep.day + 1}.` : `❌ Chưa qua bài (dưới ${PASS} điểm). Buổi sau học lại ngày ${rep.day}.`}</b></p>
       <div class="row"><a class="btn" href="#today" id="rep-home">Về trang Hôm nay</a></div>
       ${fresh && A.feedback?.unsent().length ? `<p class="small muted">📝 Bạn có <b>${A.feedback.unsent().length} ghi chú lỗi</b> mới chỉ nằm trong máy này. <button class="link" id="rep-fb">📤 Gửi để sửa</button></p>` : ''}</div>`;

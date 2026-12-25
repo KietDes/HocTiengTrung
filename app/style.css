@@ -522,3 +522,25 @@ html.locked,html.locked body{overflow:hidden}
 .gs-add{margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:14px;display:grid;gap:8px}
 .gs-first{margin:10px 0}.gs-first summary{cursor:pointer;padding:10px 0;min-height:44px}
 @media (max-width:760px){.side-foot{gap:4px}.side-foot .icon{min-width:34px;width:34px;height:36px;padding:0}.side-foot .streak{padding:0 8px;height:36px}}
+/* v57: lời giải thích sau mỗi câu, tách từng từ, nghe lại giọng mình, thu hoạch cuối buổi */
+.q-fb.show.why-on{display:block;text-align:left;font-size:1rem;animation:none;scroll-margin:12px 0 96px}
+.q-fb.show.why-on .han{font-size:1.25rem}
+.q-fb .q-info{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;margin-bottom:6px}
+.why p{margin:4px 0}.why mark,.why-s mark{background:var(--yellow);color:#111;border-radius:4px;padding:0 4px}
+.why-s{display:grid;gap:2px;margin:6px 0;padding:8px 10px;border-radius:10px;background:var(--paper);border:1px solid var(--line)}
+.q-fb.show .why-s .han{font-size:1.45rem}
+.why-t{margin:8px 0 4px;line-height:1.5}
+.bd-row{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.bd{display:grid;justify-items:center;gap:0;min-width:52px;padding:5px 8px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:inherit;font:inherit;cursor:pointer}
+.bd .han{font-size:1.25rem!important;font-weight:500}.bd i{font-style:normal;font-size:.8rem;color:var(--blue)}.bd span{font-size:.78rem;color:var(--muted);max-width:140px;text-align:center}
+.bd-g{margin:6px 0;padding:8px 10px;border-left:4px solid var(--blue);background:var(--paper);border-radius:8px;font-size:.95rem}
+.bd-g .han{font-size:1.1rem!important}.formula-in{font-family:var(--han);font-weight:600}
+.why-ask{display:inline-block;margin:6px 0;min-height:36px}
+.q-fb.why-on .row.end{margin-top:8px}.q-fb.why-on #q-go{min-width:120px;min-height:44px}
+.take{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin:10px 0;padding:8px;border:1px dashed var(--line);border-radius:12px}
+.take .btn{min-height:40px}
+.wc-alt{margin-top:6px;padding:6px 10px;border-radius:10px;background:rgba(232,154,0,.14);text-align:left}
+.ask-warn{border:1px solid var(--warn);border-radius:12px;padding:10px;margin:8px 0;background:rgba(232,154,0,.1);display:grid;gap:4px}
+.chip.got{border-color:var(--good)}.chip.weak{border-color:var(--warn);background:rgba(232,154,0,.12)}
+.ses-foot .core-go{border-color:var(--good);color:var(--good);font-weight:600;min-height:40px}
+.sp-next.pulse,#sp-next.pulse{animation:sh-pulse 1.3s ease-in-out infinite}

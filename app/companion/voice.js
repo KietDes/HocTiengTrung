@@ -103,7 +103,7 @@
       if (!text || noSpeech > 0.7 || HALLU.test(text)) return { error: 'silent' };
       if (lang === 'zh') text = A.toSimp ? A.toSimp(text) : text;
       const lp = segs.length ? segs.reduce((a, s) => a + (s.avg_logprob ?? -0.5), 0) / segs.length : -0.4;
-      return { text, conf: Math.round(100 * Math.exp(lp)), ms: Math.round(firstVoice - t0) };
+      return { text, conf: Math.round(100 * Math.exp(lp)), ms: Math.round(firstVoice - t0), audio: blob }; /* audio: bản ghi giọng người học, để nghe lại cạnh giọng mẫu */
     } catch (e) { return { error: 'network', msg: e.name === 'AbortError' ? 'Whisper trả lời quá lâu' : e.message }; }
   }
 

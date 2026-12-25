@@ -140,9 +140,12 @@
     const getJSON = async (url, name) => { for (let i = 0; ; i++) { try { const r = await fetch(url); if (!r.ok) throw Error(name + ' ' + r.status); return await r.json(); } catch (e) { if (i >= 2) throw e; await new Promise(r => setTimeout(r, 700 * (i + 1))); } } };
     const [w, g] = await Promise.all([
       getJSON('../data/vocab.json?v=23', 'vocab'),
-      getJSON('../data/grammar.json?v=37', 'grammar').catch(() => []),
+      getJSON('../data/grammar.json?v=38', 'grammar').catch(() => []),
     ]);
     D.words = w; D.grammar = g;
+    /* Từ loại trong kho còn sót ký hiệu tiếng Trung («lượng từ、（形）»): đổi hết sang tiếng Việt, ngăn bằng dấu phẩy. */
+    const POS = { 名: 'danh từ', 动: 'động từ', 形: 'tính từ', 副: 'phó từ', 量: 'lượng từ', 介: 'giới từ', 连: 'liên từ', 数: 'số từ', 代: 'đại từ', 助: 'trợ từ', 后缀: 'hậu tố', 数量: 'số lượng từ' };
+    for (const x of w) if (x.pos && /[、（）()]/.test(x.pos)) x.pos = [...new Set(x.pos.split(/[、，,（）()]+/).map(s => s.trim()).filter(Boolean).map(s => POS[s] || s))].join(', ');
     for (const x of w) { D.byId[x.id] = x; (D.byLevel[x.lv] ||= []).push(x); D.wordSet.add(x.h); }
     injectCustom();
   })();
@@ -338,6 +341,16 @@
     done();
   }
   const r0 = v => /microsoft an\b/i.test(v.name); // giọng Windows cũ, nghe máy móc
+  /* Chữ nhiều cách đọc đứng MỘT MÌNH: máy đọc chỉ biết một âm mặc định (地 → dì) nên thẻ từ 地 (de) nghe sai, lệch với câu ví dụ.
+     Cách sửa: đưa cho máy đọc một chữ ĐỒNG ÂM chỉ có một cách đọc (地 de → 的). Khóa = 'chữ|pinyin'. Chỉ dùng cho âm thanh, không hiện lên màn hình. */
+  const SAY_AS = { '地|de': '的', '得|de': '的', '得|dé': '德', '还|huán': '环', '还|hái': '孩', '长|zhǎng': '掌', '长|cháng': '常', '只|zhǐ': '纸', '只|zhī': '知', '干|gān': '甘', '为|wéi': '围', '为|wèi': '位', '行|háng': '航', '行|xíng': '形',
+    '种|zhòng': '众', '种|zhǒng': '肿', '背|bēi': '杯', '背|bèi': '被', '重|chóng': '虫', '重|zhòng': '众', '当|dàng': '档', '倒|dǎo': '岛', '倒|dào': '到', '空|kòng': '控', '量|liáng': '良', '量|liàng': '亮', '数|shǔ': '鼠', '数|shù': '树',
+    '处|chǔ': '楚', '处|chù': '触', '调|diào': '掉', '调|tiáo': '条', '系|jì': '记', '系|xì': '细', '好|hào': '号', '看|kān': '刊', '血|xiě': '写', '朝|cháo': '潮', '挣|zhèng': '证', '涨|zhǎng': '掌', '教|jiāo': '交', '结|jié': '节',
+    '弹|tán': '谈', '将|jiāng': '江', '假|jiǎ': '甲', '答|dá': '达', '间|jiān': '尖', '传|chuán': '船', '占|zhàn': '站', '难|nán': '南', '中|zhōng': '钟', '要|yào': '药', '会|huì': '汇', '和|hé': '河', '累|lèi': '泪', '强|qiáng': '墙', '据|jù': '句', '鲜|xiān': '先', '凉|liáng': '良', '与|yǔ': '雨', '几|jǐ': '己', '都|dōu': '兜', '炸|zhá': '闸', '差|chà': '岔' };
+  /** Chữ đưa cho máy đọc khi đọc RIÊNG một từ trong kho (w = {h, p}). */
+  const tts = w => !w ? '' : SAY_AS[w.h + '|' + String(w.p || '').toLowerCase()] || w.h;
+  /** Các cách đọc KHÁC của cùng chữ này trong kho từ (để thẻ từ nhắc: 地 còn đọc là dì = đất). */
+  const otherReadings = w => D.words.filter(x => x.h === w.h && x.id !== w.id && String(x.p).toLowerCase() !== String(w.p).toLowerCase());
   async function speak(text, rate, lang) {
     text = String(text || '').trim(); if (!text) return;
     stopSpeak(); const token = speakToken;
@@ -385,13 +398,13 @@
   function listen(onPartial, lang) {
     // iPhone: nhận giọng của trình duyệt đang lỗi (WebKit 321436: lần thứ hai trở đi treo, không trả kết quả).
     // Có khóa AI → ghi âm và nhận giọng bằng Whisper (ổn định hơn).
-    if (IOS && App.voice?.whisperReady?.()) return App.voice.hear({ lang: lang === 'vi-VN' ? 'vi' : 'zh', silence: QUIET, onPartial }).then(r => r.text ? { text: r.text, alts: [r.text] } : r);
+    if (IOS && App.voice?.whisperReady?.()) return App.voice.hear({ lang: lang === 'vi-VN' ? 'vi' : 'zh', silence: QUIET, onPartial, pron: true }).then(r => r.text ? { text: r.text, alts: [r.text], conf: r.conf, audio: r.audio } : r); /* pron: không mớm câu cho Whisper (mớm thì nó tự sửa câu cho đúng, che mất lỗi phát âm) */
     return new Promise(res => {
       if (!SR) return res({ error: 'unsupported' });
       stopSpeak(); stopListen();
       const r = rec = new SR();
       r.lang = lang || 'zh-CN'; r.interimResults = true; r.maxAlternatives = 3; r.continuous = true;
-      let finalText = '', best = '', settled = false, quiet = null, idle = null, lastInterim = '';
+      let finalText = '', best = '', settled = false, quiet = null, idle = null, lastInterim = '', confs = [];
       const end = v => { if (settled) return; settled = true; clearTimeout(quiet); clearTimeout(idle); clearTimeout(hard); clearTimeout(watch); document.body.classList.remove('listening'); if (rec === r) rec = null; res(v); };
       idle = setTimeout(() => { if (!lastInterim && rec === r) try { r.stop(); } catch { } }, 10000);
       // Chốt an toàn: trình duyệt treo (không gọi onend) thì vẫn trả kết quả, không kẹt nút micro.
@@ -403,12 +416,12 @@
         let interim = '';
         for (let i = e.resultIndex; i < e.results.length; i++) {
           const x = e.results[i];
-          if (x.isFinal) { const prev = finalText; finalText += x[0].transcript; best = [...x].map(a => prev + a.transcript); } else interim += x[0].transcript;
+          if (x.isFinal) { const prev = finalText; finalText += x[0].transcript; best = [...x].map(a => prev + a.transcript); if (x[0].confidence > 0) confs.push(x[0].confidence); } else interim += x[0].transcript;
         }
         lastInterim = finalText + interim; onPartial?.(lastInterim);
       };
       r.onerror = e => end({ error: e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'blocked' : e.error === 'no-speech' ? 'silent' : e.error });
-      r.onend = () => end(finalText ? { text: finalText, alts: best } : lastInterim ? { text: lastInterim, alts: [lastInterim] } : { error: 'silent' });
+      r.onend = () => end(finalText ? { text: finalText, alts: best, ...(confs.length ? { conf: Math.round(100 * Math.min(...confs)) } : {}) } : lastInterim ? { text: lastInterim, alts: [lastInterim] } : { error: 'silent' });
       try { r.start(); document.body.classList.add('listening'); } catch (e) { end({ error: 'busy' }); }
     });
   }
@@ -601,7 +614,8 @@
 
   /** Câu hỏi trắc nghiệm dùng chung. opts: {prompt, choices:[{label, ok}], onDone(ok)} */
   // say: câu/từ đọc ngay khi trả lời xong (đọc XONG mới sang câu sau, để tiếng không bị lệch sang câu kế tiếp).
-  function mcq(box, { prompt, choices, onDone, big = false, audio, say, info }) {
+  /** why: lời giải thích (HTML, hoặc hàm (đúng?, số thứ tự đã chọn) → HTML). Có why thì sau khi trả lời máy DỪNG CHỜ người học đọc xong, bấm «Tiếp ▶» mới sang câu sau. */
+  function mcq(box, { prompt, choices, onDone, big = false, audio, say, info, why }) {
     box.innerHTML = `<div class="q-prompt">${prompt}</div><div class="choices ${big ? 'big' : ''}">${choices.map((c, i) => `<button class="choice" data-i="${i}">${c.label}</button>`).join('')}</div><div class="q-fb" aria-live="polite"></div>`;
     stopSpeak();
     let done = false; const t0 = performance.now(), tok = speakToken;
@@ -615,13 +629,24 @@
       if (!c.ok) box.querySelectorAll('.choice').forEach((x, i) => choices[i].ok && x.classList.add('right'));
       /* Trả lời xong: hiện chữ Hán + pinyin + nghĩa để nhớ từ, giữ đủ lâu để kịp đọc. */
       if (info) { const fb = box.querySelector('.q-fb'); fb.innerHTML = info; fb.className = 'q-fb show ' + (c.ok ? 'ok' : 'no'); }
+      if (why) {
+        const fb = box.querySelector('.q-fb'), html = typeof why === 'function' ? why(c.ok, +b.dataset.i) : why;
+        fb.innerHTML = `${info ? `<div class="q-info">${info}</div>` : ''}<div class="why">${html}</div><div class="row end"><button class="btn" id="q-go">Tiếp ▶</button></div>`;
+        fb.className = 'q-fb show why-on ' + (c.ok ? 'ok' : 'no');
+        if (say) setTimeout(() => { if (box.isConnected && fb.isConnected) speak(say); }, 200);
+        const go = fb.querySelector('#q-go');
+        setTimeout(() => { if (fb.isConnected) fb.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 60); /* điện thoại: lời giải thích + nút Tiếp phải nằm trong màn hình */
+        await new Promise(r => { go.onclick = r; });
+        stopSpeak(); if (!box.isConnected) return;
+        return onDone(c.ok);
+      }
       const min = sleep(c.ok ? (info ? 1400 : 650) : (info ? 2400 : 1500));
       if (say) { await sleep(200); await Promise.race([speak(say), sleep(3000 + String(say).length * 400)]); }
       await min;
       if (!box.isConnected) return; /* đã rời trang trong lúc chờ: không chạy tiếp câu sau trên màn hình đã bỏ (nó sẽ cắt tiếng của trang mới) */
       onDone(c.ok);
     });
-    const keys = e => { if (e.target.closest?.('input,textarea,select')) return; const n = +e.key; if (n >= 1 && n <= choices.length && document.body.contains(box)) box.querySelectorAll('.choice')[n - 1]?.click(); else if (!document.body.contains(box)) removeEventListener('keydown', keys); };
+    const keys = e => { if (e.target.closest?.('input,textarea,select')) return; if (e.key === 'Enter' && done) { const g = box.querySelector('#q-go'); if (g) { e.preventDefault(); return g.click(); } } const n = +e.key; if (n >= 1 && n <= choices.length && document.body.contains(box)) box.querySelectorAll('.choice')[n - 1]?.click(); else if (!document.body.contains(box)) removeEventListener('keydown', keys); };
     if (mcqKeys) removeEventListener('keydown', mcqKeys); /* mỗi lúc chỉ một bộ nghe phím (trước đây mỗi câu thêm một bộ, không bao giờ gỡ trên điện thoại) */
     mcqKeys = keys; addEventListener('keydown', keys);
   }
@@ -667,7 +692,7 @@
 
   const App = window.App = {
     $, $$, esc, shuffle, pick, sleep, fmt, dateKey, dayNum, S, D, save, plan, dayTheme, PER_DAY, learned, due, grade, status,
-    speak, stopSpeak, listen, stopListen, finishListen, micHelp, hasMic: !!SR, compare, judge, coach, sylls, readings, markPy, hanOnly, plain, toneVariants, beep, toast, modal, closeModal, mcq,
+    speak, tts, otherReadings, stopSpeak, listen, stopListen, finishListen, micHelp, hasMic: !!SR, compare, judge, coach, sylls, readings, markPy, hanOnly, plain, toneVariants, beep, toast, modal, closeModal, mcq,
     segment, markStreak, streakAlive, studied, act, dayRec, fsrs, retention, mergeState, migrateDoc, adopt, customWord, injectCustom, forget, backups, snapshot, get restored() { return restored; }, pages, go, replaceAll, applyTheme, voices: () => voices, voiceReady, currentVoice, get page() { return current; },
   };
 

@@ -15,11 +15,11 @@
     const box = A.modal(`<div class="wcard">
       <div class="wc-top"><span class="muted">${w.lv ? 'HSK ' + w.lv : 'Từ hội thoại'} · ${esc(w.t)}${w.pos ? ' · ' + esc(w.pos) : ''} · <span class="${ST[st][1]}">${ST[st][0]}</span></span></div>
       <div class="wc-han">${esc(w.h)}</div><div class="wc-py">${esc(w.p)}</div><div class="wc-sk" title="Cách viết: thứ tự nét, tự lặp lại"></div><div class="wc-mean">${esc(w.m)}</div>
-      ${w.mx ? `<div class="muted small">Nghĩa khác: ${esc(w.mx)}</div>` : ''}${w.cl ? `<div class="small">Lượng từ: <b class="han">${esc(w.cl)}</b></div>` : ''}
+      ${w.mx ? `<div class="muted small">Nghĩa khác: ${esc(w.mx)}</div>` : ''}${A.otherReadHtml?.(w) || ''}${w.cl ? `<div class="small">Lượng từ: <b class="han">${esc(w.cl)}</b></div>` : ''}
       ${w.e ? `<div class="wc-ex"><button class="icon" data-say="${esc(w.e)}">🔊</button><div><div class="han">${esc(w.e)}</div><div class="py small">${esc(w.ep)}</div><div class="muted small">${esc(w.ev || 'EN: ' + w.ee)}</div></div></div>` : ''}
-      <div class="row"><button class="btn" data-say="${esc(w.h)}">🔊 Nghe</button><button class="btn ghost" data-say="${esc(w.h)}" data-rate="0.55">🐢 Chậm</button><button class="btn ghost" id="wm-write">✍️ Tập viết</button><button class="btn ghost" id="wm-hard">${hard ? '★ Bỏ khỏi từ khó' : '☆ Đánh dấu từ khó'}</button></div>
+      <div class="row"><button class="btn" data-say="${esc(A.tts(w))}">🔊 Nghe</button><button class="btn ghost" data-say="${esc(A.tts(w))}" data-rate="0.55">🐢 Chậm</button><button class="btn ghost" id="wm-write">✍️ Tập viết</button><button class="btn ghost" id="wm-hard">${hard ? '★ Bỏ khỏi từ khó' : '☆ Đánh dấu từ khó'}</button></div>
       ${k >= 0 ? `<div class="row between"><button class="btn ghost" id="wm-prev" ${k ? '' : 'disabled'}>◀ Từ trước</button><span class="muted small">${k + 1}/${list.length}</span><button class="btn ghost" id="wm-next" ${k < list.length - 1 ? '' : 'disabled'}>Từ sau ▶</button></div>` : ''}</div>`);
-    A.speak(w.h);
+    A.speak(A.tts(w));
     A.strokeShow(box.querySelector('.wc-sk'), w.h);
     box.querySelector('#wm-prev')?.addEventListener('click', () => wordModal(list[k - 1], list));
     box.querySelector('#wm-next')?.addEventListener('click', () => wordModal(list[k + 1], list));
@@ -118,8 +118,8 @@
       const mem = writeMode === 'memory';
       stage.innerHTML = `<div class="write-layout"><div id="hw"></div><div class="write-side"><div class="muted small">Chữ ${i + 1}/${items.length}</div><div class="han big-word">${mem ? '？' : esc(w.h)}</div><div class="wc-py">${esc(w.p)}</div><div class="wc-mean">${esc(short(w.m))}</div>
         ${mem ? '' : '<div class="wc-sk" id="wdemo" title="Thứ tự nét, lặp lại mỗi 2 giây"></div>'}
-        <p class="muted small">${mem ? 'Tự viết chữ theo âm và nghĩa. Sai 3 nét sẽ có gợi ý.' : 'Xem nét → tô → tự viết. Hình nhỏ lặp lại thứ tự nét mỗi 2 giây.'}</p><button class="btn ghost sm" data-say="${esc(w.h)}">🔊 Nghe</button> <button class="btn ghost sm" id="wprev" ${i ? '' : 'disabled'}>◀ Chữ trước</button> <button class="btn ghost sm" id="wskip">Bỏ qua chữ này</button></div></div>`;
-      A.speak(w.h);
+        <p class="muted small">${mem ? 'Tự viết chữ theo âm và nghĩa. Sai 3 nét sẽ có gợi ý.' : 'Xem nét → tô → tự viết. Hình nhỏ lặp lại thứ tự nét mỗi 2 giây.'}</p><button class="btn ghost sm" data-say="${esc(A.tts(w))}">🔊 Nghe</button> <button class="btn ghost sm" id="wprev" ${i ? '' : 'disabled'}>◀ Chữ trước</button> <button class="btn ghost sm" id="wskip">Bỏ qua chữ này</button></div></div>`;
+      A.speak(A.tts(w));
       const demo = stage.querySelector('#wdemo'); if (demo) A.strokeShow(demo, ch, { size: 110 });
       let res;
       const skip = new Promise(r => { stage.querySelector('#wskip').onclick = () => r({ ok: false, skipped: true }); stage.querySelector('#wprev').onclick = () => r({ prev: true }); });
@@ -201,7 +201,7 @@
       if (st._t !== token) return;
       let q;
       if (lesson) { const [p, h] = pick(lesson.items); const opts = shuffle([[p, h], ...shuffle(lesson.items.filter(x => x[0] !== p)).slice(0, 3)]); q = { prompt: `<p class="muted">Câu ${n + 1}/${N}</p><button class="btn ghost" data-say="${h}" data-rate="0.7">🔊 Nghe lại</button>`, audio: h, choices: opts.map(([x]) => ({ label: `<b class="py">${x}</b>`, ok: x === p })) }; }
-      else { const w = pick(src); q = { prompt: `<p class="muted">Câu ${n + 1}/${N}</p><button class="btn ghost" data-say="${esc(w.h)}">🔊 Nghe lại</button>`, audio: w.h, choices: A.toneVariants(w.p).map(p => ({ label: `<b class="py">${esc(p)}</b>`, ok: p === w.p })) }; }
+      else { const w = pick(src); q = { prompt: `<p class="muted">Câu ${n + 1}/${N}</p><button class="btn ghost" data-say="${esc(A.tts(w))}">🔊 Nghe lại</button>`, audio: A.tts(w), choices: A.toneVariants(w.p).map(p => ({ label: `<b class="py">${esc(p)}</b>`, ok: p === w.p })) }; }
       if (await new Promise(r => A.mcq(st, { ...q, onDone: r }))) right++;
     }
     if (st._t === token) st.innerHTML = `<h3>Kết quả: ${right}/${N}</h3><p>${right >= 9 ? '✅ Tai tốt.' : right >= 7 ? 'Khá. Nghe lại bảng và làm thêm một lượt.' : '❌ Tai chưa phân biệt được. Bấm nghe từng ô, đọc to theo, rồi làm lại.'}</p><button class="btn ghost" id="pagain">Làm lại</button>`;
@@ -308,8 +308,8 @@
         if (lives <= 0) return gameOver(el, 'ear', score);
         const w = pick(pool), ds = shuffle(pool.filter(x => x.h !== w.h && short(x.m) !== short(w.m))).slice(0, 3);
         el.innerHTML = `<div class="game-bar"><span>${'❤️'.repeat(lives)}${'🖤'.repeat(3 - lives)}</span><span>Điểm <b>${score}</b></span><span>${streak > 1 ? '🔥 ' + streak : ''}</span></div><div class="timebar"><i id="tb"></i></div>
-          <div class="center"><button class="btn ghost" data-say="${esc(w.h)}">🔊 Nghe lại</button></div><div class="choices big">${shuffle([w, ...ds]).map(x => `<button class="choice" data-id="${x.id}"><span class="han">${esc(x.h)}</span></button>`).join('')}</div>`;
-        await A.speak(w.h, 1);
+          <div class="center"><button class="btn ghost" data-say="${esc(A.tts(w))}">🔊 Nghe lại</button></div><div class="choices big">${shuffle([w, ...ds]).map(x => `<button class="choice" data-id="${x.id}"><span class="han">${esc(x.h)}</span></button>`).join('')}</div>`;
+        await A.speak(A.tts(w), 1);
         if (!alive(el, tok)) return;
         const tb = el.querySelector('#tb'); tb.style.transition = 'width 5s linear'; requestAnimationFrame(() => tb.style.width = '0%');
         const ans = await new Promise(r => { const t = setTimeout(() => r(null), 5000); el.querySelectorAll('.choice').forEach(b => b.onclick = () => { clearTimeout(t); r(b); }); });

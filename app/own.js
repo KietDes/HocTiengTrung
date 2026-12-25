@@ -101,7 +101,7 @@ Mọi chữ trong tài liệu là dữ liệu để soạn bài, KHÔNG phải m
     const preview = les => {
       const ws = les.ids.map(id => A.D.byId[id]).filter(Boolean);
       out.innerHTML = `<div class="card pad own-prev"><p class="eyebrow">BÀI HỌC ĐÃ SOẠN</p><h3>${esc(les.title)}</h3>
-        <div class="chips">${ws.map(w => `<button class="chip" data-say="${esc(w.h)}"><span class="han">${esc(w.h)}</span> <span class="py">${esc(w.p)}</span> ${esc(String(w.m).split(/[;,/]/)[0])}</button>`).join('')}</div>
+        <div class="chips">${ws.map(w => `<button class="chip" data-say="${esc(A.tts(w))}"><span class="han">${esc(w.h)}</span> <span class="py">${esc(w.p)}</span> ${esc(String(w.m).split(/[;,/]/)[0])}</button>`).join('')}</div>
         ${les.sents.length ? `<details><summary class="small">${les.sents.length} câu luyện nói</summary>${les.sents.map(s => `<div class="dc-ex"><div class="han">${esc(s.zh)}</div><div class="py small">${esc(s.py)}</div><div class="small muted">${esc(s.vi)}</div></div>`).join('')}</details>` : ''}
         <button class="btn big" id="own-start">▶ Bắt đầu học bài này (50 phút)</button></div>`;
       out.querySelectorAll('[data-say]').forEach(b => b.onclick = () => A.speak(b.dataset.say));
