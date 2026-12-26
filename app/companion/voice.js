@@ -96,7 +96,7 @@
       try { r = await fetch(A.aiBase(sc.provider) + '/audio/transcriptions', { method: 'POST', signal: ctl.signal, headers: { Authorization: 'Bearer ' + await A.aiBearer(sc) }, body: fd }); }
       finally { clearTimeout(kill); }
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) return { error: 'whisper', msg: d.error?.message || 'HTTP ' + r.status, status: r.status };
+      if (!r.ok) return { error: 'whisper', msg: d.error?.message || 'HTTP ' + r.status, status: r.status, audio: blob };
       const segs = d.segments || [];
       const noSpeech = segs.length ? Math.min(...segs.map(s => s.no_speech_prob ?? 0)) : 0;
       let text = String(d.text || '').trim();
@@ -104,7 +104,7 @@
       if (lang === 'zh') text = A.toSimp ? A.toSimp(text) : text;
       const lp = segs.length ? segs.reduce((a, s) => a + (s.avg_logprob ?? -0.5), 0) / segs.length : -0.4;
       return { text, conf: Math.round(100 * Math.exp(lp)), ms: Math.round(firstVoice - t0), audio: blob }; /* audio: bản ghi giọng người học, để nghe lại cạnh giọng mẫu */
-    } catch (e) { return { error: 'network', msg: e.name === 'AbortError' ? 'Whisper trả lời quá lâu' : e.message }; }
+    } catch (e) { return { error: 'network', msg: e.name === 'AbortError' ? 'Whisper trả lời quá lâu' : e.message, audio: blob }; } /* audio: máy chấm lỗi thì bản ghi vẫn còn để nghe lại và tự chấm */
   }
 
   /** Nghe một câu. opt: {lang:'zh'|'vi', onPartial, onLevel}. */

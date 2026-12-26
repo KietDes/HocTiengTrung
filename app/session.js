@@ -647,6 +647,7 @@
      Trước đây ghi xong máy TỰ phát lại: iPhone chặn âm thanh không do ngón tay bấm nên chỉ nghe thấy giọng mẫu, không nghe được giọng mình.
      Nay ghi xong hiện 3 nút: ▶ Giọng tôi · 🔊 Giọng mẫu · 🔁 Tôi rồi mẫu. Mỗi lần nghe là một lần chạm (iPhone cho phép), nghe lại bao nhiêu lần cũng được.
      Trước khi phát thì trả micro cho máy: iPhone đang giữ micro sẽ phát âm thanh rất nhỏ. */
+  const canRecord = !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
   let takeUrl = '', takeAudio = null;
   const stopTake = () => { try { takeAudio?.pause(); } catch { } };
   function takeRow(host, blob, s, rate) {
@@ -672,39 +673,57 @@
     return { both };
   }
   /** Ghi âm giọng mình (chạm để dừng, tối đa 15 giây) rồi hiện hàng nút nghe lại. */
-  async function recordCompare(s, btn, host, rate) {
-    const label = btn.dataset.label ||= btn.textContent;
+  const IOSDEV = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const ANDROID = /Android/i.test(navigator.userAgent);
+  const recType = () => (IOSDEV ? ['audio/mp4', 'audio/aac', 'audio/webm'] : ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4']).find(t => MediaRecorder.isTypeSupported?.(t)) || '';
+  /** Ghi MỘT lần bằng nút `btn`: chạm lần nữa để dừng, tự dừng sau tối đa 15 giây. Trả về Blob, hoặc null nếu đã rời câu. Micro lỗi thì ném lỗi. */
+  async function recordOnce(s, btn) {
+    A.stopSpeak(); A.stopListen(); stopTake(); try { A.voice?.releaseMic?.(); } catch { }
+    const st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     try {
-      A.stopSpeak(); A.stopListen(); stopTake(); try { A.voice?.releaseMic?.(); } catch { }
-      const st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-      const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-      const type = (ios ? ['audio/mp4', 'audio/aac', 'audio/webm'] : ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4']).find(t => MediaRecorder.isTypeSupported?.(t)) || '';
-      const mr = new MediaRecorder(st, type ? { mimeType: type } : {}), chunks = [];
+      const type = recType(), mr = new MediaRecorder(st, type ? { mimeType: type } : {}), chunks = [];
       mr.ondataavailable = e => e.data.size && chunks.push(e.data);
       const stopped = new Promise(r => mr.onstop = r);
       mr.start(); btn.textContent = '⏹ Đang ghi… nói xong chạm để dừng'; btn.classList.add('rec');
       const t = setTimeout(() => mr.state === 'recording' && mr.stop(), Math.min(15000, 4000 + [...s.zh].length * 800));
       const gone = setInterval(() => { if (!btn.isConnected && mr.state === 'recording') mr.stop(); }, 300); /* đã sang câu khác / thoát: dừng ghi ngay */
       btn.onclick = () => mr.state === 'recording' && mr.stop();
-      await stopped; clearTimeout(t); clearInterval(gone); st.getTracks().forEach(x => x.stop()); btn.classList.remove('rec');
-      if (!btn.isConnected) return; /* không phát lại đè lên câu mới */
-      const blob = new Blob(chunks, { type: mr.mimeType || type || 'audio/webm' });
+      await stopped; clearTimeout(t); clearInterval(gone);
+      return btn.isConnected ? new Blob(chunks, { type: mr.mimeType || type || 'audio/webm' }) : null;
+    } finally { st.getTracks().forEach(x => x.stop()); btn.classList.remove('rec'); }
+  }
+  /** Máy tính: trong lúc trình duyệt nghe để chấm thì ghi song song một bản, để lần nói nào cũng nghe lại được (điện thoại không cho hai nơi cùng dùng micro → không làm). Trả về hàm dừng → Blob. */
+  async function sideRec() {
+    if (!canRecord || IOSDEV || ANDROID) return null;
+    try {
+      const st = await navigator.mediaDevices.getUserMedia({ audio: true }), type = recType(), mr = new MediaRecorder(st, type ? { mimeType: type } : {}), chunks = [];
+      mr.ondataavailable = e => e.data.size && chunks.push(e.data); mr.start();
+      return async () => { try { if (mr.state === 'recording') { const p = new Promise(r => mr.onstop = r); mr.stop(); await p; } } catch { } st.getTracks().forEach(x => x.stop()); return new Blob(chunks, { type: mr.mimeType || type || 'audio/webm' }); };
+    } catch { return null; }
+  }
+  async function recordCompare(s, btn, host, rate) {
+    const label = btn.dataset.label ||= btn.textContent;
+    try {
+      const blob = await recordOnce(s, btn);
+      if (!blob) return; /* không phát lại đè lên câu mới */
       const row = takeRow(host, blob, s, rate);
       if (!row) A.toast('Chưa thu được tiếng. Để máy gần miệng hơn rồi ghi lại.', 3000);
       else { A.act(1); await sleep(350); if (!await row.both()) A.toast('Đã ghi xong. Chạm ▶ Giọng tôi để nghe lại.', 3000); } /* thử phát luôn; máy chặn thì người học chạm nút */
     } catch { A.toast('Không ghi âm được (micro bị chặn hoặc không có). Kiểm tra quyền micro của trình duyệt.', 3500); }
     btn.classList.remove('rec'); btn.textContent = label; btn.onclick = () => recordCompare(s, btn, host, rate);
   }
-  const canRecord = !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
 
   /** Một câu luyện nói: nghe → nói → máy chấm từng chữ theo ÂM và THANH ĐIỆU (A.judge), sai thì chỉ ngay bằng tiếng Việt (A.coach). Trả về điểm cao nhất (0–100).
       opt.strict: phải đạt 90 mới qua (Shadowing). opt.manual: không tự phát mẫu, không tự bật micro, không tự sang câu: người học bấm khi sẵn sàng. opt.rate(): tốc độ đọc mẫu. */
   function speakItem(c, s, box = c.el, opt = {}) {
     return new Promise(res => {
       const NEED = opt.strict ? 90 : 80;
-      let best = 0, first = null, tries = 0, finished = false;
+      let best = 0, first = null, tries = 0, finished = false, busy = false, epoch = 0;
       const slow = () => S.talk.slow ? 0.6 : opt.rate?.() || S.rate;
-      const selfOnly = () => !A.hasMic || A.micBlocked || (A.iosSR && !A.voice?.whisperReady?.());
+      /* iPhone / iPad chưa có khóa nhận giọng (Whisper): bộ nhận giọng của trình duyệt ở đó hỏng (lần thứ hai trở đi treo), nên KHÔNG thử nữa.
+         Đi thẳng đường luôn chạy được trên mọi máy: ghi âm → nghe lại giọng mình cạnh giọng mẫu → tự chấm. */
+      const whisper = () => !!A.voice?.whisperReady?.();
+      const selfOnly = () => A.micBlocked || (IOSDEV ? !whisper() : !A.hasMic && !whisper());
       box.innerHTML = `<div class="speak-card"><div class="sp-han han" id="sp-han">${esc(s.zh)}</div><div class="py">${esc(s.py)}</div><div class="muted">${esc(s.vi)}</div>
         <div class="row center"><button class="btn ghost" id="sp-listen">🔊 Nghe mẫu</button><button class="btn mic" id="sp-mic">🎤 Bấm và đọc to</button>${canRecord ? '<button class="btn ghost" id="sp-rec" title="Ghi âm giọng bạn, phát lại cạnh giọng mẫu">🎙 Ghi âm & so sánh</button>' : ''}</div>
         <div class="row center small"><label class="switch"><input type="checkbox" id="sp-auto" ${S.talk.auto ? 'checked' : ''}> Tự động bật micro sau khi nghe</label><label class="switch"><input type="checkbox" id="sp-slow" ${S.talk.slow ? 'checked' : ''}> Đọc chậm</label></div>
@@ -723,15 +742,23 @@
       box.querySelector('#sp-listen').onclick = model;
       const mic = async () => {
         if (document.body.classList.contains('listening')) return A.finishListen(); /* đang nghe: chạm lần nữa = nói xong */
-        if (selfOnly()) { fb.innerHTML = `<p class="bad">${A.micHelp(A.micBlocked ? 'blocked' : A.iosSR ? 'ios' : 'unsupported')}</p><p class="small">Tạm thời tự chấm: nghe mẫu, đọc to 3 lần rồi bấm.</p><div class="row center"><button class="btn" id="self-ok">Tôi đã đọc rõ ✓</button><button class="btn ghost" id="self-no">Chưa đọc được ✗</button></div>`; fb.querySelector('#self-ok').onclick = () => { best = 70; A.act(1); done(); }; fb.querySelector('#self-no').onclick = () => { best = 40; A.act(1); done(); }; if (rb) fb.insertAdjacentHTML('beforeend', '<p class="small muted">Mẹo: bấm 🎙 Ghi âm & so sánh, nghe giọng mình cạnh giọng mẫu rồi mới tự chấm.</p>'); return; }
-        A.stopSpeak(); stopTake();
-        box.querySelector('#sp-mic').textContent = '👂 Đang nghe… nói xong chạm để chấm'; heard.textContent = '';
-        const r = await A.listen(t => heard.textContent = t);
-        if (c.dead || finished) return;
-        box.querySelector('#sp-mic').textContent = '🎤 Đọc lại';
+        if (busy) return; /* đang ghi / đang gửi đi chấm: chạm thêm không mở lượt thứ hai chồng lên */
+        if (selfOnly()) return selfMode();
+        A.stopSpeak(); stopTake(); busy = true;
+        const mb = box.querySelector('#sp-mic'), my = epoch;
+        mb.textContent = '👂 Đang nghe… nói xong chạm để chấm'; heard.textContent = '';
+        let r, side = null;
+        try { side = sideRec(); r = await A.listen(t => heard.textContent = t); const stop = await side; if (stop) { const b = await stop(); if (!r.audio) r.audio = b; } }
+        catch (e) { r = { error: 'network', msg: e.message }; }
+        finally { busy = false; }
+        if (c.dead || finished || my !== epoch) return;
+        mb.textContent = '🎤 Đọc lại';
         if (r.error === 'blocked') { A.micBlocked = true; return mic(); }
-        if (r.error === 'ios') { A.iosSR = true; return mic(); }
+        if (r.error === 'ios' || r.error === 'unsupported') return selfMode(r.audio);
+        /* Máy chấm đang lỗi (hết lượt, mạng yếu, khóa sai): không để người học kẹt. Bản ghi vẫn còn → nghe lại và tự chấm lần này. */
+        if (r.error === 'whisper' || r.error === 'network') return selfMode(r.audio, `<p class="warn small">Máy chấm đang không trả lời (${esc(String(r.msg || r.error).slice(0, 70))}). Lần này bạn tự chấm; lần sau bấm 🎤 máy sẽ thử chấm lại.</p>`, true);
         if (r.error) { fb.innerHTML = `<p class="bad">${A.micHelp(r.error)}</p>`; return; }
+        const undo = { first, best, tries }; /* để «xóa lần này, đọc lại» trả điểm về như trước lần nói này */
         tries++;
         /* Chấm theo câu máy nghe ra ĐẦU TIÊN (không chọn phương án đẹp nhất trong các phương án dự phòng: cách đó nâng điểm ảo).
            Máy phải đoán mới ra chữ (độ rõ thấp) thì trừ điểm: đúng chữ nhưng tiếng chưa rõ chưa phải là 100. */
@@ -745,22 +772,55 @@
         if (dim) tip.lines.unshift(`Máy phải đoán mới ra chữ (độ rõ ${clear}%): tiếng còn dính, chưa tròn âm nên bị trừ ${j.score - sc} điểm. Đọc chậm lại, mở miệng rõ từng chữ.`);
         const list = tip.lines.length ? `<ul class="coach">${tip.lines.map(l => `<li>${l}</li>`).join('')}</ul>` : '';
         const honest = '<p class="small muted">Máy chấm theo chữ nó nghe ra, chưa đo hết được thanh điệu. Nghe lại giọng mình cạnh giọng mẫu (🎙 / ▶ Giọng tôi) để tự so cho chắc.</p>';
+        /* Đọc xong tự thấy chưa ưng (ho, vấp, bị ồn): xóa hẳn lần này, không tính điểm, đọc lại ngay. */
+        const redoBtn = () => {
+          fb.insertAdjacentHTML('beforeend', '<div class="row center"><button class="btn ghost sm" id="sp-redo">🗑 Chưa ưng: xóa lần này, đọc lại</button></div>');
+          fb.querySelector('#sp-redo').onclick = () => { epoch++; ({ first, best, tries } = undo); A.stopSpeak(); stopTake(); take.innerHTML = ''; fb.innerHTML = ''; heard.textContent = ''; box.querySelector('#sp-han').textContent = s.zh; box.querySelector('#sp-next').className = 'link'; mic(); };
+        };
+        const ep = epoch;
         if (ok) {
           fb.innerHTML = `<b class="good">✅ ${sc}/100. ${sc === 100 ? 'Máy nghe ra đủ từng chữ!' : 'Đạt!'}</b>${tries > 1 ? ` <span class="small muted">Lần đầu ${first}: điểm câu này là ${Math.round((first + best) / 2)}.</span>` : ''}${list}${honest}`;
+          redoBtn();
           if (opt.manual) { box.querySelector('#sp-next').className = 'btn pulse'; return; } /* Shadowing: người học tự bấm sang câu, kịp nghe lại giọng mình */
-          await sleep(list ? 2600 : 1200); return done();
+          await sleep(list ? 2600 : 1200); if (ep !== epoch) return; return done();
         }
         fb.innerHTML = `<b class="bad">❌ ${sc}/100: chưa đạt (cần ${NEED}).</b>${list}<p class="small muted">${tries < 3 ? 'Bấm 🔊 Nghe mẫu, rồi 🎤 đọc lại chậm và rõ từng chữ.' : 'Đã 3 lần. Câu này được lưu lại để hôm sau luyện tiếp. Bấm Câu tiếp ▶ hoặc thử thêm.'}</p>`;
+        redoBtn();
         if (opt.manual) { /* người học tự quyết: đọc lời chỉ, nghe lại, đọc lại; đủ 3 lần thì nút Câu tiếp nổi lên */
           if (tip.say) A.speak(tip.say, 1, 'vi');
           if (tries >= 3) box.querySelector('#sp-next').className = 'btn';
           return;
         }
-        if (tries >= 3) { await sleep(3500); done(); }
-        else if (S.talk.auto) { await sleep(1800); if (!finished && !c.dead) model(); }
+        if (tries >= 3) { await sleep(3500); if (ep === epoch) done(); }
+        else if (S.talk.auto) { await sleep(1800); if (!finished && !c.dead && ep === epoch) model(); }
+      };
+      /* Tự chấm có bản ghi: ghi âm → nghe giọng mình cạnh giọng mẫu → chọn mức. Dùng khi máy không chấm được (iPhone/iPad chưa có khóa nhận giọng, máy chấm lỗi).
+         blob có sẵn (máy chấm lỗi sau khi đã ghi) thì dùng luôn, không bắt đọc lại. once: chỉ lần này, lần sau vẫn thử máy chấm. */
+      const selfMode = async (blob, note = '', once) => {
+        const mb = box.querySelector('#sp-mic'), my = epoch;
+        if (!canRecord || A.micBlocked) {
+          fb.innerHTML = `<p class="bad">${A.micHelp(A.micBlocked ? 'blocked' : 'unsupported')}</p><p class="small">Tạm thời tự chấm: nghe mẫu, đọc to 3 lần rồi bấm.</p><div class="row center"><button class="btn" id="self-ok">Tôi đã đọc rõ ✓</button><button class="btn ghost" id="self-no">Chưa đọc được ✗</button></div>`;
+          fb.querySelector('#self-ok').onclick = () => { best = 70; A.act(1); done(); }; fb.querySelector('#self-no').onclick = () => { best = 40; A.act(1); done(); }; return;
+        }
+        if (!blob) {
+          busy = true; fb.innerHTML = ''; take.innerHTML = '';
+          try { blob = await recordOnce(s, mb); } catch { busy = false; A.micBlocked = true; return selfMode(); }
+          busy = false; if (mb.isConnected) { mb.textContent = '🎤 Đọc lại'; mb.onclick = mic; }
+          if (!blob || c.dead || finished || my !== epoch) return;
+        }
+        const row = takeRow(take, blob, s, slow);
+        if (!row) { fb.innerHTML = '<p class="bad">Chưa thu được tiếng. Để máy gần miệng hơn rồi bấm 🎤 đọc lại.</p>'; return; }
+        fb.innerHTML = `${note}<p><b>Nghe lại giọng mình cạnh giọng mẫu, rồi tự chấm thật lòng:</b></p>
+          <div class="row center self-grade"><button class="btn" data-g="85">✓ Giống mẫu</button><button class="btn ghost" data-g="65">≈ Gần giống</button><button class="btn ghost" data-g="40">✗ Chưa được</button></div>
+          <div class="row center"><button class="btn ghost sm" id="sp-redo">🗑 Chưa ưng: xóa bản này, đọc lại</button></div>
+          ${once || whisper() ? '' : '<p class="small muted">Máy này chưa bật khóa nhận giọng nên chưa tự chấm được. Muốn máy chấm từng chữ: 🤖 Trợ lý AI → Bật AI (khóa Groq miễn phí).</p>'}`;
+        fb.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { const g = +b.dataset.g; if (first == null) first = g; best = Math.max(best, g); A.act(1); done(); });
+        fb.querySelector('#sp-redo').onclick = () => { epoch++; stopTake(); A.stopSpeak(); take.innerHTML = ''; fb.innerHTML = ''; once ? mic() : selfMode(); };
+        fb.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+        A.act(1); await sleep(350); if (my === epoch && !finished && !c.dead) row.both(); /* thử phát luôn; máy chặn thì người học chạm ▶ Giọng tôi */
       };
       box.querySelector('#sp-mic').onclick = mic;
-      if (selfOnly()) mic();
+      if (selfOnly()) { if (rb) rb.hidden = true; if (!canRecord || A.micBlocked) mic(); } /* tự chấm: nút 🎤 đã là ghi âm & so sánh, không cần nút thứ hai; không tự bật ghi khi người học chưa bấm */
       if (!opt.manual) model();
     });
   }

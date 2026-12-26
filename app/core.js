@@ -139,7 +139,7 @@
     /* Mạng chập chờn lúc mở app: thử lại 3 lần trước khi báo lỗi. */
     const getJSON = async (url, name) => { for (let i = 0; ; i++) { try { const r = await fetch(url); if (!r.ok) throw Error(name + ' ' + r.status); return await r.json(); } catch (e) { if (i >= 2) throw e; await new Promise(r => setTimeout(r, 700 * (i + 1))); } } };
     const [w, g] = await Promise.all([
-      getJSON('../data/vocab.json?v=23', 'vocab'),
+      getJSON('../data/vocab.json?v=24', 'vocab'),
       getJSON('../data/grammar.json?v=38', 'grammar').catch(() => []),
     ]);
     D.words = w; D.grammar = g;
