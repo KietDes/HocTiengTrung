@@ -13,7 +13,9 @@
 
    An toàn:
    - Token chỉ nằm trong localStorage 'tlt.sync' của máy này: không nằm trong S, không vào tệp xuất, không bao giờ được đẩy lên GitHub.
-   - Không bao giờ đẩy: khóa AI, link mail, giọng đọc của máy, buổi đang học dở (LOCAL).
+   - Không bao giờ đẩy: link mail, giọng đọc của máy, buổi đang học dở (LOCAL).
+   - Khóa AI ĐI THEO kho riêng (người học quyết ngày 2026-12-26): nhập ở một máy, mọi máy đã kết nối tự có máy chấm giọng và AI đọc ảnh.
+     Chỉ gửi phần gọn (loại khóa, khóa, model đã chọn, thời điểm đổi); xem slimAi / pickAi. Tệp xuất tiến độ vẫn KHÔNG chứa khóa.
    - Từ chối kết nối kho CÔNG KHAI (dữ liệu học và ghi chú sẽ lộ). */
 (() => {
   'use strict';
@@ -25,15 +27,41 @@
   const SITE = /\.github\.io$/.test(location.hostname) && location.pathname.split('/')[1] || 'HocTiengTrung';
   const DEF_REPO = `${OWNER}/${SITE}-data`;
   /* Chỉ ở máy này, không bao giờ lên GitHub. */
-  const LOCAL = ['ai', 'voice', 'fbPos', 'active', 'mailHook', 'fbChecked', 'bubbleTab'];
+  const LOCAL = ['voice', 'fbPos', 'active', 'mailHook', 'fbChecked', 'bubbleTab'];
   /* Gộp theo từng bản ghi trong A.mergeState. Mọi khóa còn lại gộp ba chiều (xem merge). */
   const RECORDS = ['words', 'gram', 'history', 'daily', 'days', 'best', 'grammar', 'hard', 'feedback', 'custom', 'talkReview', 'streak', 'notebook', 'copies', 'ownLessons', 'gone'];
-  const SKIP = new Set([...LOCAL, ...RECORDS, 'at', 'v', 'epoch']);
+  const SKIP = new Set([...LOCAL, ...RECORDS, 'ai', 'at', 'v', 'epoch']);
   const on = () => !!(cfg.token && cfg.repo);
   let busy = false, queued = null, dirty = false, pushTimer = 0, state = 'off', lastMsg = '', failN = 0, retryAt = 0, leaving = false, replacing = false;
   const GAP = 5 * 6e4; /* khi đang học liên tục: tối đa một lần đẩy mỗi 5 phút (việc quan trọng thì đẩy ngay, xem flush) */
 
-  const strip = d => { const o = {}; for (const k of Object.keys(d).sort()) if (!LOCAL.includes(k)) o[k] = d[k]; return o; };
+  /* ---------- Khóa AI dùng chung ----------
+     Gửi lên: chỉ {provider, key, pick, mt, backup:{provider,key}}. Danh sách model không gửi (mỗi máy tự hỏi lại, tránh hai máy đẩy qua đẩy lại).
+     'cloud' (AI qua máy chủ Supabase, theo lần đăng nhập của từng máy) không gửi. mt = lúc người học thêm / gỡ / đổi khóa.
+     Gộp: bên nào đổi sau (mt lớn hơn) thì thắng, kể cả khi đó là GỠ khóa. Bằng nhau: bên có khóa thắng; cả hai có khóa khác nhau thì lấy bản trên GitHub (để hai máy không giằng co). */
+  const okAi = c => c && typeof c === 'object' && typeof c.provider === 'string' && c.provider !== 'cloud' && (c.provider in (A.PROVIDERS || { groq: 1, anthropic: 1, gemini: 1, openai: 1, openrouter: 1 })) && typeof (c.key ?? '') === 'string' && (c.key || '').length < 400;
+  function slimAi(ai) {
+    if (!okAi(ai)) return undefined;
+    const o = { provider: ai.provider, key: ai.key || '', mt: +ai.mt || 0 };
+    if (ai.pick) o.pick = String(ai.pick);
+    if (okAi(ai.backup) && ai.backup.key) o.backup = { provider: ai.backup.provider, key: ai.backup.key };
+    return o.key || o.backup || o.mt ? o : undefined;
+  }
+  const aiKeyed = a => !!(a && (a.key || a.backup?.key));
+  function pickAi(l, r0) {
+    l = l && typeof l === 'object' ? l : { provider: 'groq', key: '', model: '' };
+    const r = slimAi(r0);
+    if (!r || l.provider === 'cloud') return l;
+    if (cs(slimAi(l) ?? null) === cs(r)) return l;
+    const lt = +l.mt || 0;
+    if (!(r.mt > lt || r.mt === lt && aiKeyed(r))) return l;
+    const old = [l, l.backup].filter(Boolean);
+    const mk = c => { const o = old.find(x => x.provider === c.provider && x.key === c.key); return { provider: c.provider, key: c.key || '', models: o?.models || [], model: o?.models?.[0] || '' }; };
+    const n = { ...mk(r), mt: r.mt }; if (r.pick) n.pick = r.pick;
+    if (r.backup) n.backup = { ...mk(r.backup), pick: r.pick || '' };
+    return n;
+  }
+  const strip = d => { const o = {}; for (const k of Object.keys(d).sort()) if (!LOCAL.includes(k) && k !== 'ai') o[k] = d[k]; const ai = slimAi(d.ai); if (ai) o.ai = ai; return o; };
   const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return h.toString(36) + ':' + s.length; };
   /* Dấu vân tay nội dung: không tính thời điểm ghi, không phụ thuộc thứ tự khóa hay thứ tự phần tử (hai máy gộp ra cùng nội dung thì cùng dấu,
      nhờ vậy không có chuyện hai máy cứ đẩy qua đẩy lại một nội dung giống nhau). */
@@ -141,7 +169,7 @@
   /** Gộp bản trên GitHub vào bản của máy này. Trả về bản đã gộp (chưa áp dụng). */
   function merge(remote) {
     const local = JSON.parse(JSON.stringify(S)), base = getBase();
-    if ((remote.epoch || 0) > (local.epoch || 0)) { const m = { ...remote }; for (const k of LOCAL) { if (k in S) m[k] = S[k]; else delete m[k]; } return m; } /* máy khác vừa khôi phục / nhập: nhận nguyên bản đó */
+    if ((remote.epoch || 0) > (local.epoch || 0)) { const m = { ...remote }; for (const k of LOCAL) { if (k in S) m[k] = S[k]; else delete m[k]; } m.ai = pickAi(S.ai, remote.ai); return m; } /* máy khác vừa khôi phục / nhập: nhận nguyên bản đó */
     const m = A.mergeState(local, remote), firstRich = !base && rich(local) >= rich(remote);
     for (const k of new Set([...Object.keys(local), ...Object.keys(remote)])) {
       if (SKIP.has(k)) continue;
@@ -157,6 +185,7 @@
     }
     m.epoch = Math.max(local.epoch || 0, remote.epoch || 0) || undefined; if (!m.epoch) delete m.epoch;
     for (const k of LOCAL) { if (k in S) m[k] = S[k]; else delete m[k]; }
+    m.ai = pickAi(S.ai, remote.ai);
     return m;
   }
 
@@ -200,8 +229,9 @@
     if (!remote || typeof remote !== 'object' || Array.isArray(remote)) throw Error('Tệp state.json trên GitHub không đúng định dạng.');
     if ((remote.v || 2) > (S.v || 3)) { const e = Error('máy này đang chạy bản app cũ hơn máy kia. Tải lại trang (kéo xuống để làm mới) rồi thử lại.'); e.old = true; throw e; }
     A.migrateDoc(remote);
-    const before = sig(S), m = merge(remote);
+    const before = sig(S), aiWas = cs(slimAi(S.ai) ?? null), m = merge(remote);
     A.adopt(m); save();
+    if (cs(slimAi(S.ai) ?? null) !== aiWas) { A.aiRefresh?.(); if (aiKeyed(S.ai)) setTimeout(() => A.toast('🤖 Máy này đã nhận khóa AI từ máy khác: máy chấm giọng và AI đã sẵn sàng.', 5000), 2800); /* sau câu "đã nhận dữ liệu mới" */ }
     setBase(m); cfg.sha = h.sha; cfg.pushed = sig(remote); saveCfg();
     return { sha: h.sha, changed: sig(S) !== before };
   }
@@ -293,6 +323,8 @@
           <div class="small muted">Không phải tạo gì thêm: gửi link kết nối sang máy kia rồi <b>mở link</b> là máy đó dùng chung dữ liệu. Riêng app đã thêm vào màn hình chính của iPhone/iPad: mở app → <b>Bật đồng bộ</b> → dán link vào ô.</div>
           <div class="row"><button class="btn" id="gs-copy">📋 Sao chép link kết nối</button>${navigator.share ? '<button class="btn ghost" id="gs-share">📤 Gửi sang máy khác</button>' : ''}</div>
           <div class="small muted">🔒 Link này là chìa khóa vào dữ liệu học của bạn: chỉ gửi cho chính mình (Zalo "Cloud của tôi", AirDrop, ghi chú).</div></div>
+        <div class="gs-add"><b>🤖 Khóa AI dùng chung</b> · ${aiKeyed(S.ai) ? '<span class="good">máy này đã có</span>' : '<span class="bad">chưa máy nào nhập</span>'}
+          <div class="small muted">Nhập khóa AI ở <b>một</b> máy (🤖 Trợ lý AI → Bật AI), các máy khác tự có sau lần đồng bộ tới. Khóa nằm trong kho riêng tư này cùng dữ liệu học.</div></div>
         <div class="gs-add"><b>📧 Nhắc học qua mail</b> · <span id="gs-mail-st" class="muted">đang kiểm tra…</span>
           <div class="small muted">12:00 và 21:00, nếu hôm đó chưa học xong bài nào thì GitHub gửi mail nhắc tới địa chỉ mail của tài khoản GitHub. Không cần mở máy nào.</div>
           <div class="row"><button class="btn ghost sm" id="gs-mail" disabled>…</button></div><div class="small" id="gs-mail-msg"></div></div>
@@ -304,7 +336,7 @@
         <li><b>Tạo kho riêng tư</b><br><a class="btn ghost sm" target="_blank" rel="noopener" href="${newRepo}">1️⃣ Mở GitHub: tạo kho ${esc(DEF_REPO.split('/')[1])}</a><br><span class="small muted">Trang mở ra đã chọn sẵn <b>Private</b>. Chỉ cần bấm nút xanh <b>Create repository</b>.</span></li>
         <li><b>Tạo mã truy cập (token) chỉ cho kho đó</b><br><a class="btn ghost sm" target="_blank" rel="noopener" href="${newTok}">2️⃣ Mở trang tạo token</a><br><span class="small muted">Ở mục <b>Repository access</b> chọn <b>Only select repositories</b> → chọn kho vừa tạo. Ở <b>Permissions → Repository permissions</b>: <b>Contents</b> và <b>Workflows</b> đều chọn <b>Read and write</b> (Workflows để GitHub gửi mail nhắc học). Bấm <b>Generate token</b> rồi <b>sao chép</b> dòng bắt đầu bằng <code>github_pat_</code>.</span></li>
         <li><b>Dán token vào ô phía trên</b> rồi bấm Kết nối. Các máy sau không làm lại 3 bước này: chỉ cần link kết nối.<label class="field">Kho dữ liệu<input class="input" id="gs-repo" value="${esc(cfg.repo || DEF_REPO)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label></li></ol></details>
-        <p class="small muted">🔒 Token chỉ nằm trong máy này: không vào tệp xuất tiến độ, không được đẩy lên GitHub. Đừng gửi token hay link kết nối cho ai, kể cả dán vào khung chat với AI. Khóa AI (Claude, Groq) cũng không bao giờ được đồng bộ.</p>`}`);
+        <p class="small muted">🔒 Token chỉ nằm trong máy này: không vào tệp xuất tiến độ, không được đẩy lên GitHub. Đừng gửi token hay link kết nối cho ai, kể cả dán vào khung chat với AI. Khóa AI (Claude, Groq) đi theo kho riêng tư này để máy nào của bạn cũng dùng được.</p>`}`);
     if (on()) {
       const copy = box.querySelector('#gs-copy');
       copy.onclick = async () => { try { await navigator.clipboard.writeText(linkOf()); copy.textContent = '✅ Đã sao chép. Dán sang máy kia'; } catch { prompt('Sao chép link này rồi mở ở máy kia:', linkOf()); } };
@@ -352,7 +384,7 @@
     touch, flush, now: () => { retryAt = 0; return sync({ force: true }); }, open, homeCard, connect, disconnect, mail, get link() { return on() ? linkOf() : ''; }, _wf: wfText,
     /** Khôi phục / nhập / xóa toàn bộ (A.replaceAll). Có dữ liệu → bản này thay bản trên GitHub ở lần đồng bộ tới. Xóa trắng → ngắt đồng bộ ở máy này, GitHub giữ nguyên. */
     onReplace(d) { if (!on()) return; if (d && d.words) { d.epoch = Date.now(); cfg.replace = 1; saveCfg(); } else disconnect(); },
-    _merge: merge, _strip: strip, /* cho việc kiểm thử */
+    _merge: merge, _strip: strip, _pickAi: pickAi, _slimAi: slimAi, /* cho việc kiểm thử */
   };
 
   document.addEventListener('DOMContentLoaded', () => {

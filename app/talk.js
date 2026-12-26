@@ -189,6 +189,8 @@ QVI: <nghĩa>`;
      cần cho iPhone). Chỉ có một khóa thì khóa đó là chính. */
   const NAMES = { anthropic: 'Claude', groq: 'Groq', gemini: 'Gemini', openrouter: 'OpenRouter', openai: 'ChatGPT', cloud: 'máy chủ riêng' };
   const claudeName = id => CLAUDE.find(c => c.id === id)?.name.split(' — ')[0] || id || '';
+  /** Khóa vừa tới từ máy khác (đồng bộ): hỏi lại danh sách model cho khóa nào chưa có. Lỗi mạng thì thôi, lần gọi AI đầu tiên sẽ tự hỏi. */
+  A.aiRefresh = async () => { for (const c of [S.ai, S.ai.backup]) if (c?.key && c.provider !== 'cloud' && !c.models?.length) { try { c.pick = c.pick || S.ai.pick || ''; c.models = await listModels(c); c.model = c.models[0]; save(); } catch { } } };
   A.aiLabel = cfg => cfg?.key ? NAMES[cfg.provider] + (cfg.provider === 'anthropic' ? ' · ' + claudeName(cfg.models?.[0]) : '') : '';
   A.addAIKey = async function (k, slot = 'auto') {
     k = String(k || '').trim(); if (!k) throw Error('Chưa dán khóa.');
@@ -202,16 +204,18 @@ QVI: <nghĩa>`;
       if (cur && cur.key !== k && cur.provider !== cfg.provider && !(S.ai.backup?.provider === 'groq' && cur.provider !== 'groq')) S.ai.backup = cur;
       Object.assign(S.ai, { provider: cfg.provider, key: k, models: cfg.models, model: cfg.models[0], noFallback: false });
     } else S.ai.backup = cfg;
+    S.ai.mt = Date.now(); /* mốc đổi khóa: đồng bộ dựa vào đây để biết máy nào đổi sau (sync.js pickAi) */
     save(); return main ? 'main' : 'backup';
   };
   A.removeAIKey = slot => {
     if (slot === 'backup') delete S.ai.backup;
     else if (S.ai.backup?.key) { const b = S.ai.backup; delete S.ai.backup; Object.assign(S.ai, { provider: b.provider, key: b.key, models: b.models || [], model: b.models?.[0] || '' }); }
     else Object.assign(S.ai, { key: '', models: [], model: '' });
+    S.ai.mt = Date.now();
     save();
   };
   A.setClaudeModel = id => {
-    S.ai.pick = id;
+    S.ai.pick = id; S.ai.mt = Date.now();
     for (const c of [S.ai, S.ai.backup]) if (c?.provider === 'anthropic' && c.models?.includes(id)) { c.models = [id, ...c.models.filter(x => x !== id)]; c.model = id; }
     save();
   };
@@ -232,7 +236,7 @@ QVI: <nghĩa>`;
           <li>Mở <a href="https://platform.claude.com" target="_blank" rel="noopener">platform.claude.com</a>, đăng ký tài khoản Claude Console (tài khoản riêng, khác claude.ai).</li>
           <li>Vào <b>Billing</b>: nạp tiền và đặt giới hạn chi tiêu mỗi tháng.</li>
           <li>Vào <a href="https://platform.claude.com/keys/api-keys" target="_blank" rel="noopener"><b>API Keys</b></a> → <b>Create Key</b> → sao chép khóa (bắt đầu bằng <code>sk-ant-</code>).</li>
-          <li>Dán vào ô trên rồi bấm Lưu. Khóa chỉ nằm trong máy này, không đồng bộ lên mạng. Đừng gửi khóa cho ai, kể cả dán vào khung chat.</li></ol></details>
+          <li>Dán vào ô trên rồi bấm Lưu. Khóa nằm trong máy này; đã bật ☁️ đồng bộ thì khóa đi theo kho riêng tư của bạn sang các máy khác. Đừng gửi khóa cho ai, kể cả dán vào khung chat.</li></ol></details>
         <details class="small"><summary><b>Cách lấy khóa Groq</b> (miễn phí)</summary><ol>
           <li>Mở <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>, đăng nhập Google.</li>
           <li>Bấm <b>Create API Key</b>, sao chép khóa (<code>gsk_…</code>), dán vào ô trên.</li></ol></details>
@@ -244,7 +248,7 @@ QVI: <nghĩa>`;
         catch (e) { msg.innerHTML = `<span class="bad">❌ ${esc(String(e.message).slice(0, 160))}</span>`; }
       };
       el.querySelector('#ai-key').onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') el.querySelector('#ai-save').click(); };
-      el.querySelectorAll('[data-rm]').forEach(x => x.onclick = () => { if (!confirm('Gỡ khóa này khỏi máy?')) return; A.removeAIKey(x.dataset.rm); draw(); onChange?.(); });
+      el.querySelectorAll('[data-rm]').forEach(x => x.onclick = () => { if (!confirm(A.sync?.on ? 'Gỡ khóa này?\n\nĐang bật đồng bộ: khóa sẽ được gỡ ở MỌI máy của bạn.' : 'Gỡ khóa này khỏi máy?')) return; A.removeAIKey(x.dataset.rm); draw(); onChange?.(); });
       el.querySelector('#ai-pick')?.addEventListener('change', e => { A.setClaudeModel(e.target.value); draw(); A.toast('Đã chọn ' + claudeName(e.target.value), 1500); });
     };
     draw();
