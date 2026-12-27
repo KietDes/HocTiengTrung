@@ -589,3 +589,23 @@ Ghi chú lấy bằng `git clone` kho riêng `KietDes/HocTiengTrung-data` → `s
 **Hệ quả an toàn:** `state.json` trong kho riêng giờ có khóa AI. Ai có token / link kết nối là đọc được khóa. Kho phải luôn Private (app đã từ chối kho công khai). AI lập trình đọc `state.json` để sửa feedback KHÔNG được in hay chép mục `ai`.
 
 **Đã thử (trình duyệt, khóa giả, GitHub giả lập):** 14 ca của `pickAi` / `slimAi` / `strip` / `merge`; một vòng thật kết nối → nhận khóa → gỡ khóa (đẩy lên) → máy khác thêm lại (nhận về) → đồng bộ lần nữa không đẩy thừa. **Chưa thử:** khóa thật trên iPad / iPhone thật.
+
+
+## Phiên 2026-12-27 — 4 góp ý: từ lặp lại, gợi ý cách viết, máy chấm Shadowing, 🌳 Cây từ (v63)
+
+| Góp ý | Nguyên nhân | Sửa |
+|---|---|---|
+| «Từ tặng bị lặp lại nhiều quá» (Từ mới) | Vòng «còn giờ» của `RUN.new`: chỉ sai MỘT từ thì 60% số câu còn lại rơi đúng vào từ đó, hỏi liên tiếp | Một từ phải cách ít nhất 3 câu khác mới được hỏi lại; từ sai chỉ được ưu tiên tới khi đúng 2 lần, rồi về xoay vòng thường |
+| Chép chữ: thêm gợi ý cách viết, biết viết rồi thì tắt | Lộ trình Hiểu sâu / Tai thính bắt tự viết từ trí nhớ ngay, không có mẫu | Công tắc «💡 Gợi ý cách viết» ngay trong phần Chép chữ (`S.writeHint`, mặc định BẬT, đồng bộ như thiết lập): bật = xem nét → tô nét mờ → tự viết; tắt = tự viết từ trí nhớ như trước |
+| Shadowing mất máy chấm (iPad) | v60 cho iPhone/iPad chưa có khóa đi thẳng «ghi âm + tự chấm», bỏ hẳn bộ nghe Safari | Người học muốn MÁY chấm, ghi âm là phần thêm → thử bộ nghe Safari trước. `A.listen`: từ lần dùng thứ hai, 5 giây chưa «start» thì trả `ios` ngay. Treo thì lần đó ghi âm + tự chấm, câu sau thử lại; treo 2 lần liền (`A.iosSrFail`) mới thôi thử trong lần mở app đó. Cách chắc chắn vẫn là khóa Groq (Whisper): nhập ở một máy, v61 đồng bộ sang máy khác. Lúc sửa, kho dữ liệu CHƯA có khóa nào |
+| Học từ theo cấu trúc (cây 学, cây gia đình, giao thông…) | Chưa có | Trang mới `#tree` «🌳 Cây từ» (`app/tree.js`, `app/tree.css`, `data/trees.json`) |
+
+**🌳 Cây từ:**
+- Cây CHỦ ĐỀ: `data/trees.json`, 24 chủ đề, 147 cành, 1.942 từ `[chữ, pinyin, nghĩa]` (soạn bằng 3 trợ lý phụ, đối chiếu pinyin với `dict.txt`: 0 sai âm, 14 chỗ khác thanh nhẹ giữ theo cách đọc thông dụng, 42 cụm ngoài từ điển). Từ có trong kho HSK thì app dùng pinyin + nghĩa của kho.
+- Cây CHỮ GỐC: dựng lúc chạy từ kho HSK + `dict.txt` (cành «X đứng đầu», «X đứng sau» chỉ lấy từ có cấp HSK 1–9; từ ngoài HSK ở cành «Mở rộng»). Tìm bằng chữ, pinyin không dấu, hoặc nghĩa tiếng Việt.
+- «▶ Học cành này»: xem thẻ (8 từ một lượt) → kiểm tra, mỗi từ đúng một lần, phương án nhiễu lấy từ chính cây đó. Từ vào kho ôn tập (`A.customWord` cho từ ngoài HSK, `A.grade`). Không thêm trạng thái mới.
+- `tree.js` tự chèn mục menu (sau nút «Thêm» trên điện thoại) và tự nạp `tree.css`; trang Từ vựng có nút dẫn sang. Muốn nhân bản app cho ngôn ngữ khác: thay `trees.json` và nguồn từ điển.
+
+**Đã thử (trình duyệt 375×812, tắt tiếng, micro giả lập):** tìm `xue` / `học`; cây 学 (21 + 30 + 24 từ); học trọn cành «Họ nội» (10 từ, 2 nhóm, sai 1 câu được hỏi lại) → 10 từ vào kho; công tắc gợi ý bật / tắt vẽ lại chữ; Shadowing giả lập Safari treo → ghi âm + tự chấm, lần sau máy chấm lại ra 100. 0 lỗi JS, không tràn ngang. **Chưa thử:** iPad / iPhone thật (nhất là bộ nghe Safari), vòng lặp «còn giờ» của Từ mới chỉ rà bằng đọc mã.
+
+**Lưu ý phiên bản:** lúc đẩy v63, thư mục làm việc còn thay đổi CHƯA commit của một phiên khác (đọc PDF trong `own.js`, khung chat Góp ý trong `feedback.js`, `style.css`). v63 KHÔNG gồm các thay đổi đó. Khi đẩy chúng phải tăng lên `?v=64` (không dùng lại 62 / 63, trình duyệt sẽ giữ bản cũ).

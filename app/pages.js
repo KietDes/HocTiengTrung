@@ -34,7 +34,8 @@
     title: 'Từ vựng',
     render(view) {
       vocabLevel ||= S.level;
-      view.innerHTML = `<div class="page-head"><h2>📚 Từ vựng</h2><p class="muted">Bấm vào từ để nghe, xem câu ví dụ, tập viết. Tìm bằng chữ Hán, pinyin (không dấu cũng được) hoặc nghĩa tiếng Việt.</p></div>
+      view.innerHTML = `<div class="page-head"><h2>📚 Từ vựng</h2><p class="muted">Bấm vào từ để nghe, xem câu ví dụ, tập viết. Tìm bằng chữ Hán, pinyin (không dấu cũng được) hoặc nghĩa tiếng Việt.</p>
+        <a class="btn ghost" href="#tree">🌳 Học theo cây từ (chủ đề, chữ gốc)</a></div>
         <div class="card pad"><label class="search"><span>🔎</span><input id="vq" type="search" placeholder="Ví dụ: 学习, xuexi, học tập"></label>
         ${levelTabs(vocabLevel)}
         <div class="chips" id="vf">${[['all', 'Tất cả'], ['new', 'Chưa học'], ['learning', 'Đang học'], ['known', 'Đã thuộc'], ['hard', '★ Từ khó']].map(([k, t]) => `<button class="chip ${k === vocabFilter ? 'on' : ''}" data-f="${k}">${t}</button>`).join('')}</div>

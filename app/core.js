@@ -411,6 +411,11 @@
       const hard = setTimeout(() => { if (settled) return; try { r.abort(); } catch { } end(lastInterim ? { text: lastInterim, alts: [lastInterim] } : { error: IOS ? 'ios' : 'silent' }); }, 45000);
       const evt = () => { clearTimeout(watch); };
       const watch = setTimeout(() => { if (!settled && !lastInterim && IOS) { try { r.abort(); } catch { } end({ error: 'ios' }); } }, 12000);
+      /* iPhone / iPad: bộ nghe treo (từ lần dùng thứ hai) thì thường KHÔNG bao giờ báo «đã bắt đầu». 5 giây chưa bắt đầu → coi là treo, trả về ngay để người học không ngồi chờ 12 giây.
+         Lần dùng ĐẦU TIÊN không áp dụng: lúc đó Safari còn hỏi quyền micro, người học cần thời gian bấm Cho phép. */
+      let started = false; r.onstart = r.onaudiostart = r.onsoundstart = r.onspeechstart = () => { started = true; };
+      const again = listen.used; listen.used = true;
+      if (IOS && again) setTimeout(() => { if (!settled && !started && !lastInterim) { try { r.abort(); } catch { } end({ error: 'ios' }); } }, 5000);
       r.onresult = e => {
         evt(); clearTimeout(quiet); quiet = setTimeout(() => { if (rec === r) try { r.stop(); } catch { } }, QUIET);
         let interim = '';

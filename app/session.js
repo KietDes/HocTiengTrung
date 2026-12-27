@@ -475,13 +475,21 @@
         }
       }
       coreDone(c);
-      // Còn giờ: xoay vòng kiểm tra, ưu tiên từ vừa sai.
-      let n = 0;
+      /* Còn giờ: xoay vòng kiểm tra, ưu tiên từ vừa sai.
+         Trước v62: chỉ sai MỘT từ (ví dụ 送) thì 60% số câu còn lại là đúng từ đó, hỏi liên tiếp nhiều lần. Nay:
+         - một từ không được hỏi lại khi chưa cách ít nhất 3 câu khác (bài ít từ thì cách hết các từ còn lại);
+         - từ sai chỉ được ưu tiên đến khi trả lời ĐÚNG 2 lần ở vòng này, sau đó trở lại xoay vòng bình thường. */
+      let n = 0, rr = 0; const lastAt = new Map(), fixed = new Map(), GAP = Math.min(3, ws.length - 1);
       while (!c.dead && !c.timeUp) {
-        const wrong = ws.filter(w => ses.miss.includes(w.id));
-        const w = wrong.length && Math.random() < 0.6 ? pick(wrong) : ws[n % ws.length];
+        const free = ws.filter(w => !lastAt.has(w.id) || n - lastAt.get(w.id) > GAP);
+        const cand = free.length ? free : ws;
+        const wrong = cand.filter(w => ses.miss.includes(w.id) && (fixed.get(w.id) || 0) < 2);
+        let w;
+        if (wrong.length && Math.random() < 0.5) w = pick(wrong);
+        else { for (let t = 0; t < ws.length && !w; t++) { const x = ws[rr++ % ws.length]; if (cand.includes(x)) w = x; } w ||= cand[0]; }
+        lastAt.set(w.id, n);
         const ok = await ask(c.el, wordQ(w, adapt(MODES[(n++) % 4])));
-        if (c.dead) return; score(ok); if (!ok) miss(w.id);
+        if (c.dead) return; score(ok); if (!ok) { miss(w.id); fixed.set(w.id, 0); } else fixed.set(w.id, (fixed.get(w.id) || 0) + 1);
       }
     },
 
@@ -525,7 +533,10 @@
         const ch = chars[i % chars.length], w = ws.find(x => x.h.includes(ch));
         const round = Math.floor(i / chars.length) + 1;
         // Lộ trình "nghe viết" / "nhìn nghĩa viết": tự viết từ trí nhớ trước, quên mới xem mẫu (nhớ ra khó hơn nhưng nhớ lâu hơn).
-        const recall = route.write !== 'trace' || round > 1;
+        /* 💡 Gợi ý cách viết (S.writeHint, mặc định BẬT, người học tự tắt khi đã biết viết): bật thì chữ nào cũng đi đủ xem nét → tô theo nét mờ → tự viết.
+           Tắt thì như trước: lộ trình «nghe viết» / «nhìn nghĩa viết» và từ vòng 2 phải tự viết từ trí nhớ. */
+        const hint = S.writeHint !== false;
+        const recall = !hint && (route.write !== 'trace' || round > 1);
         const hideHan = recall, hidePy = route.write === 'meaning', hideMean = route.write === 'dictation';
         const ask0 = route.write === 'dictation' ? 'Nghe và tự viết chữ còn thiếu' : route.write === 'meaning' ? 'Nhìn nghĩa, tự viết chữ' : 'Xem nét rồi viết theo';
         c.el.innerHTML = `<div class="write-layout"><div><div id="hw"></div></div><div class="write-side">
@@ -533,16 +544,18 @@
           <div class="wc-py" ${hidePy ? 'hidden' : ''}>${esc(w?.p || '')}</div><div class="wc-mean" ${hideMean ? 'hidden' : ''}>${esc(short(w?.m))}</div><div class="han big-word" id="wword">${esc(hideHan ? (w?.h || ch).replace(ch, '＿') : (w?.h || ch))}</div>
           <div class="wc-sk" id="wdemo" title="Thứ tự nét, lặp lại mỗi 2 giây" ${recall ? 'hidden' : ''}></div>
           <ol class="stages"><li data-s="watch">Xem thứ tự nét</li><li data-s="trace">Tô theo nét mờ</li><li data-s="memory">Tự viết, không nhìn mẫu</li></ol>
-          <p class="tip small">${recall ? 'Tự nhớ và viết. Sai 3 nét sẽ có gợi ý; viết không ra thì app chuyển sang xem mẫu và tô theo.' : 'Viết bằng chuột/ngón tay. Sai nét sẽ báo đỏ. Vừa viết vừa đọc to.'}</p>
+          <label class="switch write-hint"><input type="checkbox" id="whint" ${hint ? 'checked' : ''}> 💡 Gợi ý cách viết <span class="small muted">(biết viết rồi thì tắt)</span></label>
+          <p class="tip small">${recall ? 'Tự nhớ và viết. Sai 3 nét sẽ có gợi ý; viết không ra thì app chuyển sang xem mẫu và tô theo.' : 'Xem thứ tự nét, tô theo nét mờ, rồi tự viết lại. Sai nét sẽ báo đỏ. Vừa viết vừa đọc to.'}</p>
           <button class="btn ghost sm" data-say="${esc(A.tts(w) || ch)}">🔊 Nghe</button> <button class="btn ghost sm" id="wprev" ${i ? '' : 'disabled'}>◀ Chữ trước</button> <button class="btn ghost sm" id="wskip">Bỏ qua chữ này</button></div></div>`;
         A.speak(A.tts(w) || ch);
         const demo = c.el.querySelector('#wdemo');
         A.strokeShow(demo, ch, { size: 110 });
-        const skip = new Promise(r => { c.el.querySelector('#wskip').onclick = () => r({ ok: false, mistakes: 9, skipped: true }); c.el.querySelector('#wprev').onclick = () => r({ prev: true }); });
+        const skip = new Promise(r => { c.el.querySelector('#wskip').onclick = () => r({ ok: false, mistakes: 9, skipped: true }); c.el.querySelector('#wprev').onclick = () => r({ prev: true }); c.el.querySelector('#whint').onchange = e => { S.writeHint = e.target.checked; save(); A.toast(e.target.checked ? '💡 Đã bật gợi ý: xem nét và tô theo trước khi tự viết.' : 'Đã tắt gợi ý: tự viết từ trí nhớ.', 2200); r({ redo: true }); }; });
         const res = await Promise.race([skip, A.practiceChar(c.el.querySelector('#hw'), ch, { recall, size: Math.min(300, innerWidth - 60), onStage: s => { demo.hidden = s === 'memory'; if (s !== 'memory') { const ww = c.el.querySelector('#wword'); if (ww) ww.textContent = w?.h || ch; } c.el.querySelectorAll('.stages li').forEach(li => li.classList.toggle('on', li.dataset.s === s)); } })]);
         if (c.dead) return;
         if (res.noData) { A.toast(`Chưa tải được nét của chữ ${ch} (mạng yếu hoặc chữ hiếm). Bỏ qua chữ này, không trừ điểm.`, 2600); chars.splice(i % chars.length, 1); continue; }
         if (res.prev) { i = Math.max(0, i - 1); continue; }
+        if (res.redo) continue; /* vừa bật / tắt gợi ý: vẽ lại chính chữ này theo kiểu mới, không tính điểm */
         if (res.skipped) { score(false); if (w) miss(w.id); i++; continue; }
         const ww = c.el.querySelector('#wword'); if (ww) ww.textContent = w?.h || ch;
         score(res.ok); if (!res.ok && w) miss(w.id);
@@ -723,7 +736,10 @@
       /* iPhone / iPad chưa có khóa nhận giọng (Whisper): bộ nhận giọng của trình duyệt ở đó hỏng (lần thứ hai trở đi treo), nên KHÔNG thử nữa.
          Đi thẳng đường luôn chạy được trên mọi máy: ghi âm → nghe lại giọng mình cạnh giọng mẫu → tự chấm. */
       const whisper = () => !!A.voice?.whisperReady?.();
-      const selfOnly = () => A.micBlocked || (IOSDEV ? !whisper() : !A.hasMic && !whisper());
+      /* v62: người học muốn MÁY chấm, ghi âm chỉ là phần thêm. iPhone / iPad chưa có khóa: vẫn thử bộ nghe của Safari trước (A.listen có chốt chống treo);
+         nó treo thì lần đó ghi âm + tự chấm, lần sau thử lại. Treo 2 lần liền (A.iosSrFail) mới thôi không thử nữa trong lần mở app này. */
+      const iosDead = () => !A.hasMic || (A.iosSrFail || 0) >= 2;
+      const selfOnly = () => A.micBlocked || (IOSDEV ? !whisper() && iosDead() : !A.hasMic && !whisper());
       box.innerHTML = `<div class="speak-card"><div class="sp-han han" id="sp-han">${esc(s.zh)}</div><div class="py">${esc(s.py)}</div><div class="muted">${esc(s.vi)}</div>
         <div class="row center"><button class="btn ghost" id="sp-listen">🔊 Nghe mẫu</button><button class="btn mic" id="sp-mic">🎤 Bấm và đọc to</button>${canRecord ? '<button class="btn ghost" id="sp-rec" title="Ghi âm giọng bạn, phát lại cạnh giọng mẫu">🎙 Ghi âm & so sánh</button>' : ''}</div>
         <div class="row center small"><label class="switch"><input type="checkbox" id="sp-auto" ${S.talk.auto ? 'checked' : ''}> Tự động bật micro sau khi nghe</label><label class="switch"><input type="checkbox" id="sp-slow" ${S.talk.slow ? 'checked' : ''}> Đọc chậm</label></div>
@@ -754,7 +770,9 @@
         if (c.dead || finished || my !== epoch) return;
         mb.textContent = '🎤 Đọc lại';
         if (r.error === 'blocked') { A.micBlocked = true; return mic(); }
-        if (r.error === 'ios' || r.error === 'unsupported') return selfMode(r.audio);
+        if (r.error === 'ios') { A.iosSrFail = (A.iosSrFail || 0) + 1; const rb2 = box.querySelector('#sp-rec'); if (rb2 && selfOnly()) rb2.hidden = true; return selfMode(r.audio, `<p class="warn small">Bộ nghe của Safari không trả lời nên lần này máy chưa chấm được. Ghi âm câu này, nghe lại và tự chấm${iosDead() ? '' : '; câu sau máy sẽ thử chấm lại'}.</p>`, !iosDead()); }
+        if (r.error === 'unsupported') return selfMode(r.audio);
+        if (!r.error && IOSDEV) A.iosSrFail = 0;
         /* Máy chấm đang lỗi (hết lượt, mạng yếu, khóa sai): không để người học kẹt. Bản ghi vẫn còn → nghe lại và tự chấm lần này. */
         if (r.error === 'whisper' || r.error === 'network') return selfMode(r.audio, `<p class="warn small">Máy chấm đang không trả lời (${esc(String(r.msg || r.error).slice(0, 70))}). Lần này bạn tự chấm; lần sau bấm 🎤 máy sẽ thử chấm lại.</p>`, true);
         if (r.error) { fb.innerHTML = `<p class="bad">${A.micHelp(r.error)}</p>`; return; }
@@ -813,7 +831,7 @@
         fb.innerHTML = `${note}<p><b>Nghe lại giọng mình cạnh giọng mẫu, rồi tự chấm thật lòng:</b></p>
           <div class="row center self-grade"><button class="btn" data-g="85">✓ Giống mẫu</button><button class="btn ghost" data-g="65">≈ Gần giống</button><button class="btn ghost" data-g="40">✗ Chưa được</button></div>
           <div class="row center"><button class="btn ghost sm" id="sp-redo">🗑 Chưa ưng: xóa bản này, đọc lại</button></div>
-          ${once || whisper() ? '' : '<p class="small muted">Máy này chưa bật khóa nhận giọng nên chưa tự chấm được. Muốn máy chấm từng chữ: 🤖 Trợ lý AI → Bật AI (khóa Groq miễn phí).</p>'}`;
+          ${once || whisper() ? '' : '<p class="small muted">Muốn máy chấm từng chữ ổn định trên iPhone / iPad: nhập khóa Groq miễn phí ở MỘT máy bất kỳ (🤖 Trợ lý AI → Bật AI). Đã bật ☁️ đồng bộ thì các máy khác tự có.</p>'}`;
         fb.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { const g = +b.dataset.g; if (first == null) first = g; best = Math.max(best, g); A.act(1); done(); });
         fb.querySelector('#sp-redo').onclick = () => { epoch++; stopTake(); A.stopSpeak(); take.innerHTML = ''; fb.innerHTML = ''; once ? mic() : selfMode(); };
         fb.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
