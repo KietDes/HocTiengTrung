@@ -608,4 +608,13 @@ Ghi chú lấy bằng `git clone` kho riêng `KietDes/HocTiengTrung-data` → `s
 
 **Đã thử (trình duyệt 375×812, tắt tiếng, micro giả lập):** tìm `xue` / `học`; cây 学 (21 + 30 + 24 từ); học trọn cành «Họ nội» (10 từ, 2 nhóm, sai 1 câu được hỏi lại) → 10 từ vào kho; công tắc gợi ý bật / tắt vẽ lại chữ; Shadowing giả lập Safari treo → ghi âm + tự chấm, lần sau máy chấm lại ra 100. 0 lỗi JS, không tràn ngang. **Chưa thử:** iPad / iPhone thật (nhất là bộ nghe Safari), vòng lặp «còn giờ» của Từ mới chỉ rà bằng đọc mã.
 
-**Lưu ý phiên bản:** lúc đẩy v63, thư mục làm việc còn thay đổi CHƯA commit của một phiên khác (đọc PDF trong `own.js`, khung chat Góp ý trong `feedback.js`, `style.css`). v63 KHÔNG gồm các thay đổi đó. Khi đẩy chúng phải tăng lên `?v=64` (không dùng lại 62 / 63, trình duyệt sẽ giữ bản cũ).
+**Lưu ý phiên bản:** lúc đẩy v63, thư mục làm việc còn thay đổi chưa commit, không rõ phiên nào viết (đọc PDF trong `own.js`, khung chat Góp ý trong `feedback.js`, `style.css`). v63 không gồm chúng; chúng lên ở v64 (xem dưới).
+
+## Phiên 2026-12-27 (tối) — v64: đọc tệp PDF trong «Học bài của tôi», Góp ý dạng chat
+
+Hai thay đổi này có sẵn trong thư mục làm việc, chưa commit, không rõ phiên nào viết. Người học bảo «Thử rồi đẩy v64». Phiên này chỉ đọc lại mã, thử, rồi đẩy; không sửa nội dung.
+
+- **PDF (`own.js` `readPdf`, pdf.js 3.11.174 từ jsDelivr, tải khi cần):** ô chọn tệp nhận `.pdf`. PDF có lớp chữ → lấy chữ trực tiếp, hiện ra ô văn bản. PDF quét → vẽ tối đa 4 trang đầu thành ảnh rồi đi đường đọc ảnh (AI hoặc Tesseract). Tối đa 30 trang / 40 MB; tệp Word, PowerPoint… báo rõ «xuất thành PDF».
+- **Góp ý dạng chat (`feedback.js` `feedbackTab` / `draw`):** thẻ «📝 Lỗi» đổi tên «📝 Góp ý»; mỗi góp ý là một bong bóng, ô nhắn ở đáy, Enter gửi (máy tính), nút ➤ (điện thoại), gửi xong khung không đóng. Góp ý đã sửa gom vào «✅ Đã sửa (N)» kèm bong bóng trả lời; người sửa ghi một câu vào trường `reply` của góp ý trong `state.json` thì câu đó hiện ra.
+
+**Đã thử (trình duyệt, 375×812):** gửi góp ý (ký tự HTML được thoát), Enter gửi, Shift+Enter không gửi, đánh dấu đã sửa, xóa một, xóa hết đã sửa, không tràn ngang; PDF có chữ 6 câu → đúng cả 6, soạn được bài; PDF quét 1 trang → Tesseract đọc đúng 6 câu, soạn được bài (7 giây). 0 lỗi JS. **Chưa thử:** PDF thật của người học, PDF nhiều trang, iPad / iPhone thật.
