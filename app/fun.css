@@ -1,0 +1,35 @@
+/* v65: kiểu bài theo ngày, Nói ra được, Nói theo, khảo sát, chuỗi, hướng dẫn */
+.hero-main{min-width:0}
+.wide{width:100%;margin-top:14px}
+.kinds{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}.kinds::-webkit-scrollbar{display:none}
+.kinds .chip{flex:0 0 auto;white-space:nowrap;min-height:40px}
+.fn-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:12px}.fn-steps b{font-size:.76rem;text-align:center;padding:6px 2px;border-radius:8px;background:var(--soft);color:var(--muted);font-weight:600}.fn-steps b.on{background:var(--blue);color:#fff}
+.fn-words{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.fn-words .bd{min-width:0;max-width:none;width:100%}
+.fn-video{position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#000}.fn-video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.fn-add{flex-wrap:nowrap}.fn-add .input,.peek .row .input{flex:1;min-width:0}.fn-add .btn{white-space:nowrap}
+.fn-hear .chip,.fn-list button{min-height:44px}.fn-list{display:grid;gap:6px;margin:8px 0}.fn-pick{display:flex;flex-direction:column;text-align:left;border:1px solid var(--line);background:var(--paper);border-radius:12px;padding:8px 12px}.fn-pick.on{border-color:var(--blue);background:var(--soft)}
+.fn-chat{display:flex;flex-direction:column;gap:10px}.fn-line{max-width:88%}.fn-line.r{align-self:flex-end;text-align:right}.fn-line small{color:var(--muted)}
+.fn-bub{background:var(--soft);border-radius:16px;padding:10px 14px;cursor:pointer}.fn-bub .han{font-size:1.25rem}.fn-line .fn-vi{filter:blur(6px)}.fn-line.open .fn-vi{filter:none}.fn-line.me .fn-bub{outline:2px solid var(--orange)}
+.us-top{display:flex;justify-content:space-between;font-size:.86rem;color:var(--muted)}.us-lv i{display:inline-block;width:14px;height:6px;border-radius:3px;background:var(--line);margin-right:3px}.us-lv i.on{background:var(--orange)}
+.us-vi{font-size:1.5rem;font-weight:700;line-height:1.35;text-align:center;margin:18px 0}.us-vi small{font-size:.95rem;font-weight:400;color:var(--muted)}.us-hint{text-align:center}
+.us-act{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}.us-act .btn{min-height:56px}.us-act .ok3{grid-column:1/-1}
+.sh2{text-align:center}.sh2-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:.9rem;color:var(--muted)}
+.sh2 .sp-han{font-size:clamp(1.6rem,7vw,2.4rem);line-height:1.5}.sh2 .sg{border:0;background:none;padding:2px 3px;border-radius:8px;font:inherit;color:inherit}.sh2 .sg.on{background:var(--yellow);color:#111}
+.sh2.blind .sp-han,.sh2.blind .sh2-py{filter:blur(9px)}
+.sh2-ctl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 10px}.sh2-ctl .btn{min-height:48px;padding:8px 4px;font-size:.95rem}.sh2-ctl .btn.on{background:var(--yellow);color:#111}
+.sh2 #sp-mic{width:100%;min-height:64px;font-size:1.15rem}.sh2-tip{min-height:1.5em;font-weight:600}.sh2 #sp-next.btn{width:100%;min-height:52px}
+.wboxes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:0 0 12px}.wbox{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:60px;border:1.5px solid var(--line);background:var(--paper);border-radius:14px;font-size:1.2rem;padding:6px 4px}.wbox b{font-size:.72rem;font-weight:600;line-height:1.2}.wbox.on{background:var(--soft);border-color:var(--blue)}.wbox.go{background:var(--blue);border-color:var(--blue);color:#fff}.wbox:disabled{opacity:.4}
+.wboxes.after{grid-template-columns:1fr 1fr;margin-top:12px}.wboxes.after .wbox b{font-size:.95rem}
+.answer-line .tok{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}.answer-line .tok.drag{opacity:.55;border-style:dashed;cursor:grabbing}
+.vrow-w{display:flex;gap:4px;align-items:stretch;min-width:0}.vrow-w .vrow{flex:1;min-width:0}.vmark{flex:0 0 38px;min-height:44px;border:1px solid var(--line);background:var(--paper);border-radius:10px;color:var(--muted);font-weight:700}.vmark.on{background:var(--good);border-color:var(--good);color:#fff}.vmark.hz.on{background:var(--orange);border-color:var(--orange);color:#111}
+button.stat{text-align:left;font:inherit;color:inherit;border:0;cursor:pointer;width:100%}
+.st-party blockquote{margin:16px 0;padding:14px;border-radius:14px;background:var(--soft)}.st-party blockquote .han{font-size:1.35rem}.st-fire{font-size:3.4rem;animation:st-pop .6s ease-out}.st-party.big .st-fire{font-size:5rem}.st-party.big h2{font-size:1.8rem;color:var(--orange)}
+@keyframes st-pop{0%{transform:scale(.3)}70%{transform:scale(1.2)}100%{transform:none}}
+.st-conf{position:fixed;inset:0;pointer-events:none;overflow:hidden}.st-conf i{position:absolute;top:-40px;font-style:normal;font-size:1.5rem;animation:st-fall 3.2s linear both}@keyframes st-fall{to{transform:translateY(110vh) rotate(420deg)}}
+.sv{border:2px solid var(--yellow);border-radius:16px;padding:14px;margin:14px 0}.sv h3{margin-top:0}.sv-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0}.sv-row div{display:flex;gap:2px}.sv-row button{border:0;background:none;font-size:1.6rem;width:46px;height:46px;border-radius:12px;opacity:.55}.sv-row button.on{opacity:1;background:var(--yellow)}
+.sv .chip{min-height:40px}.chip.like{background:#d8f5e3;border-color:var(--good);color:#0b5a32}.chip.dull{background:#fde3e0;border-color:var(--bad);color:#8a1c12}.sv textarea{width:100%;margin-top:10px}
+.wt{position:relative;border-left:5px solid var(--orange)}.wt p{margin:0 30px 8px 0}.wt .x{position:absolute;top:6px;right:8px;border:0;background:none;font-size:1.5rem;color:var(--muted);width:40px;height:40px}
+.gd{text-align:center}.gd-pic{height:170px;display:grid;place-items:center;border-radius:18px;background:linear-gradient(135deg,var(--soft),var(--paper));font-size:5.4rem}.gd-pic span{animation:st-pop .5s ease-out}.gd-sub{font-size:1.12rem;font-weight:600;min-height:3.2em}.gd-dots i{display:inline-block;width:26px;height:5px;border-radius:3px;background:var(--line);margin:0 3px}.gd-dots i.on{background:var(--blue)}
+.fb-edit{width:100%}
+@media (prefers-reduced-motion:reduce){.st-fire,.gd-pic span{animation:none}}
+.step-body{scroll-margin-top:130px}

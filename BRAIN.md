@@ -618,3 +618,22 @@ Hai thay đổi này có sẵn trong thư mục làm việc, chưa commit, khôn
 - **Góp ý dạng chat (`feedback.js` `feedbackTab` / `draw`):** thẻ «📝 Lỗi» đổi tên «📝 Góp ý»; mỗi góp ý là một bong bóng, ô nhắn ở đáy, Enter gửi (máy tính), nút ➤ (điện thoại), gửi xong khung không đóng. Góp ý đã sửa gom vào «✅ Đã sửa (N)» kèm bong bóng trả lời; người sửa ghi một câu vào trường `reply` của góp ý trong `state.json` thì câu đó hiện ra.
 
 **Đã thử (trình duyệt, 375×812):** gửi góp ý (ký tự HTML được thoát), Enter gửi, Shift+Enter không gửi, đánh dấu đã sửa, xóa một, xóa hết đã sửa, không tràn ngang; PDF có chữ 6 câu → đúng cả 6, soạn được bài; PDF quét 1 trang → Tesseract đọc đúng 6 câu, soạn được bài (7 giây). 0 lỗi JS. **Chưa thử:** PDF thật của người học, PDF nhiều trang, iPad / iPhone thật.
+
+## Phiên 2026-12-29 — v65: 14 góp ý (kiểu bài mỗi ngày, xem phim, Nói ra được, Nói theo mới, cảm nhận cuối buổi…)
+
+Tệp mới: `app/fun.js` (nạp TRƯỚC `session.js`), `app/fun.css` (fun.js tự gắn), `data/fun.json` (10 phim, 7 truyện cười).
+
+- **Kiểu bài theo ngày** (`A.fun.KINDS`, `WEEK`, `kindOf`, `base`): Bài nền · Xem phim · Ngày nói · Truyện cười · Ngày chơi, luôn đủ 3000 giây. Ngày nào cũng có ôn, từ mới, ngữ pháp, nói ra được, chốt bài. Người học đổi kiểu bằng một chạm ở trang Hôm nay (`S.kindPick`). Học lại ngày chưa qua và «Bài của tôi» dùng Bài nền.
+- **STEPS có 9 phần:** review, sound, new, fun, grammar, write, shadow, use, exit. Buổi dở của bản cũ (7 phần) được chuyển sang ở `pages.today.render`. Bài phát âm đi theo số lần đã học phần này (`ses.py`), không theo số ngày.
+- **Xem phim:** từ khóa → xem (nhúng youtube-nocookie, bắt buộc `referrerpolicy="strict-origin-when-cross-origin"` vì trang đặt no-referrer) → kiểm tra → kể lại. Từ vựng lấy từ phần mô tả của chính video (kênh Tiểu Thơ); câu kể lại tự soạn. 4 phim Đại Thoại Tây Du chưa có câu hỏi nội dung vì video không có phụ đề đọc được bằng máy. Dán được link YouTube bất kỳ và tự lưu từ.
+- **Nói ra được** (`A.fun.use`, `S.words[id].sp = {n, due, d}`): chỉ hiện tiếng Việt, tự bật ra tiếng Trung; 4 bậc (từ → câu có gợi ý → câu không gợi ý → câu của mình), gặp lại sau 1/3/7/16/30 ngày, mỗi ngày lên tối đa một bậc. Cơ sở: nhớ chủ động theo chiều nói ra giúp vốn từ chủ động hơn chỉ nhận ra (Nakata 2016; Nakata & Webb).
+- **Nói theo** (`shadowItem` viết lại, bỏ 5 vòng): một màn hình, một nút 🎤; Từng cụm, Ẩn chữ, 3 tốc độ, chạm cụm để nghe riêng. Phần chấm vẫn là `speakItem` (opt.card).
+- **Xếp câu:** kéo cụm để đổi chỗ, chạm để bỏ. Mọi bài ngữ pháp có «🔊 Nghe câu»; trước khi trả lời thì nghe câu chừa chỗ trống.
+- **Chép chữ:** hàng ô bấm ở trên cùng; viết đúng thì chọn «Viết lại cho quen» (không tính điểm) hoặc «Chữ tiếp theo».
+- **Đánh dấu từ** (`A.mark`): ✓ đã thuộc (s ≥ 21 ngày), 字 Hán tự khó nhớ (`S.words[id].hz`). `A.quickTest`, `A.hzTest`, `A.learnedPanel` (mở từ ô «từ đã học» ở Tiến độ).
+- **Chuỗi:** `A.fun.party` sau bài đầu tiên trong ngày, mốc 5 ngày chúc lớn. Luật giữ nguyên: qua 24:00 của một ngày không xong bài nào là về 0. Câu cổ văn trích nguyên văn; sách hiện đại chỉ diễn lại ý, ghi rõ «Ý từ…».
+- **Cảm nhận cuối buổi** (`history[].sv`): ghi cả vào Góp ý (`kind:'survey'`, có lời nhắn thì để mở). Đủ 7 buổi `tune()` chỉnh `S.tune = {mult, swap, lines}` bằng luật cố định và tạo một góp ý «Tổng kết tuần» (`kind:'week'`).
+- **Theo dõi phần yếu** (`A.fun.watch`): luật cố định, KHÔNG phải AI. «Tôi chưa biết học thế nào» → ghi góp ý + `A.fun.guide` (hướng dẫn chạy từng cảnh, có giọng Việt; không phải tệp video).
+- **Sửa lời góp ý:** khóa gộp là `at|text`, nên khi sửa phải `forget('fb:'+at)` rồi đặt `mt` mới hơn.
+
+**Đã thử (trình duyệt 375×812, giọng tắt, micro giả):** mọi mục trên, 0 lỗi JS, không tràn ngang; video phát được trong bài; gộp hai máy sau khi sửa góp ý chỉ còn một bản. **Chưa thử:** iPad / iPhone thật, micro thật, tiếng thật, pháo giấy mốc 5 ngày (khung thử bật giảm chuyển động), học trọn 50 phút liền.

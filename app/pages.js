@@ -17,13 +17,15 @@
       <div class="wc-han">${esc(w.h)}</div><div class="wc-py">${esc(w.p)}</div><div class="wc-sk" title="Cách viết: thứ tự nét, tự lặp lại"></div><div class="wc-mean">${esc(w.m)}</div>
       ${w.mx ? `<div class="muted small">Nghĩa khác: ${esc(w.mx)}</div>` : ''}${A.otherReadHtml?.(w) || ''}${w.cl ? `<div class="small">Lượng từ: <b class="han">${esc(w.cl)}</b></div>` : ''}
       ${w.e ? `<div class="wc-ex"><button class="icon" data-say="${esc(w.e)}">🔊</button><div><div class="han">${esc(w.e)}</div><div class="py small">${esc(w.ep)}</div><div class="muted small">${esc(w.ev || 'EN: ' + w.ee)}</div></div></div>` : ''}
-      <div class="row"><button class="btn" data-say="${esc(A.tts(w))}">🔊 Nghe</button><button class="btn ghost" data-say="${esc(A.tts(w))}" data-rate="0.55">🐢 Chậm</button><button class="btn ghost" id="wm-write">✍️ Tập viết</button><button class="btn ghost" id="wm-hard">${hard ? '★ Bỏ khỏi từ khó' : '☆ Đánh dấu từ khó'}</button></div>
+      <div class="row"><button class="btn" data-say="${esc(A.tts(w))}">🔊 Nghe</button><button class="btn ghost" data-say="${esc(A.tts(w))}" data-rate="0.55">🐢 Chậm</button><button class="btn ghost" id="wm-write">✍️ Tập viết</button><button class="btn ghost" id="wm-hard">${hard ? '★ Bỏ khỏi từ khó' : '☆ Đánh dấu từ khó'}</button><button class="btn ghost" id="wm-known">${st === 'known' ? '✓ Bỏ dấu đã thuộc' : '✓ Đã thuộc'}</button><button class="btn ghost" id="wm-hz">${A.mark.isHz(w.id) ? '字 Bỏ dấu khó nhớ' : '字 Hán tự khó nhớ'}</button></div>
       ${k >= 0 ? `<div class="row between"><button class="btn ghost" id="wm-prev" ${k ? '' : 'disabled'}>◀ Từ trước</button><span class="muted small">${k + 1}/${list.length}</span><button class="btn ghost" id="wm-next" ${k < list.length - 1 ? '' : 'disabled'}>Từ sau ▶</button></div>` : ''}</div>`);
     A.speak(A.tts(w));
     A.strokeShow(box.querySelector('.wc-sk'), w.h);
     box.querySelector('#wm-prev')?.addEventListener('click', () => wordModal(list[k - 1], list));
     box.querySelector('#wm-next')?.addEventListener('click', () => wordModal(list[k + 1], list));
     box.querySelector('#wm-hard').onclick = () => { S.hard = hard ? S.hard.filter(x => x !== w.id) : [...S.hard, w.id]; save(); wordModal(w, list); };
+    box.querySelector('#wm-known').onclick = () => { A.mark.known(w.id, st !== 'known'); wordModal(w, list); };
+    box.querySelector('#wm-hz').onclick = () => { A.mark.hz(w.id, !A.mark.isHz(w.id)); wordModal(w, list); };
     box.querySelector('#wm-write').onclick = () => { A.closeModal(); writeQueue = [w]; if (location.hash === '#write') A.go('write'); else location.hash = '#write'; };
   }
   A.wordModal = wordModal;
@@ -38,11 +40,13 @@
         <a class="btn ghost" href="#tree">🌳 Học theo cây từ (chủ đề, chữ gốc)</a></div>
         <div class="card pad"><label class="search"><span>🔎</span><input id="vq" type="search" placeholder="Ví dụ: 学习, xuexi, học tập"></label>
         ${levelTabs(vocabLevel)}
-        <div class="chips" id="vf">${[['all', 'Tất cả'], ['new', 'Chưa học'], ['learning', 'Đang học'], ['known', 'Đã thuộc'], ['hard', '★ Từ khó']].map(([k, t]) => `<button class="chip ${k === vocabFilter ? 'on' : ''}" data-f="${k}">${t}</button>`).join('')}</div>
+        <div class="chips" id="vf">${[['all', 'Tất cả'], ['new', 'Chưa học'], ['learning', 'Đang học'], ['known', 'Đã thuộc'], ['hard', '★ Từ khó'], ['hz', '字 Khó nhớ']].map(([k, t]) => `<button class="chip ${k === vocabFilter ? 'on' : ''}" data-f="${k}">${t}</button>`).join('')}</div>
+        <p class="small muted">✓ đánh dấu đã thuộc · 字 đánh dấu chữ Hán khó nhớ</p><div class="row"><button class="btn ghost" id="v-test">⚡ Kiểm tra nhanh từ đã học</button><button class="btn ghost" id="v-hz">字 Kiểm tra Hán tự khó</button></div>
         <div id="vlist"></div></div>`;
+      $('#v-test').onclick = () => A.quickTest(A.learned()); $('#v-hz').onclick = () => A.hzTest();
       const list = $('#vlist');
-      const row = w => { const st = A.status(w.id); return `<button class="vrow" data-id="${w.id}"><span class="han">${esc(w.h)}</span><span class="py">${esc(w.p)}</span><span class="vm">${esc(short(w.m))}</span><i class="dot ${ST[st][1]}" title="${ST[st][0]}"></i>${S.hard.includes(w.id) ? '<b class="star">★</b>' : ''}</button>`; };
-      const ok = w => vocabFilter === 'all' || (vocabFilter === 'hard' ? S.hard.includes(w.id) : A.status(w.id) === vocabFilter);
+      const row = A.fun.row;
+      const ok = w => vocabFilter === 'all' || (vocabFilter === 'hz' ? A.mark.isHz(w.id) : vocabFilter === 'hard' ? S.hard.includes(w.id) : A.status(w.id) === vocabFilter);
       const draw = () => {
         if (!$('#vq')) return; /* đã sang trang khác trước khi lệnh tìm (trễ một nhịp) kịp chạy */
         const q = $('#vq').value.trim();
@@ -62,7 +66,7 @@
         const days = A.plan(vocabLevel), cur = S.days[vocabLevel] || 1;
         list.innerHTML = days.map((ws, i) => { const shown = ws.filter(ok); return shown.length ? `<h4 class="day-h ${i + 1 === cur ? 'cur' : ''}">Ngày ${i + 1} · ${esc(A.dayTheme(ws))}${i + 1 === cur ? ' · hôm nay' : ''}</h4><div class="vgrid">${shown.map(row).join('')}</div>` : ''; }).join('') || '<p class="muted">Chưa có từ nào trong mục này.</p>';
       };
-      list.onclick = e => { const b = e.target.closest('.vrow'); if (b) wordModal(D.byId[+b.dataset.id], [...list.querySelectorAll('.vrow')].map(x => D.byId[+x.dataset.id])); };
+      list.onclick = e => { if (A.fun.rowClick(e)) return; const b = e.target.closest('.vrow'); if (b) wordModal(D.byId[+b.dataset.id], [...list.querySelectorAll('.vrow')].map(x => D.byId[+x.dataset.id])); };
       $('#lv').onclick = e => { const b = e.target.closest('[data-l]'); if (!b) return; vocabLevel = +b.dataset.l; $$('#lv .tab').forEach(t => t.classList.toggle('on', t === b)); draw(); };
       $('#vf').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; vocabFilter = b.dataset.f; $$('#vf .chip').forEach(t => t.classList.toggle('on', t === b)); draw(); };
       let t; $('#vq').oninput = () => { clearTimeout(t); t = setTimeout(draw, 180); };
@@ -230,7 +234,7 @@
     el.innerHTML = `<div class="center"><h2>${rec ? '🏆 Kỷ lục mới!' : 'Hết giờ!'}</h2><div class="big-score">${score}</div><p class="muted">Kỷ lục: ${S.best[key] || 0}</p>${extra}<button class="btn big" id="again">Chơi lại</button></div>`;
     el.querySelector('#again').onclick = () => GAMES[key](el);
   }
-  const GAMES = {
+  const GAMES = A.games = {
     match(el) {
       el.hidden = false; el.scrollIntoView({ behavior: 'smooth' }); const tok = Symbol(); el._t = tok;
       let time = 60, score = 0, combo = 0, sel = null, left = 0;

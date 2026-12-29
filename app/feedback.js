@@ -737,8 +737,8 @@ Quy tắc: tiếng Trung giản thể, pinyin có dấu thanh. Chỉ viết đi�
     const tag = x => x.done ? '' : x.issue ? ` · <b class="good">✓✓ đã gửi #${x.issue}</b>` : A.sync?.on ? (synced(x) ? ' · <b class="good">✓✓ đã tới chỗ sửa</b>' : ' · <b class="warn">⏳ chờ đồng bộ</b>') : x.sent ? ' · <b class="warn">⏳ chưa tới GitHub</b>' : ' · <b class="bad">✓ mới lưu trong máy</b>';
     const when = t => { const d = new Date(t); return t && !isNaN(d) ? stamp(+d) : ''; };
     const item = x => `<div class="fb-msg me${x.done ? ' done' : ''}"><div class="fb-bub">${esc(x.text)}</div>
-      <div class="fb-meta">${stamp(x.at)} · ${esc(x.page)}${x.step ? ' › ' + esc(x.step) : ''}${x.shown ? ` · <span class="han">${esc(x.shown)}</span>` : ''}${tag(x)}</div>
-      <div class="fb-act"><button class="link" data-done="${x.i}">${x.done ? '↺ Chưa sửa' : '✓ Đã sửa'}</button> <button class="link" data-del="${x.i}">🗑 Xóa</button></div></div>`
+      <div class="fb-meta">${stamp(x.at)}${x.edited ? ' (đã sửa lời)' : ''} · ${esc(x.page)}${x.step ? ' › ' + esc(x.step) : ''}${x.shown ? ` · <span class="han">${esc(x.shown)}</span>` : ''}${tag(x)}</div>
+      <div class="fb-act"><button class="link" data-done="${x.i}">${x.done ? '↺ Chưa sửa' : '✓ Đã sửa'}</button> ${x.done ? '' : `<button class="link" data-edit="${x.i}">✏️ Sửa lời</button> `}<button class="link" data-del="${x.i}">🗑 Xóa</button></div></div>`
       + (x.done ? `<div class="fb-msg them"><div class="fb-bub">✅ Đã sửa${x.reply ? ': ' + esc(x.reply) : '.'}</div>${when(x.fixedAt) ? `<div class="fb-meta">${when(x.fixedAt)}</div>` : ''}</div>` : '');
     /* Góp ý ĐÃ SỬA gom vào một ô gập «✅ Đã sửa (N)» ở đầu khung chat, kèm nút xóa hết. Phía dưới chỉ còn việc đang chờ sửa. */
     const open = L.filter(x => !x.done), fixed = L.filter(x => x.done);
@@ -749,6 +749,14 @@ Quy tắc: tiếng Trung giản thể, pinyin có dấu thanh. Chỉ viết đi�
     const clr = box.querySelector('#fb-clear');
     if (clr) clr.onclick = () => { if (!confirm(`Xóa ${fixed.length} góp ý đã sửa? Góp ý chờ sửa vẫn giữ nguyên.`)) return; for (let k = list().length - 1; k >= 0; k--) if (list()[k].done) { A.forget?.('fb:' + list()[k].at); list().splice(k, 1); } save(); draw(); render(); A.sync?.flush?.(); };
     box.querySelectorAll('[data-done]').forEach(b => b.onclick = () => { const x = list()[+b.dataset.done]; x.done = !x.done; x.mt = Date.now(); if (!x.done) delete x.fixedAt; save(); draw(); render(); });
+    /* Sửa lời một góp ý. Khóa gộp giữa hai máy là at + text, nên bản cũ phải được ghi dấu xóa; nếu không, máy kia đưa nó sống lại thành góp ý thứ hai. */
+    box.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => {
+      const x = list()[+b.dataset.edit], m = b.closest('.fb-msg'), at = x.at;
+      m.innerHTML = `<textarea class="fb-edit" rows="3" aria-label="Sửa góp ý"></textarea><div class="fb-act"><button class="btn sm" data-ok>Lưu</button> <button class="link" data-no>Hủy</button></div>`;
+      const t = m.querySelector('textarea'); t.value = x.text; t.focus(); t.onkeydown = e => e.stopPropagation();
+      m.querySelector('[data-no]').onclick = draw;
+      m.querySelector('[data-ok]').onclick = () => { const v = t.value.trim(), y = list().find(z => z.at === at); if (!v || !y) return t.focus(); if (v !== y.text) { A.forget?.('fb:' + at); y.text = v; y.mt = Date.now() + 1; y.edited = 1; delete y.sent; save(); A.sync?.flush?.(); } draw(); render(); };
+    });
     box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { if (!confirm('Xóa góp ý này?')) return; const x = list()[+b.dataset.del]; A.forget?.('fb:' + x.at); list().splice(+b.dataset.del, 1); save(); draw(); render(); });
   }
 

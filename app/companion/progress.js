@@ -79,7 +79,7 @@
         <div class="stats">
           <div class="card stat"><b>${wk}′</b><span>tuần này${prevWk ? ` · ${wk >= prevWk ? '▲' : '▼'} ${Math.abs(wk - prevWk)}′ so với tuần trước` : ''}</span></div>
           <div class="card stat"><b>${(mo / 60).toFixed(1)}h</b><span>30 ngày qua</span></div>
-          <div class="card stat"><b>${L.length}</b><span>từ đã học · ${known} đã thuộc${chat ? ` · ${chat} từ hội thoại` : ''}</span></div>
+          <button class="card stat" id="p-words"><b>${L.length} ›</b><span>từ đã học · ${known} đã thuộc · ${A.fun.canSay()} tự nói được. <u>Xem và kiểm tra</u></span></button>
           <div class="card stat"><b>${A.streakAlive()}🔥</b><span>chuỗi ngày · HSK ${S.level} · ước lượng ${m.levelEst.toFixed(1)}</span></div>
         </div>
         <div class="grid2 p-grid">
@@ -100,6 +100,7 @@
           <label class="field">Mục tiêu học<input class="input" id="p-goal" value="${esc(m.profile.goals)}"></label><label class="field">Sở thích<input class="input" id="p-int" value="${esc(m.profile.interests)}" placeholder="bóng đá, cà phê, quay video…"></label></div>
           ${m.notes.length ? `<ul class="small">${m.notes.map((n, i) => `<li>${esc(n)} <button class="link" data-del="${i}">xóa</button></li>`).join('')}</ul>` : '<p class="small muted">Cô sẽ tự ghi nhớ thêm sau mỗi buổi nói chuyện.</p>'}
           <div class="row"><button class="btn ghost sm" id="p-retest">🧭 Kiểm tra lại trình độ</button></div></div>`;
+      $('#p-words').onclick = () => A.learnedPanel();
       const seg = $('#p-seg'); seg.onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); $('#p-month').innerHTML = bars(b.dataset.v === 'w' ? weeks : month); };
       [['p-name', 'name'], ['p-job', 'job'], ['p-goal', 'goals'], ['p-int', 'interests']].forEach(([id, k]) => $('#' + id).onchange = e => { m.profile[k] = e.target.value.trim(); save(); A.toast('Đã lưu — cô sẽ dùng thông tin này khi nói chuyện.', 1800); });
       view.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { m.notes.splice(+b.dataset.del, 1); save(); A.go('progress'); });
