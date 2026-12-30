@@ -68,36 +68,6 @@
       await sleep(250);
     }
   };
-  /** Luyện một chữ: xem nét → tô theo mẫu → viết không mẫu. Trả về {mistakes, ok}. */
-  A.practiceChar = async (box, ch, { size = 260, onStage, recall = false } = {}) => {
-    const HW = await A.loadHW();
-    box.innerHTML = `<div class="hw-wrap"><svg class="hw-grid" viewBox="0 0 100 100"><path d="M0 0L100 100M100 0L0 100M50 0V100M0 50H100" /></svg><div class="hw"></div></div>`;
-    const el = box.querySelector('.hw');
-    const color = getComputedStyle(document.body).getPropertyValue('--ink').trim() || '#111';
-    /* Mỗi chữ tải nét riêng từ mạng. Tải hỏng thì Hanzi Writer im lặng, bài treo ở khung trống → báo về để bỏ qua không trừ điểm. */
-    let bad; const failed = new Promise(r => bad = () => r({ noData: true })), NO = { noData: true, ok: false, mistakes: 0 };
-    const w = HW.create(el, ch, { width: size, height: size, padding: 10, strokeColor: color, radicalColor: '#0a6cf0', outlineColor: '#c9d6ea', drawingColor: '#e0383e', showCharacter: false, showOutline: true, strokeAnimationSpeed: 1.2, delayBetweenStrokes: 120, drawingWidth: 22, onLoadCharDataError: bad });
-    const quiz = n => Promise.race([failed, new Promise(r => w.quiz({ showHintAfterMisses: n, onComplete: d => r(d) }))]);
-    const stage = s => onStage?.(s, w);
-    // recall: tự viết từ trí nhớ trước (có gợi ý sau 3 lần sai nét). Viết ra được → xong; không ra → học lại đủ 3 bước.
-    if (recall) {
-      stage('memory'); w.hideOutline(); w.hideCharacter();
-      const r1 = await quiz(3); if (r1.noData) return NO;
-      w.showOutline();
-      if ((r1.totalMistakes || 0) <= 2) return { mistakes: r1.totalMistakes || 0, ok: true, writer: w, recalled: true };
-      w.hideCharacter();
-    }
-    stage('watch'); if ((await Promise.race([failed, w.animateCharacter().catch(() => { })]))?.noData) return NO;
-    let total = 0;
-    stage('trace');
-    if ((await quiz(2)).noData) return NO;
-    stage('memory'); w.hideOutline(); w.hideCharacter();
-    const res = await quiz(3); if (res.noData) return NO;
-    total = res.totalMistakes || 0;
-    w.showOutline();
-    return { mistakes: total, ok: total <= 2, writer: w };
-  };
-
   /* ---------- Câu hỏi về từ ---------- */
   function distract(w, n = 3) {
     const pool = (D.byLevel[w.lv] || D.words).concat(w.lv > 1 ? D.byLevel[w.lv - 1] || [] : []);
@@ -165,15 +135,15 @@
      - Xen kẽ từ và ngữ pháp đến hạn. Kết thúc bằng bài Chốt bài (luôn kết thúc bằng câu đúng).
      - Qua bài khi ≥ 70 điểm. Chưa qua → buổi sau học lại ngày đó với lộ trình "Củng cố": phần yếu thêm giờ, phần đã vững bớt giờ. */
   const STEPS = [
-    { key: 'review', name: 'Ôn từ cũ', icon: '🔁', min: 7, why: 'Nhớ lại từ đã học đúng lúc sắp quên — cách nhớ lâu nhất. Có xen câu ngữ pháp cũ đến hạn.' },
-    { key: 'sound', name: 'Phát âm', icon: '🔊', min: 4, why: 'Khởi động tai và miệng: thanh mẫu, vận mẫu, thanh điệu.' },
-    { key: 'new', name: 'Từ mới', icon: '🆕', min: 11, why: 'Học từ mới của ngày: nghe, nhìn, hiểu, rồi kiểm tra ngay theo nhóm 5 từ.' },
-    { key: 'fun', name: 'Đổi món', icon: '🎬', min: 0, why: 'Học qua phim, truyện cười hoặc trò chơi: vui thì mới học được lâu.' },
-    { key: 'grammar', name: 'Ngữ pháp', icon: '🧩', min: 6, why: 'Một mẫu câu mỗi ngày, luyện bằng điền từ và xếp câu.' },
-    { key: 'write', name: 'Chép chữ', icon: '✍️', min: 6, why: 'Viết đúng thứ tự nét; nhớ mặt chữ bằng tay.' },
-    { key: 'shadow', name: 'Nói theo', icon: '🎧', min: 7, why: 'Nghe một câu, nói theo ngay, nghe lại giọng mình cạnh giọng mẫu.' },
-    { key: 'use', name: 'Nói ra được', icon: '💬', min: 6, why: 'Chỉ nhìn tiếng Việt, tự bật ra tiếng Trung. Đây là chỗ biến từ đã học thành từ nói được.' },
-    { key: 'exit', name: 'Chốt bài', icon: '🎯', min: 3, why: 'Kiểm tra nhanh từ mới hôm nay: kết quả thật bạn mang về sau buổi học.' },
+    { key: 'review', name: 'Ôn từ cũ', icon: '🔁', min: 7, goal: 'nhớ đúng từ 8/10 từ cũ, không nhìn đáp án.', why: 'Nhớ lại từ đã học đúng lúc sắp quên — cách nhớ lâu nhất. Có xen câu ngữ pháp cũ đến hạn.' },
+    { key: 'sound', name: 'Phát âm', icon: '🔊', min: 4, goal: 'nghe và chọn đúng thanh từ 8/10 câu.', why: 'Khởi động tai và miệng: thanh mẫu, vận mẫu, thanh điệu.' },
+    { key: 'new', name: 'Từ mới', icon: '🆕', min: 11, goal: 'nhìn chữ là nói được nghĩa của các từ mới hôm nay.', why: 'Học từ mới của ngày: nghe, nhìn, hiểu, rồi kiểm tra ngay theo nhóm 5 từ.' },
+    { key: 'fun', name: 'Đổi món', icon: '🎬', min: 0, goal: 'làm hết bài chính và thấy vui.', why: 'Học qua phim, truyện cười hoặc trò chơi: vui thì mới học được lâu.' },
+    { key: 'grammar', name: 'Ngữ pháp', icon: '🧩', min: 6, goal: 'tự xếp đúng 2 câu với mẫu hôm nay.', why: 'Một mẫu câu mỗi ngày, luyện bằng điền từ và xếp câu.' },
+    { key: 'write', name: 'Chép chữ', icon: '✍️', min: 6, goal: 'tự viết được 6 chữ khi ô trống.', why: 'Viết đúng thứ tự nét; nhớ mặt chữ bằng tay.' },
+    { key: 'shadow', name: 'Nói theo', icon: '🎧', min: 7, goal: '3 câu đạt từ 85 điểm.', why: 'Nghe một câu, nói theo ngay, nghe lại giọng mình cạnh giọng mẫu.' },
+    { key: 'use', name: 'Nói ra được', icon: '💬', min: 6, goal: 'nhìn tiếng Việt, bật ra được 6 từ hoặc câu.', why: 'Chỉ nhìn tiếng Việt, tự bật ra tiếng Trung. Đây là chỗ biến từ đã học thành từ nói được.' },
+    { key: 'exit', name: 'Chốt bài', icon: '🎯', min: 3, goal: 'nhớ từ 8/10 từ mới.', why: 'Kiểm tra nhanh từ mới hôm nay: kết quả thật bạn mang về sau buổi học.' },
   ];
   const PASS = 70;
   const ROUTES = [
@@ -247,7 +217,7 @@
     /* Rời buổi học (sang trang khác): DỪNG HẲN phần đang chạy, nếu không máy vẫn đọc tiếp ở trang mới. Khi "Học tiếp" phần đó được dựng lại. */
     pause() { if (this.running) { this.running = false; if (ctx) ctx.dead = true; clearInterval(timer); save(); } },
     /** Đang ở giữa một buổi (kể cả màn hình nghỉ giữa hai phần, màn hình báo cáo): đồng bộ / cập nhật không được vẽ lại trang. */
-    get busy() { return this.running || !!document.querySelector('#view .transition, #view .report, #view .ses'); },
+    get busy() { return this.running || !!document.querySelector('#view .transition, #view .report, #view .ses, #view #mini'); },
     where() { return ses ? `${ses.own ? 'Bài của tôi «' + ses.own.title + '»' : `Buổi học HSK ${ses.level} ngày ${ses.day}`} (${routeOf(ses).name}) › ${STEPS[ses.step].name}` : ''; },
     /** Bắt đầu buổi học từ tài liệu của người học. */
     startOwn(own) { S.active = newSession(own); save(); ses = S.active; A.closeModal(); renderSession($('#view')); },
@@ -255,6 +225,7 @@
 
   /* ---------- Màn hình buổi học ---------- */
   const stepTitle = i => { const s = STEPS[i], k = A.fun.KINDS[ses.kind]; return s.key === 'fun' && k ? `${k.icon} ${k.name}` : `${s.icon} ${s.name}`; };
+  const guideKey = () => STEPS[ses.step].key === 'fun' ? ses.kind : STEPS[ses.step].key;
   function renderSession(view) {
     A.session.running = true;
     const route = routeOf(ses);
@@ -265,14 +236,14 @@
         <button class="btn ghost sm" id="ses-pause">⏸ Tạm dừng</button></div>
         <div class="ses-progress"><i id="ses-bar"></i></div>
       </div>
-      <div class="step-head"><h2>${stepTitle(ses.step)}${A.fun.hasGuide(STEPS[ses.step].key) ? ' <button class="link small" id="ses-how">❓ Cách học</button>' : ''}</h2><p class="muted">${STEPS[ses.step].why}</p><p class="small route-tag">${route.icon} Lộ trình <b>${route.name}</b></p></div>
+      <div class="step-head"><h2>${stepTitle(ses.step)}${A.fun.hasGuide(guideKey()) ? ' <button class="link small" id="ses-how">❓ Cách học</button>' : ''}</h2>${STEPS[ses.step].key === 'fun' ? '' : `<p class="muted">🎯 <b>Mục tiêu:</b> ${STEPS[ses.step].goal}</p><p class="small route-tag">${route.icon} Lộ trình <b>${route.name}</b></p>`}</div>
       <div id="step" class="card step-body"></div>
       <div class="ses-foot"><button class="btn ghost sm" id="ses-look">📖 Xem lại bài</button><button class="link" id="ses-skip">Bỏ qua phần này</button><button class="link" id="ses-quit" title="Chọn nhầm bài? Thoát ra, buổi này không tính điểm">✕ Thoát buổi</button></div>
     </div>`;
     { const st = view.querySelector('.steps'), now = st?.querySelector('.now'); if (now) st.scrollLeft = now.offsetLeft - st.offsetLeft - (st.clientWidth - now.offsetWidth) / 2; } // điện thoại: dải bước cuộn ngang, luôn thấy bước đang học
     $('#ses-pause').onclick = pauseOverlay;
     $('#ses-look').onclick = lookBack;
-    $('#ses-how')?.addEventListener('click', () => A.fun.guide(STEPS[ses.step].key));
+    $('#ses-how')?.addEventListener('click', () => A.fun.guide(guideKey()));
     $('#ses-quit').onclick = quitSession;
     $('#ses-skip').onclick = () => {
       if (ctx?.core) { ses.left[ses.step] = 0; return endStep(); } /* bài chính đã xong: sang phần sau, KHÔNG trừ điểm (phần còn lại chỉ là luyện thêm cho đủ giờ) */
@@ -540,45 +511,28 @@
       const ws = words(), route = routeOf(ses);
       const chars = [...new Set(ws.flatMap(w => [...w.h].filter(ch => /[\u4e00-\u9fff]/.test(ch))))];
       try { await A.loadHW(); } catch (e) { return fallbackWrite(c, ws); }
-      let i = 0, extra = false; /* extra: đang viết lại cho quen tay, không tính điểm */
-      while (!c.dead && (!c.timeUp || extra) && chars.length) {
-        const ch = chars[i % chars.length], w = ws.find(x => x.h.includes(ch));
-        const round = Math.floor(i / chars.length) + 1;
-        // Lộ trình "nghe viết" / "nhìn nghĩa viết": tự viết từ trí nhớ trước, quên mới xem mẫu (nhớ ra khó hơn nhưng nhớ lâu hơn).
-        /* 💡 Gợi ý cách viết (S.writeHint, mặc định BẬT, người học tự tắt khi đã biết viết): bật thì chữ nào cũng đi đủ xem nét → tô theo nét mờ → tự viết.
-           Tắt thì như trước: lộ trình «nghe viết» / «nhìn nghĩa viết» và từ vòng 2 phải tự viết từ trí nhớ. */
-        const hint = S.writeHint !== false;
-        const recall = !hint && (route.write !== 'trace' || round > 1);
-        const hideHan = recall, hidePy = route.write === 'meaning', hideMean = route.write === 'dictation';
-        const ask0 = route.write === 'dictation' ? 'Nghe và tự viết chữ còn thiếu' : route.write === 'meaning' ? 'Nhìn nghĩa, tự viết chữ' : 'Xem nét rồi viết theo';
-        c.el.innerHTML = `<div class="wboxes"><button class="wbox${hint ? ' on' : ''}" id="whint" aria-pressed="${hint}">💡<b>${hint ? 'Đang hiện gợi ý' : 'Đang ẩn gợi ý'}</b></button><button class="wbox" data-say="${esc(A.tts(w) || ch)}">🔊<b>Nghe</b></button><button class="wbox" id="wredo">🔁<b>Viết lại</b></button><button class="wbox" id="wprev" ${i ? '' : 'disabled'}>◀<b>Chữ trước</b></button><button class="wbox" id="wskip">⏭<b>Bỏ qua</b></button></div>
-          <div class="write-layout"><div><div id="hw"></div></div><div class="write-side">
-          <div class="muted small">Chữ ${i % chars.length + 1}/${chars.length}${round > 1 ? ' · vòng ' + round : ''} · ${ask0}</div>
-          <div class="wc-py" ${hidePy ? 'hidden' : ''}>${esc(w?.p || '')}</div><div class="wc-mean" ${hideMean ? 'hidden' : ''}>${esc(short(w?.m))}</div><div class="han big-word" id="wword">${esc(hideHan ? (w?.h || ch).replace(ch, '＿') : (w?.h || ch))}</div>
-          <div class="wc-sk" id="wdemo" title="Thứ tự nét, lặp lại mỗi 2 giây" ${recall ? 'hidden' : ''}></div>
-          <ol class="stages"><li data-s="watch">Xem thứ tự nét</li><li data-s="trace">Tô theo nét mờ</li><li data-s="memory">Tự viết, không nhìn mẫu</li></ol>
-          <p class="tip small">${recall ? 'Tự nhớ và viết. Sai 3 nét sẽ có gợi ý; viết không ra thì app chuyển sang xem mẫu và tô theo.' : 'Xem thứ tự nét, tô theo nét mờ, rồi tự viết lại. Sai nét sẽ báo đỏ. Vừa viết vừa đọc to.'}</p></div></div>`;
-        A.speak(A.tts(w) || ch);
-        const demo = c.el.querySelector('#wdemo');
-        A.strokeShow(demo, ch, { size: 110 });
-        const skip = new Promise(r => { c.el.querySelector('#wskip').onclick = () => r({ ok: false, mistakes: 9, skipped: true }); c.el.querySelector('#wprev').onclick = () => r({ prev: true }); c.el.querySelector('#wredo').onclick = () => r({ redo: true }); c.el.querySelector('#whint').onclick = () => { S.writeHint = !hint; save(); A.toast(!hint ? '💡 Đã hiện gợi ý: xem nét và tô theo trước khi tự viết.' : 'Đã ẩn gợi ý: tự viết từ trí nhớ.', 2200); r({ redo: true }); }; });
-        const res = await Promise.race([skip, A.practiceChar(c.el.querySelector('#hw'), ch, { recall, size: Math.min(300, innerWidth - 60), onStage: s => { demo.hidden = s === 'memory'; if (s !== 'memory') { const ww = c.el.querySelector('#wword'); if (ww) ww.textContent = w?.h || ch; } c.el.querySelectorAll('.stages li').forEach(li => li.classList.toggle('on', li.dataset.s === s)); } })]);
+      /* Ít chữ mà nhớ thật: chữ đánh dấu khó và từ vừa sai lên trước, chữ đã tự viết được nhiều ngày xuống sau. Bài chính 6 chữ; còn giờ thì viết tiếp. */
+      const wOf = ch => ws.find(x => x.h.includes(ch)), pri = ch => { const w = wOf(ch); return (S.words[w?.id]?.hz ? -4 : 0) + (ses.miss.includes(w?.id) ? -2 : 0) + Math.min(3, A.wroteOk(ch)); };
+      const queue = chars.map((ch, k) => ({ ch, k })).sort((x, y) => pri(x.ch) - pri(y.ch) || x.k - y.k).map(x => ({ ch: x.ch })), CORE = Math.min(6, queue.length);
+      A.preloadHan(queue.slice(0, CORE + 2).map(x => x.ch));
+      let i = 0, extra = false; const scored = new Set(); /* extra: đang viết lại cho quen tay, không tính điểm */
+      if (!queue.length) return;
+      while (!c.dead && (!c.timeUp || extra)) {
+        if (i >= queue.length) { if (queue.length > 60) break; queue.push(...chars.map(ch => ({ ch, again: 1 }))); }
+        const it = queue[i], ch = it.ch, w = wOf(ch), hint = S.writeHint !== false;
+        const ask0 = route.write === 'dictation' ? 'dictation' : route.write === 'meaning' ? 'meaning' : 'trace', hide = !hint;
+        if (!extra) A.speak(A.tts(w) || ch);
+        const res = await A.writePad(c.el, { ch, word: w?.h || ch, say: A.tts(w) || ch, py: w?.p, mean: short(w?.m), hint, hideHan: hide, hidePy: hide && ask0 === 'meaning', hideMean: hide && ask0 === 'dictation', canPrev: i > 0, count: i < CORE ? `${i + 1}/${CORE}` : 'luyện thêm',
+          onHint: on => { S.writeHint = on; save(); A.toast(on ? '💡 Đã bật gợi ý: có nét mẫu để tô theo.' : 'Đã tắt gợi ý: tự viết từ trí nhớ.', 2200); },
+          onDone: r => { A.beep(r.ok); A.speak(A.tts(w) || ch); if (!scored.has(it) && !it.again) { scored.add(it); score(r.ok); if (!r.ok && w) miss(w.id); } } });
         if (c.dead) return;
-        if (res.noData) { A.toast(`Chưa tải được nét của chữ ${ch} (mạng yếu hoặc chữ hiếm). Bỏ qua chữ này, không trừ điểm.`, 2600); chars.splice(i % chars.length, 1); continue; }
+        if (res.noData) { A.toast(`Chưa tải được nét của chữ ${ch} (mạng yếu hoặc chữ hiếm). Bỏ qua chữ này, không trừ điểm.`, 2600); queue.splice(i, 1); const j = chars.indexOf(ch); if (j >= 0) chars.splice(j, 1); if (!chars.length || !queue.length) return fallbackWrite(c, ws); continue; }
         if (res.prev) { extra = false; i = Math.max(0, i - 1); continue; }
-        if (res.redo) continue; /* vừa bật / tắt gợi ý: vẽ lại chính chữ này theo kiểu mới, không tính điểm */
-        if (res.skipped) { if (!extra) { score(false); if (w) miss(w.id); } extra = false; i++; continue; }
-        const ww = c.el.querySelector('#wword'); if (ww) ww.textContent = w?.h || ch;
-        if (!extra) { score(res.ok); if (!res.ok && w) miss(w.id); }
-        A.beep(res.ok); A.toast(res.ok ? (res.recalled ? `🌟 Tự nhớ ra chữ ${ch}!` : `✅ Viết đúng chữ ${ch}`) : `❌ Chữ ${ch}: ${res.mistakes} lỗi nét. Viết lại cho đúng.`, 1800);
-        if (!res.ok) { await sleep(900); continue; } // sai thì viết lại chính chữ đó
-        /* Viết đúng: người học chọn viết lại cho quen tay, hoặc sang chữ sau. */
-        c.el.querySelector('.write-side').insertAdjacentHTML('beforeend', '<div class="wboxes after"><button class="wbox" id="w-again">🔁<b>Viết lại cho quen</b></button><button class="wbox go" id="w-next">▶<b>Chữ tiếp theo</b></button></div>');
-        c.el.querySelectorAll('.wboxes:not(.after) .wbox:not([data-say])').forEach(b => b.disabled = true);
-        const af = c.el.querySelector('.wboxes.after'); af.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-        extra = await new Promise(r => { af.querySelector('#w-again').onclick = () => r(true); af.querySelector('#w-next').onclick = () => r(false); });
-        if (c.dead) return; if (extra) continue;
-        i++; if (i >= chars.length) coreDone(c);
+        if (res.redo) continue;
+        if (res.again) { extra = true; continue; }
+        if (res.skipped) { if (!scored.has(it) && !it.again) { scored.add(it); score(false); if (w) miss(w.id); } }
+        else if (!res.ok && !it.re) queue.splice(Math.min(i + 3, queue.length), 0, { ch, re: 1 }); /* viết sai: gặp lại sau 2 chữ khác */
+        extra = false; i++; if (i >= CORE) coreDone(c);
       }
     },
 
@@ -771,7 +725,7 @@
       opt.strict: phải đạt 90 mới qua (Shadowing). opt.manual: không tự phát mẫu, không tự bật micro, không tự sang câu: người học bấm khi sẵn sàng. opt.rate(): tốc độ đọc mẫu. */
   function speakItem(c, s, box = c.el, opt = {}) {
     return new Promise(res => {
-      const NEED = opt.strict ? 90 : 80;
+      const NEED = opt.strict ? 85 : 80; /* v66: 90 → 85; câu 7 chữ sai một chữ vẫn qua */
       let best = 0, first = null, tries = 0, finished = false, busy = false, epoch = 0;
       const slow = () => opt.card ? opt.rate() : S.talk.slow ? 0.6 : opt.rate?.() || S.rate;
       /* iPhone / iPad chưa có khóa nhận giọng (Whisper): bộ nhận giọng của trình duyệt ở đó hỏng (lần thứ hai trở đi treo), nên KHÔNG thử nữa.
@@ -784,7 +738,7 @@
       if (opt.card) box.innerHTML = opt.card; else box.innerHTML = `<div class="speak-card"><div class="sp-han han" id="sp-han">${esc(s.zh)}</div><div class="py">${esc(s.py)}</div><div class="muted">${esc(s.vi)}</div>
         <div class="row center"><button class="btn ghost" id="sp-listen">🔊 Nghe mẫu</button><button class="btn mic" id="sp-mic">🎤 Bấm và đọc to</button>${canRecord ? '<button class="btn ghost" id="sp-rec" title="Ghi âm giọng bạn, phát lại cạnh giọng mẫu">🎙 Ghi âm & so sánh</button>' : ''}</div>
         <div class="row center small"><label class="switch"><input type="checkbox" id="sp-auto" ${S.talk.auto ? 'checked' : ''}> Tự động bật micro sau khi nghe</label><label class="switch"><input type="checkbox" id="sp-slow" ${S.talk.slow ? 'checked' : ''}> Đọc chậm</label></div>
-        ${opt.strict ? `<p class="small muted center">Chấm gắt: từ ${NEED} điểm mới qua. Điểm của câu = trung bình lần nói ĐẦU và lần tốt nhất, nên hãy nghe kỹ rồi mới nói.</p>` : ''}
+        ${opt.strict ? `<p class="small muted center">Từ ${NEED} điểm là qua. Điểm của câu = trung bình lần nói ĐẦU và lần tốt nhất, nên hãy nghe kỹ rồi mới nói.</p>` : ''}
         <div class="sp-heard" id="sp-heard"></div><div id="sp-take"></div><div class="q-fb" id="sp-fb"></div>
         <div class="row end"><button class="link" id="sp-next">Câu tiếp ▶</button></div></div>`;
       const fb = box.querySelector('#sp-fb'), heard = box.querySelector('#sp-heard'), take = box.querySelector('#sp-take');
@@ -803,7 +757,7 @@
         if (selfOnly()) return selfMode();
         opt.onMic?.(); A.stopSpeak(); stopTake(); busy = true;
         const mb = box.querySelector('#sp-mic'), my = epoch;
-        mb.textContent = '👂 Đang nghe… nói xong chạm để chấm'; heard.textContent = '';
+        mb.textContent = '👂 Đang nghe… nói xong chạm để chấm'; heard.textContent = ''; fb.querySelectorAll('.row.center').forEach(x => x.remove()); /* nút của lần trước: bấm lúc đang nghe sẽ làm kẹt micro */
         let r, side = null;
         try { side = sideRec(); r = await A.listen(t => heard.textContent = t); const stop = await side; if (stop) { const b = await stop(); if (!r.audio) r.audio = b; } }
         catch (e) { r = { error: 'network', msg: e.message }; }
@@ -821,14 +775,14 @@
         tries++;
         /* Chấm theo câu máy nghe ra ĐẦU TIÊN (không chọn phương án đẹp nhất trong các phương án dự phòng: cách đó nâng điểm ảo).
            Máy phải đoán mới ra chữ (độ rõ thấp) thì trừ điểm: đúng chữ nhưng tiếng chưa rõ chưa phải là 100. */
-        const j = A.judge(s.zh, r.text, s.py), clear = typeof r.conf === 'number' && r.conf > 0 ? r.conf : null;
-        const dim = clear != null && clear < 75, sc = dim ? Math.round(j.score * (0.55 + 0.45 * clear / 75)) : j.score;
+        const j = A.judge(s.zh, r.text, s.py, r.alts), clear = typeof r.conf === 'number' && r.conf > 0 ? r.conf : null;
+        const dim = clear != null && clear < 75, low = dim ? Math.round(j.score * (0.55 + 0.45 * clear / 75)) : j.score, sc = j.score >= NEED ? Math.max(NEED, low) : low; /* đúng chữ thì luôn ĐẠT; độ rõ thấp chỉ bớt phần trên mức đạt */
         if (first == null) first = sc;
         best = Math.max(best, sc);
-        box.querySelector('#sp-han').innerHTML = j.html; heard.textContent = 'Máy nghe được: ' + r.text + (clear != null ? ` · độ rõ ${clear}%` : '');
+        box.querySelector('#sp-han').innerHTML = j.html; heard.innerHTML = `Máy nghe được: <span class="han">${esc(j.alt || r.text)}</span> <span class="py">${esc(A.heardPy(j.alt || r.text))}</span>${clear != null ? ` · độ rõ ${clear}%` : ''}`;
         if (r.audio) takeRow(take, r.audio, s, slow);
         const ok = sc >= NEED, tip = A.coach(j); A.beep(ok);
-        if (dim) tip.lines.unshift(`Máy phải đoán mới ra chữ (độ rõ ${clear}%): tiếng còn dính, chưa tròn âm nên bị trừ ${j.score - sc} điểm. Đọc chậm lại, mở miệng rõ từng chữ.`);
+        if (dim && j.score > sc) tip.lines.unshift(`Máy phải đoán mới ra chữ (độ rõ ${clear}%) nên bớt ${j.score - sc} điểm. Đọc chậm lại, mở miệng rõ từng chữ.`);
         const list = tip.lines.length ? `<ul class="coach">${tip.lines.map(l => `<li>${l}</li>`).join('')}</ul>` : '';
         const honest = '<p class="small muted">Máy chấm theo chữ nó nghe ra, chưa đo hết được thanh điệu. Nghe lại giọng mình cạnh giọng mẫu (🎙 / ▶ Giọng tôi) để tự so cho chắc.</p>';
         /* Đọc xong tự thấy chưa ưng (ho, vấp, bị ồn): xóa hẳn lần này, không tính điểm, đọc lại ngay. */
@@ -845,6 +799,9 @@
         }
         fb.innerHTML = `<b class="bad">❌ ${sc}/100: chưa đạt (cần ${NEED}).</b>${list}<p class="small muted">${tries < 3 ? 'Bấm 🔊 Nghe mẫu, rồi 🎤 đọc lại chậm và rõ từng chữ.' : 'Đã 3 lần. Câu này được lưu lại để hôm sau luyện tiếp. Bấm Câu tiếp ▶ hoặc thử thêm.'}</p>`;
         redoBtn();
+        /* Người học chắc mình nói đúng: tính ĐẠT cho câu này và ghi lại máy đã nghe nhầm thành gì (S.misheard) để lần sửa sau dò được. */
+        fb.querySelector('.row.center').insertAdjacentHTML('beforeend', '<button class="btn ghost sm" id="sp-mine">🙋 Tôi nói đúng, máy nghe nhầm</button>');
+        fb.querySelector('#sp-mine').onclick = () => { epoch++; A.misheard(s.zh, r.text); A.stopSpeak(); first = Math.max(first ?? 0, NEED); best = Math.max(best, NEED); fb.innerHTML = `<b class="good">✅ Tính đạt ${NEED}/100.</b> <span class="small muted">Đã ghi lại chỗ máy nghe nhầm.</span>`; const nx = box.querySelector('#sp-next'); if (opt.manual) nx.className = 'btn pulse'; else done(); };
         if (opt.manual) { /* người học tự quyết: đọc lời chỉ, nghe lại, đọc lại; đủ 3 lần thì nút Câu tiếp nổi lên */
           if (tip.say) A.speak(tip.say, 1, 'vi');
           if (tries >= 3) box.querySelector('#sp-next').className = 'btn';
@@ -884,6 +841,8 @@
     });
   }
   A.speakItem = speakItem;
+  A.misheard = (zh, heard) => { (S.misheard ||= []).push({ zh, heard: String(heard || '').slice(0, 60), at: Date.now() }); S.misheard = S.misheard.slice(-40); save(); };
+  A.recTools = { canRecord, recordOnce, takeRow, stopTake, ios: IOSDEV };
 
   /** Nói theo một câu (v65, thay 5 vòng nghe–nhẩm–đọc–shadow cũ vì người học thấy rườm rà). Một màn hình, một nút chính:
       🔊 Nghe → 🎤 Nói theo → nghe giọng mình cạnh giọng mẫu, điểm từng chữ → nói lại hoặc sang câu.
@@ -1108,6 +1067,7 @@
         </div>
       </section>
       ${A.fun.watchHtml()}
+      ${A.fun.filmHtml()}
       ${S.tune && Date.now() - S.tune.at < 3 * 864e5 ? `<section class="card pad"><b>🔧 App vừa chỉnh theo cảm nhận tuần qua của bạn</b><p class="small">${S.tune.lines.map(esc).join(' ')}</p></section>` : ''}
       <section class="stats">
         <div class="card stat"><b>${lvlLearned}/${lvlIds.size}</b><span>từ HSK ${L} đã học</span><div class="mini"><i style="width:${100 * lvlLearned / Math.max(1, lvlIds.size)}%"></i></div></div>
@@ -1123,7 +1083,7 @@
     $('#next-level')?.addEventListener('click', () => { S.level = Math.min(5, L + 1); save(); A.go('today'); });
     $('#own-lesson')?.addEventListener('click', () => A.ownLesson?.open());
     A.sync?.homeCard?.(view.firstElementChild);
-    A.fun.watchBind(view);
+    A.fun.watchBind(view); A.fun.filmBind(view);
     view.querySelectorAll('[data-kind]').forEach(b => b.onclick = () => { S.kindPick = { date: A.dateKey(), kind: b.dataset.kind }; save(); home(view, false); });
     /* Chọn lại cấp độ ngay tại đây (bấm nhầm HSK 1 thì đổi sang HSK 2 một chạm). Buổi đang dở của cấp cũ được bỏ, không tính điểm. */
     view.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => {

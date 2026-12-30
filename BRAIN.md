@@ -637,3 +637,16 @@ Tệp mới: `app/fun.js` (nạp TRƯỚC `session.js`), `app/fun.css` (fun.js t
 - **Sửa lời góp ý:** khóa gộp là `at|text`, nên khi sửa phải `forget('fb:'+at)` rồi đặt `mt` mới hơn.
 
 **Đã thử (trình duyệt 375×812, giọng tắt, micro giả):** mọi mục trên, 0 lỗi JS, không tràn ngang; video phát được trong bài; gộp hai máy sau khi sửa góp ý chỉ còn một bản. **Chưa thử:** iPad / iPhone thật, micro thật, tiếng thật, pháo giấy mốc 5 ngày (khung thử bật giảm chuyển động), học trọn 50 phút liền.
+
+## Phiên 2026-12-30 — v66: 5 góp ý (xem lại từng phần của phim, phim quá khó, Chép chữ không tô được, chấm nói oan)
+
+Tệp mới: `app/write.js` (nạp sau `fun.js`, trước `session.js`), `data/char-py.txt` (âm đọc của chữ ngoài từ vựng, sinh từ `dict.txt`), `data/t2s.txt` (phồn → giản, từng cặp hai chữ, sinh từ `cedict.txt.gz`, bỏ các chữ cũng dùng trong giản thể như 著 乾).
+
+- **Chép chữ, gốc lỗi «tô không được»:** trên điện thoại ô đầu tiên nhìn thấy chỉ là ô chiếu mẫu; ô viết thật nằm dưới màn hình và bị khóa khoảng 8,5 giây. Nay `A.writePad` chỉ có MỘT ô: nét xanh chạy mẫu ngay trong ô (guide) → tô theo chữ mờ (trace) → ô trống tự viết (memory). Cỡ ô tính theo chỗ còn trống; màn hình thấp mà rộng thì xếp hai cột (`.wide2`). Các nút chạy được cả khi nét đang tải. `q()` chỉ tìm trong ô của chính lượt đó.
+- **Phần Chép chữ trong buổi học:** 6 chữ chính; viết sai thì gặp lại sau 2 chữ khác. `S.wr[chữ] = {n, d, f}`: số ngày tự viết được, ngày gần nhất, ngày bị trừ. Đã tự viết được thì bỏ bước tô. Xem mẫu trong lúc tự viết thì không cộng.
+- **Phim 4 phần:** Chuẩn bị · Xem phim (lần 1 hiểu truyện, lần 2 bắt từ khóa) · Kiểm tra (đạt từ 80%) · Kể lại (3/4 câu). Mỗi phần có mục tiêu, các bước, làm lại tới khi đạt, chạm thẻ để vào lại bất cứ phần nào. `S.film[id] = {p:[4 số 0/1], t, drop}`. Phim dở được mở lại lần sau; thẻ ở trang Hôm nay (`F.filmHtml`). Luôn đọc `st()` chứ không giữ tham chiếu, vì đồng bộ thay cả `S`.
+- **Chấm nói (`judge`):** nhận đồng âm, thanh nhẹ, biến điệu, 儿 không cuốn, 两/二, chữ phồn thể, tiếng ậm ừ, nói lặp hoặc vấp rồi nói lại. Không nhận: sai thanh (买 / 卖 được nửa điểm), chữ lạ chen vào, thừa hoặc thiếu 不 / 没 (tối đa 60). Âm hiếm trong `char-py.txt` CHỈ dùng cho chữ ngoài từ vựng, nếu trộn vào thì 哪 và 那 thành đồng âm. Độ rõ thấp của máy nghe không còn làm rớt câu đúng. Luôn hiện chữ và pinyin máy nghe được; nút «🙋 Tôi nói đúng, máy nghe nhầm» ghi vào `S.misheard` (40 mục cuối).
+- **Bấm dừng khi nghe bằng Whisper:** trước đây `finishListen` không làm gì, phải chờ im lặng. Nay dừng máy ghi âm.
+- **Gộp hai máy:** `film` và `wr` gộp theo từng mục (`mergeState`, `RECORDS` trong `sync.js`). Xem phim từ trang Hôm nay (`#mini`) cũng tính là đang bận: đồng bộ và cập nhật không cắt ngang.
+
+**Đã thử (trình duyệt, micro giả, nét vẽ giả bằng cảm ứng):** 390×664, 375×553, 844×390, 820×1100, 1100×740: ô viết và nút nằm trọn màn hình; viết đúng / sai / bỏ qua; phim 4 phần, đồng bộ chen ngang; mọi từ và câu mẫu tự chấm với chính nó đều 100; 0 lỗi JS. **Chưa thử:** iPhone / iPad thật, micro thật, Whisper thật.

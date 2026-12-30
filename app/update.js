@@ -13,7 +13,7 @@
   /* Vừa tải lại bằng địa chỉ có ?v=N: trả thanh địa chỉ về dạng gọn. */
   try { if (/^\?v=\d+(&r=\w+)?$/.test(location.search)) window.history.replaceState(null, '', location.pathname + location.hash); } catch { }
 
-  const busy = () => !!(A.session?.running || document.querySelector('#modal, #lock')
+  const busy = () => !!(A.session?.running || document.querySelector('#modal, #lock, #view #mini')
     || /^#(ai|talk)\b/.test(location.hash) || window.speechSynthesis?.speaking);
 
   async function check(force) {

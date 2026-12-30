@@ -40,77 +40,157 @@
   const top = c => c.el.scrollIntoView?.({ block: 'start' }); /* sang bước mới: đưa đầu khung lên màn hình */
   const yid = u => (String(u).match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/) || String(u).match(/^([\w-]{11})$/) || [])[1];
 
-  /* ---------- 🎬 Xem phim rút từ vựng ---------- */
-  async function video(c, X) {
+  /* ---------- 🎬 Phim: 4 phần, mỗi phần có mục tiêu và mức đạt ----------
+     v66: phim gốc nói nhanh, từ khó. Người học trình độ HSK 1–2 không cần hiểu hết: biết trước truyện + 4 từ khóa, xem lần 1 để hiểu truyện (đọc phụ đề Việt), lần 2 chỉ bắt 4 từ đó,
+     kiểm tra, rồi tự nói được 3 trong 4 câu ngắn. Chạm tên phần để xem lại bất cứ lúc nào. Phim chưa đạt đủ 4 phần thì lần sau mở lại đúng phim đó (S.film[id].p). */
+  const PART = ['Chuẩn bị', 'Xem phim', 'Kiểm tra', 'Kể lại'];
+  const filmOf = id => { const f = (S.film ||= {})[id] ||= {}; f.p ||= [0, 0, 0, 0]; return f; };
+  const passed = id => (S.film?.[id]?.p || []).filter(Boolean).length;
+  const HARD = v => v.lv > S.level;
+  function pickFilm(db) {
+    if (!S.film) { const old = db.videos.filter(v => S.seenFun?.[v.id] && !HARD(v)).sort((a, b) => S.seenFun[b.id] - S.seenFun[a.id])[0]; if (old) filmOf(old.id); } /* phim đã xem ở v65 mà chưa theo được: học lại đúng phim đó theo cách mới */
+    const half = db.videos.filter(v => S.film?.[v.id] && passed(v.id) < 4 && !S.film[v.id].drop).sort((a, b) => (S.seenFun?.[b.id] || 0) - (S.seenFun?.[a.id] || 0))[0]; if (half) return half;
+    const fit = db.videos.filter(v => !HARD(v)); return least(fit.length ? fit : db.videos);
+  }
+  /** 4 từ khóa: từ có trong kho HSK, cấp thấp trước (dễ gặp lại ngoài đời hơn «được mùa»). */
+  const keysOf = v => v.words.map((x, i) => ({ x, r: (D.words.find(w => w.h === x[0] && w.lv > 0)?.lv || 9) * 10 + i })).sort((a, b) => a.r - b.r).slice(0, 4).map(o => o.x);
+
+  async function video(c, X, id) {
     const db = await F.load().catch(() => null);
     if (!db) { c.el.innerHTML = '<p class="bad">Chưa tải được danh sách phim (cần mạng). Bạn sang phần sau nhé.</p><div class="row end"><button class="btn" id="fn-go">Sang phần sau ▶</button></div>'; X.core(c); await click(c.el, '#fn-go'); return; }
-    let v = least(db.videos), go = 'pre';
+    let v = db.videos.find(x => x.id === id) || pickFilm(db), own = null, keys, mine = [], at = 0, scored = new Set(); /* scored: câu đã tính điểm (mỗi câu một lần) */
+    const st = () => own || filmOf(v.id); /* luôn lấy bản đang nằm trong S: đồng bộ có thể thay cả S.film giữa chừng */
+    const open = x => { v = x; own = x.own ? { p: [0, 0, 0, 0] } : null; keys = keysOf(x); mine = []; scored = new Set(); if (st().drop) { delete st().drop; st().t = Date.now(); } at = Math.max(0, st().p.findIndex(p => !p)); save(); };
+    open(v);
+    const pass = (k, ok = 1) => { if (ok) { st().p[k] = 1; st().t = Date.now(); save(); drawTabs(); } };
+    const drawTabs = () => c.el.querySelectorAll('.fn-tab').forEach((b, i) => { b.classList.toggle('on', i === at); b.innerHTML = `${st().p[i] ? '✅' : i + 1} ${PART[i]}`; });
+    const goal = (g, how) => `<div class="fn-goal"><p>🎯 <b>Mục tiêu:</b> ${g}</p><ol>${how.map(x => `<li>${x}</li>`).join('')}</ol></div>`;
+    const wordCards = L => `<div class="fn-words">${L.map(([h, p, m]) => `<button class="bd" data-say="${esc(h)}"><b class="han">${esc(h)}</b><i class="py">${esc(p)}</i><span>${esc(m)}</span></button>`).join('')}</div>`;
+    const lines = L => L.map(([z, p, m]) => `<div class="wc-ex">${say(z)}<div><div class="han">${esc(z)}</div><div class="py small">${esc(p)}</div><div class="muted small">${esc(m)}</div></div></div>`).join('');
+    const btns = (b, L) => new Promise(r => { b.querySelectorAll('[data-go]').forEach(x => x.onclick = () => r(L[x.dataset.go])); });
+    const quizWord = async (b, [h, p, m], mode) => X.ask(b, { info: `<b class="han">${esc(h)}</b><span class="py">${esc(p)}</span><span>${esc(m)}</span>`, say: h, audio: h, prompt: `<div class="q-han">${mode ? '👂' : esc(h)}</div><p class="muted small">${mode ? 'Nghe từ này, nghĩa là gì?' : 'Từ này nghĩa là gì?'} ${say(h)}</p>`, choices: shuffle([m, ...shuffle((v.words.length > 3 ? v.words : [...v.words, ...D.words.slice(0, 40).map(w => [w.h, w.p, short(w.m)])]).map(x => x[2]).filter(x => x !== m)).slice(0, 3)]).map(x => ({ label: esc(x), ok: x === m })) });
+
+    /* Mỗi phần vẽ vào ô riêng b; trả về số phần kế tiếp hoặc 'end'. */
+    const RUNP = [
+      async b => {
+        const own = !keys.length;
+        b.innerHTML = (own ? goal('Chọn phim vừa sức, bạn hiểu truyện là được.', ['Xem có phụ đề.', 'Gặp từ hay thì lưu lại.']) : goal(`nhớ nghĩa <b>${keys.length} từ khóa</b> và biết trước truyện.`, ['Đọc tóm tắt truyện.', 'Bấm từng từ, đọc to 2 lần.', 'Bấm «Kiểm tra từ». Đúng hết là đạt.']))
+          + `<h3>🎬 <span class="han">${esc(v.zh)}</span> · ${esc(v.vi)}${v.min ? ` <span class="small muted">${v.min}</span>` : ''}</h3>${!v.own && HARD(v) ? '<p class="warn small">Phim này khó hơn trình độ của bạn. Chỉ cần bắt được vài từ khóa.</p>' : ''}${v.gist ? `<p class="tip small">${esc(v.gist)}</p>` : ''}
+          ${keys.length ? wordCards(keys) : ''}
+          ${v.retell.length ? `<details class="peek"><summary>📖 Đọc trước truyện bằng ${v.retell.length} câu dễ</summary>${lines(v.retell)}</details>` : ''}
+          <button class="btn big wide" data-go="ok">${own ? 'Xem phim ▶' : 'Kiểm tra từ ▶'}</button>
+          <details class="peek"><summary>🔀 Chọn phim khác, hoặc dán link YouTube</summary><div class="fn-list">${[...db.videos].sort((x, y) => x.lv - y.lv).map(x => `<button class="fn-pick${x.id === v.id ? ' on' : ''}" data-v="${x.id}"><b class="han">${esc(x.zh)}</b><span class="small">${esc(x.vi)} · ${x.min} · ${HARD(x) ? '🔴 khó' : '🟢 vừa sức'}${S.film?.[x.id] ? ` · đạt ${passed(x.id)}/4` : ''}</span></button>`).join('')}</div>
+            <div class="row"><input class="input" id="fn-url" placeholder="Dán link YouTube" inputmode="url"><button class="btn ghost" id="fn-use">Dùng link này</button></div></details>`;
+        const r = await new Promise(res => {
+          b.querySelector('[data-go]').onclick = () => res('ok');
+          b.querySelectorAll('[data-v]').forEach(x => x.onclick = () => { if (S.film?.[v.id] && !passed(v.id)) delete S.film[v.id]; else if (S.film?.[v.id] && passed(v.id) < 4) { S.film[v.id].drop = 1; S.film[v.id].t = Date.now(); } open(db.videos.find(y => y.id === x.dataset.v)); res('re'); });
+          b.querySelector('#fn-use').onclick = () => { const y = yid(b.querySelector('#fn-url').value.trim()); if (!y) return A.toast('Link YouTube chưa đúng. Ví dụ: https://www.youtube.com/watch?v=…'); open({ id: y, own: 1, zh: '我的视频', vi: 'Phim bạn chọn', min: '', lv: 0, words: [], retell: [], q: [] }); res('own'); };
+        });
+        if (r === 're') return at; if (r === 'own' || own) { pass(0); return 1; }
+        const qs = shuffle(keys).map(k => ({ k })); let n = 0;
+        while (qs.length) { const q = qs.shift(), ok = await quizWord(b, q.k, n++ % 2); if (!ok) qs.push(q); }
+        keys.forEach(k => learnWord(k, 'film')); save(); pass(0); A.act(2); A.toast('✅ Nhớ đủ từ khóa. Giờ xem phim, tai sẽ bắt được chúng.', 2600); return 1;
+      },
+      async b => {
+        let turn = 1; const need = Math.min(2, keys.length), hit = new Set();
+        const G = [['hiểu truyện: ai, chuyện gì xảy ra, kết thế nào.', ['Cứ đọc phụ đề tiếng Việt, chưa cần nghe hiểu.', 'Nhìn hình, đoán chuyện.', 'Hết phim bấm nút dưới.']], [`nghe ra <b>ít nhất ${need} từ khóa</b>.`, ['Tua về đầu phim, xem lại.', 'Nghe thấy từ nào thì chạm từ đó.', 'Nhanh quá thì bấm ⚙️ trong phim, chọn tốc độ 0.75.']]];
+        b.innerHTML = `<div id="fn-g"></div><div class="fn-video"><iframe src="https://www.youtube-nocookie.com/embed/${v.id}?playsinline=1&rel=0" title="${esc(v.vi)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+          ${keys.length ? `<div class="chips fn-hear">${keys.map(([h, p, m], i) => `<button class="chip" data-w="${i}"><span class="han">${esc(h)}</span> <span class="small">${esc(p)} · ${esc(m)}</span></button>`).join('')}</div>` : ''}
+          <button class="btn big wide" id="fn-done"></button>
+          <details class="peek"${v.own ? ' open' : ''}><summary>＋ Lưu từ hay gặp trong phim</summary><div class="row fn-add"><input class="input" id="fn-w" placeholder="朋友, pengyou, bạn"><button class="btn ghost" id="fn-wadd">＋ Lưu từ</button></div><div class="chips" id="fn-mine"></div></details>
+          <p class="small muted">Không phát được? <a href="https://www.youtube.com/watch?v=${v.id}" target="_blank" rel="noopener">Mở trên YouTube</a> rồi quay lại đây.</p>`;
+        const draw = () => { b.querySelector('#fn-g').innerHTML = goal(`<span class="badge">Lần ${turn}</span> ${G[turn - 1][0]}`, G[turn - 1][1]); b.querySelector('#fn-done').textContent = turn === 1 && need ? 'Xong lần 1, tôi hiểu truyện ▶' : 'Xem xong ▶'; }; draw();
+        b.querySelectorAll('[data-w]').forEach(x => x.onclick = () => { x.classList.toggle('on'); x.classList.contains('on') ? hit.add(x.dataset.w) : hit.delete(x.dataset.w); });
+        const inp = b.querySelector('#fn-w'), add = async () => {
+          const q = inp.value.trim(); if (!q) return; let w = null;
+          if (/[\u4e00-\u9fff]/.test(q)) { const h = q.replace(/[^\u4e00-\u9fff]/g, ''); w = D.words.find(x => x.h === h); if (!w) { const e = await A.dict?.info?.(h).catch(() => null); if (e?.p) w = learnWord([h, e.p, e.m], 'film'); } }
+          else { const p = A.plain(q), l = q.toLowerCase(); w = D.words.find(x => A.plain(x.p) === p) || D.words.find(x => x.m.toLowerCase().split(/[·;,]/).some(s => s.trim() === l)); }
+          if (!inp.isConnected) return; if (!w) return A.toast('Chưa tìm thấy từ này trong từ điển. Thử gõ chữ Hán.');
+          if (!S.words[w.id]) S.words[w.id] = { box: 0, due: A.dayNum() + 1, ok: 0, bad: 0, t: Date.now() };
+          if (!mine.includes(w)) mine.push(w); save(); inp.value = ''; b.querySelector('#fn-mine').innerHTML = mine.map(x => `<button class="chip on" data-say="${esc(A.tts(x))}"><span class="han">${esc(x.h)}</span> ${esc(short(x.m))}</button>`).join('');
+        };
+        b.querySelector('#fn-wadd').onclick = add; inp.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) add(); };
+        for (let warned = false; ;) {
+          await click(b, '#fn-done'); A.act(2); if (!v.own) seen(v.id);
+          if (turn === 1 && need) { turn = 2; draw(); b.scrollIntoView({ block: 'start' }); continue; }
+          if (hit.size < need && !warned) { warned = true; A.toast(`Mới bắt được ${hit.size}/${need} từ. Xem lại một đoạn nữa, hoặc bấm lần nữa để đi tiếp.`, 3600); b.querySelector('#fn-done').textContent = 'Vẫn đi tiếp ▶'; continue; }
+          pass(1, hit.size >= need); return 2;
+        }
+      },
+      async b => {
+        const qw = [...keys, ...mine.map(w => [w.h, w.p, short(w.m)])], total = qw.length + v.q.length, bad = [];
+        if (!total) { b.innerHTML = goal('có ít nhất một từ mới từ phim này.', ['Bạn chưa lưu từ nào.', 'Quay lại phim, lưu 2–3 từ bạn nghe thấy.']) + '<div class="row"><button class="btn" data-go="v">🎬 Quay lại phim</button><button class="btn ghost" data-go="n">Đi tiếp ▶</button></div>'; X.core(c); return btns(b, { v: 1, n: 3 }); }
+        b.innerHTML = goal('đúng từ <b>80%</b>.', [`${total} câu: nghe từ khóa${v.q.length ? ' và hỏi về truyện' : ''}.`, 'Chưa đạt thì xem lại phần bị sai, rồi làm lại.']) + '<button class="btn big wide" data-go="ok">Bắt đầu ▶</button>'; await btns(b, { ok: 1 });
+        let good = 0; const once = k => !scored.has(k) && !!scored.add(k);
+        for (const k of shuffle(qw)) { const ok = await quizWord(b, k, 1); if (once(k[0])) { X.score(ok); const w = D.words.find(x => x.h === k[0]) || (S.custom || []).find(x => x.h === k[0]); if (w && S.words[w.id]) { A.grade(w.id, ok); if (!ok) X.miss?.(w.id); } } ok ? good++ : bad.push(k); }
+        let story = 0; for (const [q, o, a] of v.q) { const ok = await X.ask(b, { prompt: `<p class="small muted">🎬 Nội dung phim</p><div class="q-mean">${esc(q)}</div>`, choices: shuffle(o.map((t, i) => ({ label: esc(t), ok: i === a }))) }); if (once(q)) X.score(ok); ok ? good++ : story++; }
+        const pc = Math.round(100 * good / total), ok = pc >= 80; pass(2, ok); X.core(c); save();
+        b.innerHTML = `<div class="center"><div class="big-score">${good}/${total}</div><h3>${ok ? '✅ Đạt!' : `🔁 Chưa đạt (cần 80%, bạn được ${pc}%)`}</h3></div>${bad.length ? `<p><b>Từ cần học lại:</b></p>${wordCards(bad)}` : ''}${story ? '<p>Phần truyện chưa chắc: xem lại phim, đọc phụ đề Việt.</p>' : ''}
+          <div class="fn-next">${ok ? '<button class="btn big" data-go="n">Sang Kể lại ▶</button><button class="btn ghost" data-go="a">🔁 Làm lại</button>' : '<button class="btn big" data-go="a">🔁 Làm lại</button><button class="btn ghost" data-go="v">🎬 Xem lại phim</button><button class="btn ghost" data-go="w">📖 Học lại từ</button><button class="link" data-go="n">Để sau, đi tiếp ▶</button>'}</div>`;
+        return btns(b, { a: 2, v: 1, w: 0, n: 3 });
+      },
+      async b => {
+        X.core(c);
+        if (!v.retell.length) {
+          const ws = [...keys.map(k => D.words.find(w => w.h === k[0])).filter(Boolean), ...mine];
+          b.innerHTML = goal('nói được <b>2 câu</b> về phim, mỗi câu dùng một từ dưới đây.', ['Câu thật ngắn, ví dụ: 我喜欢… (tôi thích…).', 'Nói sai cũng được, miễn là nói thành tiếng.']) + `<div class="chips">${ws.map(w => `<button class="chip" data-say="${esc(A.tts(w))}"><span class="han">${esc(w.h)}</span> ${esc(short(w.m))}</button>`).join('')}</div><button class="btn big wide" data-go="ok">✅ Tôi đã nói 2 câu ▶</button>`;
+          await btns(b, { ok: 1 }); pass(3); A.act(1); return 'end';
+        }
+        const L = v.retell, need = Math.max(1, L.length - 1); let good = 0;
+        for (let i = 0; i < L.length; i++) {
+          const [z, p, m] = L[i];
+          b.innerHTML = goal(`tự nói được <b>${need}/${L.length} câu</b> khi chỉ nhìn tiếng Việt.`, ['Nghe, đọc to theo 2 lần.', 'Che chữ, tự nói lại.']) + `<p class="small muted">Câu ${i + 1}/${L.length} · đã nói được ${good}</p>${lines([L[i]])}<button class="btn big wide" data-go="ok">🙈 Che chữ, tôi tự nói ▶</button>`;
+          A.speak(z, 0.7); await btns(b, { ok: 1 }); A.stopSpeak();
+          const box = document.createElement('div'); b.replaceChildren(box);
+          const g = await card({ el: box, get dead() { return c.dead || !box.isConnected; } }, { h: z, p, m, e: z, ep: p, ev: m }, 2, z, p, m, i + 1); if (g >= 60) good++;
+        }
+        const ok = good >= need; pass(3, ok);
+        b.innerHTML = `<div class="center"><div class="big-score">${good}/${L.length}</div><h3>${ok ? '✅ Bạn đã tự kể được truyện này!' : `🔁 Cần ${need} câu. Nghe lại rồi thử lần nữa.`}</h3></div><div class="fn-next">${ok ? '<button class="btn big" data-go="n">Xong ▶</button><button class="btn ghost" data-go="a">🔁 Kể lại lần nữa</button>' : '<button class="btn big" data-go="a">🔁 Thử lại</button><button class="link" data-go="n">Để sau ▶</button>'}</div>`;
+        return btns(b, { a: 3, n: 'end' });
+      },
+    ];
+    c.el.innerHTML = `<div class="fn-steps">${PART.map((_, i) => `<button class="fn-tab" data-p="${i}"></button>`).join('')}</div><div id="fn-b"></div>`;
+    let jump; c.el.querySelectorAll('.fn-tab').forEach(b => b.onclick = () => jump?.(+b.dataset.p));
     for (;;) {
-      /* Bước 1: làm quen từ trước khi xem (biết trước từ khóa thì nghe mới kịp). */
-      c.el.innerHTML = `<div class="fn-steps"><b class="on">1 Từ khóa</b><b>2 Xem phim</b><b>3 Kiểm tra</b><b>4 Kể lại</b></div>
-        <h3>🎬 <span class="han">${esc(v.zh)}</span></h3><p>${esc(v.vi)}${v.min ? ` · ${v.min}` : ''}</p>${v.gist ? `<p class="tip small">${esc(v.gist)}</p>` : ''}
-        ${v.words.length ? `<p class="small muted">Chạm từng từ để nghe. Lát nữa xem phim, cố bắt cho được các từ này.</p><div class="fn-words">${v.words.map(([h, p, m]) => `<button class="bd" data-say="${esc(h)}"><b class="han">${esc(h)}</b><i class="py">${esc(p)}</i><span>${esc(m)}</span></button>`).join('')}</div>` : ''}
-        <button class="btn big wide" id="fn-go">▶ Xem phim</button>
-        <details class="peek"><summary>🔀 Chọn phim khác, hoặc dán link YouTube của bạn</summary><div class="fn-list">${db.videos.map(x => `<button class="fn-pick${x.id === v.id ? ' on' : ''}" data-v="${x.id}"><b class="han">${esc(x.zh)}</b><span class="small">${esc(x.vi)} · ${x.min}${S.seenFun?.[x.id] ? ' · đã xem' : ''}</span></button>`).join('')}</div>
-          <div class="row"><input class="input" id="fn-url" placeholder="Dán link YouTube" inputmode="url"><button class="btn ghost" id="fn-use">Dùng link này</button></div></details>`;
-      go = await new Promise(r => {
-        c.el.querySelector('#fn-go').onclick = () => r('ok');
-        c.el.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { v = db.videos.find(x => x.id === b.dataset.v); r('re'); });
-        c.el.querySelector('#fn-use').onclick = () => { const id = yid(c.el.querySelector('#fn-url').value.trim()); if (!id) return A.toast('Link YouTube chưa đúng. Ví dụ: https://www.youtube.com/watch?v=…'); v = { id, zh: '我的视频', vi: 'Phim bạn chọn', min: '', words: [], retell: [], q: [] }; r('ok'); };
-      });
-      if (c.dead) return; if (go === 'ok') break;
+      const old = c.el.querySelector('#fn-b'), b = old.cloneNode(false); old.replaceWith(b); drawTabs(); A.stopSpeak(); A.stopListen(); if (at) top(c);
+      const go = await Promise.race([new Promise(r => jump = r), RUNP[at](b)]); if (c.dead) return;
+      if (go !== 'end') { at = go; continue; }
+      const left = PART.filter((_, i) => !st().p[i]); drawTabs();
+      if (!left.length || v.own) return A.toast('🎉 Đạt đủ các phần của phim này!', 2600);
+      b.innerHTML = `<div class="center"><h3>Còn ${left.length} phần chưa đạt</h3><p>${left.map(x => `🔁 ${x}`).join(' · ')}</p><p class="small muted">Xem lại bao nhiêu lần cũng được. Để sau thì lần tới app mở lại đúng phim này.</p></div><div class="fn-next"><button class="btn big" data-go="r">🔁 Làm phần chưa đạt</button><button class="btn ghost" data-go="x">Để lần sau ▶</button></div>`;
+      const z = await Promise.race([new Promise(r => jump = r), btns(b, { r: st().p.findIndex(p => !p), x: 'out' })]); if (c.dead || z === 'out') return; at = z;
     }
-    A.stopSpeak(); const mine = [];
-    c.el.innerHTML = `<div class="fn-steps"><b>1 Từ khóa</b><b class="on">2 Xem phim</b><b>3 Kiểm tra</b><b>4 Kể lại</b></div>
-      <div class="fn-video"><iframe src="https://www.youtube-nocookie.com/embed/${v.id}?playsinline=1&rel=0" title="${esc(v.vi)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
-      <p class="small muted">Không phát được? <a href="https://www.youtube.com/watch?v=${v.id}" target="_blank" rel="noopener">Mở trên YouTube</a> rồi quay lại đây.</p>
-      ${v.words.length ? `<p class="small"><b>Nghe thấy từ nào thì chạm từ đó:</b></p><div class="chips fn-hear">${v.words.map(([h], i) => `<button class="chip han" data-w="${i}">${esc(h)}</button>`).join('')}</div>` : ''}
-      <label class="small"><b>Từ hay khác trong phim</b> (gõ chữ Hán, pinyin hoặc nghĩa Việt)</label><div class="row fn-add"><input class="input" id="fn-w" placeholder="Ví dụ: 朋友, pengyou, bạn"><button class="btn ghost" id="fn-wadd">＋ Lưu từ</button></div><div class="chips" id="fn-mine"></div>
-      <button class="btn big wide" id="fn-done">Xem xong ▶</button>`;
-    top(c); c.el.querySelectorAll('[data-w]').forEach(b => b.onclick = () => b.classList.toggle('on'));
-    const inp = c.el.querySelector('#fn-w'), add = async () => {
-      const q = inp.value.trim(); if (!q) return; let w = null;
-      if (/[\u4e00-\u9fff]/.test(q)) { const h = q.replace(/[^\u4e00-\u9fff]/g, ''); w = D.words.find(x => x.h === h); if (!w) { const e = await A.dict?.info?.(h).catch(() => null); if (e?.p) w = learnWord([h, e.p, e.m], 'film'); } }
-      else { const p = A.plain(q), l = q.toLowerCase(); w = D.words.find(x => A.plain(x.p) === p) || D.words.find(x => x.m.toLowerCase().split(/[·;,]/).some(s => s.trim() === l)); }
-      if (!inp.isConnected) return; if (!w) return A.toast('Chưa tìm thấy từ này trong từ điển. Thử gõ chữ Hán.');
-      if (!S.words[w.id]) S.words[w.id] = { box: 0, due: A.dayNum() + 1, ok: 0, bad: 0, t: Date.now() };
-      if (!mine.includes(w)) mine.push(w); save(); inp.value = ''; c.el.querySelector('#fn-mine').innerHTML = mine.map(x => `<button class="chip on" data-say="${esc(A.tts(x))}"><span class="han">${esc(x.h)}</span> ${esc(short(x.m))}</button>`).join('');
-    };
-    c.el.querySelector('#fn-wadd').onclick = add; inp.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) add(); };
-    await click(c.el, '#fn-done'); if (c.dead) return;
-    seen(v.id); A.act(3);
-    const ws = [...v.words.map(x => learnWord(x, 'film')), ...mine].filter(Boolean); save();
-    /* Bước 3: mỗi từ một câu, thêm câu hỏi nội dung. */
-    top(c); const pool = v.words.map(x => x[2]);
-    for (const [h, p, m] of shuffle(v.words)) {
-      const w = D.words.find(x => x.h === h) || D.byId[ws.find(x => x.h === h)?.id], ds = shuffle(pool.filter(x => x !== m)).slice(0, 3);
-      const ok = await X.ask(c.el, { info: `<b class="han">${esc(h)}</b><span class="py">${esc(p)}</span><span>${esc(m)}</span>`, say: h, audio: h, prompt: `<p class="small muted">🎬 Từ trong phim</p><div class="q-han">${esc(h)}</div>`, choices: shuffle([m, ...ds]).map(x => ({ label: esc(x), ok: x === m })) });
-      if (c.dead) return; X.score(ok); if (w) { A.grade(w.id, ok); if (!ok) X.miss(w.id); }
-    }
-    for (const [q, o, a] of v.q) { const ok = await X.ask(c.el, { prompt: `<p class="small muted">🎬 Nội dung phim</p><div class="q-mean">${esc(q)}</div>`, choices: shuffle(o.map((t, i) => ({ label: esc(t), ok: i === a }))) }); if (c.dead) return; X.score(ok); }
-    X.core(c);
-    /* Bước 4: kể lại. */
-    c.el.innerHTML = `<div class="fn-steps"><b>1 Từ khóa</b><b>2 Xem phim</b><b>3 Kiểm tra</b><b class="on">4 Kể lại</b></div><h3>🗣️ Kể lại phim bằng vài câu ngắn</h3>
-      ${v.retell.length ? `<p class="small muted">Chạm 🔊 nghe từng câu, đọc to theo. Sau đó che chữ và tự kể.</p>${v.retell.map(([z, p, m]) => `<div class="wc-ex">${say(z)}<div><div class="han">${esc(z)}</div><div class="py small">${esc(p)}</div><div class="muted small">${esc(m)}</div></div></div>`).join('')}` : `<p>Dùng 3 từ bất kỳ dưới đây, nói 3 câu về phim (nói sai cũng được, miễn là nói thành tiếng):</p><div class="chips">${ws.slice(0, 8).map(w => `<button class="chip" data-say="${esc(A.tts(w))}"><span class="han">${esc(w.h)}</span> ${esc(short(w.m))}</button>`).join('')}</div>`}
-      <button class="btn big wide" id="fn-end">✅ Tôi đã kể thành tiếng ▶</button>`;
-    top(c); await click(c.el, '#fn-end'); A.act(1);
   }
+  /** Trang Hôm nay: phim đang học dở, mở lại lúc nào cũng được (không cần vào buổi học). */
+  F.filmHtml = () => {
+    const ks = Object.keys(S.film || {}).sort((a, b) => (S.film[b].t || 0) - (S.film[a].t || 0)), half = ks.find(k => passed(k) < 4 && passed(k) > 0 && !S.film[k].drop), id = half || ks.find(k => passed(k) === 4);
+    return id ? `<button class="card pad fn-half" id="fn-half" data-f="${esc(id)}"><b>🎬 ${half ? `Phim đang học: đạt ${passed(id)}/4 phần` : 'Xem lại phim đã học'}</b><span class="small muted">${half ? 'Chạm để xem lại hoặc làm nốt phần chưa đạt.' : 'Chạm để xem lại phim, từ khóa hoặc kể lại.'}</span></button>` : '';
+  };
+  F.filmBind = view => { const b = view.querySelector('#fn-half'); if (b) b.onclick = () => F.film(b.dataset.f); };
+  F.film = async id => {
+    $('#view').innerHTML = '<div class="card step-body" id="mini"></div><div class="row"><button class="btn ghost" id="mini-x">✕ Về Hôm nay</button></div>'; scrollTo(0, 0); $('#mini-x').onclick = () => A.go('today');
+    const el = $('#mini'), c = { el, get dead() { return !el.isConnected; }, timeUp: true };
+    await video(c, { ask: (b, q) => A.askQ(b, q), score() { }, miss() { }, core() { } }, id); if (!c.dead) A.go('today');
+  };
 
   /* ---------- 😂 Truyện cười ---------- */
   async function story(c, X) {
     const db = await F.load().catch(() => null); if (!db) { c.el.innerHTML = '<p class="bad">Chưa tải được truyện (cần mạng).</p><div class="row end"><button class="btn" id="fn-go">Sang phần sau ▶</button></div>'; X.core(c); await click(c.el, '#fn-go'); return; }
-    const s = least(db.stories), who = [...new Set(s.lines.map(l => l[0]))];
+    let again = false; const s = least(db.stories), who = [...new Set(s.lines.map(l => l[0]))];
     const row = ([w, z, p, m], hide) => `<div class="fn-line${who.indexOf(w) % 2 ? ' r' : ''}${hide ? ' hide' : ''}"><small>${esc(w)}</small><div class="fn-bub"><div class="han">${esc(z)}</div><div class="py small">${esc(p)}</div><div class="small muted fn-vi">${esc(m)}</div>${say(z)}</div></div>`;
     /* Đọc lần 1: từng câu hiện dần, nghĩa Việt che lại, chạm mới xem. */
-    c.el.innerHTML = `<h3>${s.icon} <span class="han">${esc(s.zh)}</span></h3><p class="small muted">Nghe từng câu, thử tự hiểu trước. Chạm vào câu để xem nghĩa.</p><div class="fn-chat"></div><button class="btn big wide" id="fn-next">Câu tiếp ▶</button>`;
+    for (let good = false; !good;) {
+    c.el.innerHTML = `<h3>${s.icon} <span class="han">${esc(s.zh)}</span></h3><div class="fn-goal"><p>🎯 <b>Mục tiêu:</b> hiểu chỗ buồn cười (đúng hết câu hỏi), rồi đọc trọn vai của mình.</p><ol><li>Nghe từng câu, tự đoán nghĩa.</li><li>Chạm vào câu để xem nghĩa.</li></ol></div><div class="fn-chat"></div><button class="btn big wide" id="fn-next">Câu tiếp ▶</button>`;
     const chat = c.el.querySelector('.fn-chat'), nx = c.el.querySelector('#fn-next');
     chat.onclick = e => e.target.closest('.fn-line')?.classList.add('open');
     for (let i = 0; i < s.lines.length; i++) {
       chat.insertAdjacentHTML('beforeend', row(s.lines[i])); chat.lastElementChild.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); A.speak(s.lines[i][1]);
       if (i === s.lines.length - 1) nx.textContent = 'Hiểu rồi, trả lời câu hỏi ▶'; await click(c.el, '#fn-next'); if (c.dead) return;
     }
-    seen(s.id); A.act(2); A.stopSpeak();
-    for (const [q, o, a] of s.q) { const ok = await X.ask(c.el, { prompt: `<div class="q-mean">${esc(q)}</div>`, choices: shuffle(o.map((t, i) => ({ label: esc(t), ok: i === a }))) }); if (c.dead) return; X.score(ok); }
+    seen(s.id); A.act(2); A.stopSpeak(); let bad = 0;
+    for (const [q, o, a] of s.q) { const ok = await X.ask(c.el, { prompt: `<div class="q-mean">${esc(q)}</div>`, choices: shuffle(o.map((t, i) => ({ label: esc(t), ok: i === a }))) }); if (c.dead) return; if (!again) X.score(ok); if (!ok) bad++; }
+    good = !bad; if (bad) { again = true; c.el.innerHTML = '<div class="center"><h3>🔁 Chưa hiểu hết truyện</h3><p>Đọc lại một lượt, nhớ chạm vào câu để xem nghĩa.</p></div><div class="fn-next"><button class="btn big" id="fn-re">📖 Đọc lại truyện</button><button class="link" id="fn-ok">Đi tiếp ▶</button></div>'; const z = await Promise.race([click(c.el, '#fn-re'), click(c.el, '#fn-ok')]); if (c.dead) return; good = z.id === 'fn-ok'; }
+    }
     /* Đóng vai: máy đọc vai kia, người học đọc vai mình. */
     for (let turn = 0; turn < who.length && !c.dead; turn++) {
       const me = who[turn];
@@ -129,7 +209,7 @@
 
   /* ---------- 🎮 Trò chơi ngay trong buổi học ---------- */
   async function game(c, X) {
-    c.el.innerHTML = `<p class="tip">Chơi ít nhất hai trò. Từ trong trò chơi là từ bạn đã học.</p><div class="game-cards">${[['match', '⚡', 'Ghép đôi'], ['rain', '🌧️', 'Mưa chữ'], ['ear', '👂', 'Tai thính']].map(([k, i, n]) => `<button class="card game-card" data-g="${k}"><span>${i}</span><b>${n}</b><i>Kỷ lục: ${S.best[k] || 0}</i></button>`).join('')}</div><div id="fn-game" class="card pad" hidden></div><button class="btn big wide" id="fn-end">Chơi đủ rồi ▶</button>`;
+    c.el.innerHTML = `<div class="fn-goal"><p>🎯 <b>Mục tiêu:</b> chơi ít nhất hai trò, phá một kỷ lục của mình.</p><ol><li>Từ trong trò chơi là từ bạn đã học.</li><li>Gặp từ nào thì đọc to từ đó.</li></ol></div><div class="game-cards">${[['match', '⚡', 'Ghép đôi'], ['rain', '🌧️', 'Mưa chữ'], ['ear', '👂', 'Tai thính']].map(([k, i, n]) => `<button class="card game-card" data-g="${k}"><span>${i}</span><b>${n}</b><i>Kỷ lục: ${S.best[k] || 0}</i></button>`).join('')}</div><div id="fn-game" class="card pad" hidden></div><button class="btn big wide" id="fn-end">Chơi đủ rồi ▶</button>`;
     let n = 0; const g = c.el.querySelector('#fn-game');
     c.el.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { if (!b.classList.contains('on')) { b.classList.add('on'); n++; } A.act(5); if (n >= 2) X.core(c); A.games[b.dataset.g](g); });
     await click(c.el, '#fn-end'); g.remove(); X.core(c);
@@ -166,30 +246,53 @@
     return new Promise(res => {
       const free = rung === 3, el = c.el; let shown = false, busy = false;
       el.innerHTML = `<div class="us"><div class="us-top"><span>Câu ${k}</span><span class="us-lv">${RUNG.map((_, i) => `<i class="${i <= rung ? 'on' : ''}"></i>`).join('')} ${RUNG[rung]}</span></div>
-        <p class="small muted">${free ? 'Nói một câu thật về bạn, có dùng từ:' : 'Nói bằng tiếng Trung:'}</p><div class="us-vi">${free ? `<span class="han">${esc(w.h)}</span> <small>${esc(w.p)} · ${esc(short(w.m))}</small>` : esc(vi)}</div>
-        ${rung === 1 ? `<p class="us-hint">💡 <span class="han">${esc(w.h)}</span> <span class="py">${esc(w.p)}</span> = ${esc(short(w.m))}</p>` : ''}<div class="sp-heard" id="us-heard"></div>
+        <p class="small muted">${free ? 'Nói một câu thật về bạn, có dùng từ:' : 'Nói bằng tiếng Trung:'}</p><div class="us-vi">${free ? `<span class="han">${esc(w.h)}</span> <small>${esc(w.p)} · ${esc(short(w.m))}</small>` : `${esc(vi)}${rung === 0 ? ` <small>(${[...zh].length} chữ)</small>` : ''}`}</div>
+        ${rung === 1 ? `<p class="us-hint">💡 <span class="han">${esc(w.h)}</span> <span class="py">${esc(w.p)}</span> = ${esc(short(w.m))}</p>` : ''}<div class="sp-heard" id="us-heard"></div><div id="us-take"></div>
         <div id="us-ans" hidden></div>
         <div class="us-act" id="us-act"><button class="btn big mic" id="us-mic">🎤 Nói</button><button class="btn ghost big" id="us-show">👀 ${free ? 'Xem câu mẫu' : 'Xem đáp án'}</button></div>
         <p class="small muted center" id="us-tip">Nói thành tiếng trước đã, kể cả khi chưa chắc.</p></div>`;
-      const heard = el.querySelector('#us-heard'), tip = el.querySelector('#us-tip');
-      const reveal = pre => {
-        if (shown) return; shown = true; A.stopListen(); A.speak(free ? (w.e || w.h) : zh);
+      const heard = el.querySelector('#us-heard'), tip = el.querySelector('#us-tip'), take = el.querySelector('#us-take'), R = A.recTools; let fails = 0, quiet = 0, last = '';
+      /* ok: máy nghe khớp → tính luôn là nói được, người học chỉ bấm Tiếp. Không khớp mà người học chắc mình nói đúng → cũng tính, và ghi lại chỗ máy nghe nhầm. */
+      const reveal = (pre, ok) => {
+        if (shown) return; shown = true; A.stopListen(); if (!take.innerHTML) A.speak(free ? (w.e || w.h) : zh);
         const a = el.querySelector('#us-ans'); a.hidden = false; a.innerHTML = `<div class="why-s">${say(free ? w.e || w.h : zh, '🔊 Nghe', 'btn ghost sm')}<span class="han">${esc(free ? w.e || w.h : zh)}</span><span class="py small">${esc(free ? w.ep || w.p : py)}</span>${free ? `<span class="muted small">${esc(w.ev || short(w.m))}</span>` : ''}</div>`;
-        el.querySelector('#us-act').innerHTML = `<button class="btn ok3" data-g="100">✅ Nói được ngay</button><button class="btn ghost" data-g="60">🟡 Nhớ ra chậm</button><button class="btn ghost" data-g="0">❌ Chưa nói được</button>`;
+        el.querySelector('#us-act').innerHTML = ok ? `<button class="btn ok3" data-g="100">✅ Đã tính là nói được · Tiếp ▶</button><button class="btn ghost ok3" data-g="60">🟡 Đúng nhưng nhớ ra chậm</button>`
+          : `<button class="btn ok3" data-g="100"${last ? ' data-mis="1"' : ''}>${last ? '🙋 Tôi nói đúng, máy nghe nhầm' : '✅ Nói được ngay'}</button><button class="btn ghost" data-g="60">🟡 Nhớ ra chậm</button><button class="btn ghost" data-g="0">❌ Chưa nói được</button>`;
         tip.textContent = pre || 'Đọc to lại theo giọng mẫu một lần, rồi tự chấm thật lòng.';
-        el.querySelectorAll('#us-act [data-g]').forEach(b => b.onclick = () => { A.stopSpeak(); res(+b.dataset.g); });
+        el.querySelectorAll('#us-act [data-g]').forEach(b => b.onclick = () => { A.stopSpeak(); R.stopTake(); if (b.dataset.mis) A.misheard(zh, last); res(+b.dataset.g); });
       };
       el.querySelector('#us-show').onclick = () => reveal();
-      el.querySelector('#us-mic').onclick = async e => {
-        if (document.body.classList.contains('listening')) return A.finishListen(); if (busy) return; busy = true; const b = e.currentTarget; b.textContent = '👂 Nói đi, xong thì chạm';
-        const r = await A.listen(t => heard.textContent = t).catch(() => ({ error: 'x' })); busy = false; if (!el.isConnected || c.dead || shown) return; b.textContent = '🎤 Nói lại';
-        if (r.error || !r.text) return reveal('Máy chưa nghe được. So với đáp án rồi tự chấm nhé.');
-        heard.textContent = 'Máy nghe được: ' + r.text;
-        if (free) return reveal(r.text.includes(w.h) ? `👍 Câu của bạn có dùng ${w.h}. So với câu mẫu rồi tự chấm.` : `Máy chưa nghe thấy ${w.h} trong câu. So lại rồi tự chấm.`);
-        const sc = A.judge(zh, r.text, py).score; A.beep(sc >= 80); reveal(sc >= 80 ? `✅ Khớp ${sc}/100. Bật ra được rồi đấy!` : `Khớp ${sc}/100. Nghe mẫu, nói lại một lần rồi tự chấm.`);
+      const mic = el.querySelector('#us-mic');
+      /* Máy này không nghe để chấm được (iPhone / iPad chưa có khóa AI…): ghi âm rồi tự so với giọng mẫu, không bắt chờ. */
+      const selfRec = async () => {
+        if (!R.canRecord || A.micBlocked) return reveal('Máy này chưa chấm giọng được. So với đáp án rồi tự chấm nhé.');
+        busy = true; let blob; try { blob = await R.recordOnce({ zh }, mic); } catch { A.micBlocked = true; } busy = false; if (!el.isConnected || c.dead || shown) return;
+        mic.textContent = '🎤 Nói lại'; mic.onclick = go; const row = R.takeRow(take, blob, { zh }, () => S.rate); if (!row) { tip.textContent = 'Chưa thu được tiếng. Nói to hơn, gần micro, rồi bấm lại.'; return; }
+        reveal('Nghe lại giọng mình cạnh giọng mẫu, rồi tự chấm.');
       };
+      const go = async () => {
+        if (document.body.classList.contains('listening')) return A.finishListen(); if (busy) return;
+        const noEar = R.ios && !A.voice?.whisperReady?.() && (!A.hasMic || (A.iosSrFail || 0) >= 1); if (noEar || (!A.hasMic && !A.voice?.whisperReady?.()) || A.micBlocked) return selfRec();
+        busy = true; mic.textContent = '👂 Nói đi, xong thì chạm'; heard.textContent = '';
+        const r = await A.listen(t => heard.textContent = t).catch(() => ({ error: 'x' })); busy = false; if (!el.isConnected || c.dead || shown) return; mic.textContent = '🎤 Nói lại';
+        if (r.error === 'ios') { A.iosSrFail = (A.iosSrFail || 0) + 1; tip.textContent = 'Bộ nghe của Safari không trả lời. Bấm 🎤 lần nữa: app ghi âm để bạn tự so.'; return; }
+        if (r.error === 'blocked') { A.micBlocked = true; tip.textContent = A.micHelp('blocked'); return; }
+        if (r.error || !r.text) { heard.textContent = ''; if (++quiet >= 2) return reveal('Máy vẫn chưa nghe được. So với đáp án rồi tự chấm nhé.'); tip.textContent = 'Máy chưa nghe thấy gì. Nói to hơn, gần micro, rồi bấm 🎤 lần nữa.'; return; }
+        const show = t => heard.innerHTML = `Máy nghe được: <span class="han">${esc(t)}</span> <span class="py">${esc(A.heardPy(t))}</span>`; show(r.text);
+        if (free) { const has = A.hanOnly(r.text).includes(w.h) || A.judge(w.h, r.text, w.p).score >= 80; last = has ? '' : r.text; return reveal(has ? `👍 Câu của bạn có dùng ${w.h}.` : `Máy chưa nghe thấy ${w.h} trong câu.`, has); }
+        /* Cả câu: có nhiều cách nói cùng ý, chỉ cần dùng đúng từ đang học và khớp từ 65%. Một từ: khớp 80%. */
+        const j = A.judge(zh, r.text, py, r.alts), word = rung === 0 || A.hanOnly(A.toSimp(r.text)).includes(w.h) || A.judge(w.h, r.text, w.p).score === 100, ok = rung === 0 ? j.score >= 80 : j.score >= (word ? 65 : 80);
+        if (j.alt) show(j.alt); if (ok) { A.beep(true); return reveal(`✅ Khớp ${j.score}/100. Bật ra được rồi đấy!`, true); }
+        last = r.text; const said = A.hanOnly(r.text), syn = rung === 0 && D.words.find(x => x.h === said && x.h !== w.h && sameMean(x, w));
+        if (syn && fails < 2) { fails++; tip.innerHTML = `👍 <b class="han">${esc(syn.h)}</b> cũng có nghĩa này. Từ cần nhớ hôm nay là từ khác, có ${[...zh].length} chữ. Thử lại nhé.`; return; }
+        if (++fails < 2) { tip.textContent = `Chưa khớp (${j.score}/100). Nói lại lần nữa cho rõ, hoặc xem đáp án.`; return; }
+        A.beep(false); reveal(`Khớp ${j.score}/100. So chữ máy nghe được với đáp án. Nếu bạn nói đúng thì bấm nút đầu.`);
+      };
+      mic.onclick = go;
     });
   }
+  /** Hai từ có chung một nghĩa tiếng Việt (回去 / 回来 / 返回 = trở về). */
+  const parts = w => String(w.m).toLowerCase().split(/[·;,/()]/).map(x => x.trim()).filter(x => x.length > 1), sameMean = (a, b) => { const B = new Set(parts(b)); return parts(a).some(x => B.has(x)); };
 
   /* ---------- Đánh dấu từ: đã thuộc · Hán tự khó nhớ ---------- */
   const rec = id => S.words[id] ||= { box: 0, due: A.dayNum(), ok: 0, bad: 0 };
@@ -297,9 +400,11 @@
     sound: ['Phát âm', '🔊', [['👂', 'Bấm một ô, chỉ nghe, chưa đọc.'], ['🖐️', 'Bấm lại lần nữa, đưa tay theo thanh: ngang, lên, xuống lên, rơi mạnh.'], ['🗣️', 'Đọc to theo hai lần, miệng mở rộng hơn bình thường.'], ['🎯', 'Vào kiểm tra tai: nghe và chọn đúng thanh.']]],
     new: ['Từ mới', '🆕', [['👀', 'Nhìn chữ, nghe âm, rồi mới nhìn nghĩa.'], ['🗣️', 'Đọc to từ hai lần và câu ví dụ hai lần.'], ['🙈', 'Che nghĩa, tự nhắc lại trong ba giây.'], ['▶️', 'Nhớ được rồi mới bấm Tiếp.']]],
     grammar: ['Ngữ pháp', '🧩', [['📖', 'Đọc công thức và đọc to ba câu mẫu.'], ['👆', 'Chạm các cụm từ để xếp thành câu.'], ['↔️', 'Xếp nhầm thì giữ và kéo cụm từ sang chỗ đúng, không cần xếp lại từ đầu.'], ['🔊', 'Làm xong bấm nghe câu, rồi đọc theo một lần.']]],
-    write: ['Chép chữ', '✍️', [['👀', 'Xem nét chạy một vòng, để ý nét đầu và nét cuối.'], ['✏️', 'Tô theo nét mờ, vừa viết vừa đọc to.'], ['🧠', 'Tự viết không nhìn mẫu.'], ['🔁', 'Muốn quen tay thì bấm Viết lại thêm hai lần.']]],
+    write: ['Chép chữ', '✍️', [['✍️', 'Lượt một: nét xanh chạy mẫu ngay trong ô, tô theo từng nét.'], ['✏️', 'Lượt hai: chỉ còn chữ mờ, tự tô hết chữ.'], ['🧠', 'Lượt ba: ô trống, nhớ lại và viết. Bí thì chờ gợi ý.'], ['🗣️', 'Vừa viết vừa đọc to. Muốn quen tay thì bấm Viết lại cho quen.']]],
+    video: ['Xem phim', '🎬', [['📖', 'Đọc tóm tắt truyện và học bốn từ khóa trước.'], ['🇻🇳', 'Xem lần một: đọc phụ đề tiếng Việt, chỉ cần hiểu truyện.'], ['👂', 'Xem lần hai: chỉ rình bốn từ khóa, nghe thấy từ nào thì chạm từ đó.'], ['🗣️', 'Kiểm tra, rồi tự kể ba câu ngắn. Phần nào chưa đạt thì chạm tên phần đó để làm lại.']]],
+    story: ['Truyện cười', '😂', [['👂', 'Nghe từng câu, thử đoán nghĩa.'], ['👆', 'Chạm vào câu để xem nghĩa.'], ['🎭', 'Đóng vai: đọc to câu của mình như đang diễn.']]],
     shadow: ['Nói theo', '🎧', [['🔊', 'Bấm Nghe, nghe trọn câu một lần.'], ['🧩', 'Câu dài thì bấm Từng cụm: máy đọc một cụm, bạn nói theo một cụm.'], ['🎤', 'Bấm Nói theo và nói cả câu, bắt chước lên xuống như đang hát theo.'], ['👂', 'Nghe giọng mình cạnh giọng mẫu, sửa đúng một chỗ rồi nói lại.']]],
-    use: ['Nói ra được', '💬', [['🇻🇳', 'Màn hình chỉ có tiếng Việt. Tự bật ra tiếng Trung thành tiếng.'], ['👀', 'Bí thì xem đáp án, rồi đọc to theo.'], ['✅', 'Tự chấm thật lòng: ngay, chậm, hay chưa được.'], ['📈', 'Qua bốn bậc, từ một từ đến câu của riêng bạn, là từ đó dùng được ngoài đời.']]],
+    use: ['Nói ra được', '💬', [['🇻🇳', 'Màn hình chỉ có tiếng Việt. Tự bật ra tiếng Trung thành tiếng.'], ['👀', 'Bí thì xem đáp án, rồi đọc to theo.'], ['✅', 'Máy nghe khớp thì tự tính. Máy nghe nhầm thì bấm: Tôi nói đúng.'], ['📈', 'Qua bốn bậc, từ một từ đến câu của riêng bạn, là từ đó dùng được ngoài đời.']]],
     ai: ['Nói chuyện với cô AI', '🤖', [['🗂️', 'Vào Trợ lý AI, chọn một tình huống quen thuộc, ví dụ gọi món.'], ['🗣️', 'Trả lời bằng câu thật ngắn, sai cũng cứ nói.'], ['🆘', 'Bí thì nói tiếng Việt, cô sẽ chỉ cách nói.'], ['⏱️', 'Mỗi ngày năm phút là đủ.']]],
   };
   /** Hướng dẫn chạy như video: cảnh tự chuyển, có giọng đọc tiếng Việt và phụ đề. */

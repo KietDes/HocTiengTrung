@@ -29,7 +29,7 @@
   /* Chỉ ở máy này, không bao giờ lên GitHub. */
   const LOCAL = ['voice', 'fbPos', 'active', 'mailHook', 'fbChecked', 'bubbleTab'];
   /* Gộp theo từng bản ghi trong A.mergeState. Mọi khóa còn lại gộp ba chiều (xem merge). */
-  const RECORDS = ['words', 'gram', 'history', 'daily', 'days', 'best', 'grammar', 'hard', 'feedback', 'custom', 'talkReview', 'streak', 'notebook', 'copies', 'ownLessons', 'gone'];
+  const RECORDS = ['words', 'gram', 'history', 'daily', 'days', 'best', 'grammar', 'hard', 'feedback', 'custom', 'talkReview', 'streak', 'notebook', 'copies', 'ownLessons', 'gone', 'film', 'wr'];
   const SKIP = new Set([...LOCAL, ...RECORDS, 'ai', 'at', 'v', 'epoch']);
   const on = () => !!(cfg.token && cfg.repo);
   let busy = false, queued = null, dirty = false, pushTimer = 0, state = 'off', lastMsg = '', failN = 0, retryAt = 0, leaving = false, replacing = false;
@@ -260,7 +260,7 @@
     if (!opt.force && retryAt > Date.now()) { if (opt.push) dirty = true; return; } /* vừa lỗi: chờ hết thời gian giãn */
     /* Đang làm dở việc gì (buổi học, màn hình nghỉ giữa hai phần, chép chữ, nói chuyện với AI, bong bóng 💬 hay một khung đang mở):
        KHÔNG thay dữ liệu dưới chân (các màn hình đó đang giữ tham chiếu tới dữ liệu cũ, kéo về là phần đang làm ghi vào chỗ bị bỏ). Chỉ đẩy lên. */
-    const midWork = A.session?.running || $('#view .transition, #view .ses') || ['copy', 'write', 'ai', 'talk'].includes(A.page) || $('#fb-panel') || $('#modal');
+    const midWork = A.session?.running || $('#view .transition, #view .ses, #view #mini') || ['copy', 'write', 'ai', 'talk'].includes(A.page) || $('#fb-panel') || $('#modal');
     if (midWork && !opt.force && !opt.pushOnly) opt = { ...opt, pushOnly: true };
     const was = state; busy = true; setState('busy');
     try {

@@ -120,27 +120,16 @@
     for (let i = 0; i < items.length; i++) {
       const { w, ch } = items[i];
       if (stage._t !== token || !document.body.contains(stage)) return;
-      const mem = writeMode === 'memory';
-      stage.innerHTML = `<div class="write-layout"><div id="hw"></div><div class="write-side"><div class="muted small">Chữ ${i + 1}/${items.length}</div><div class="han big-word">${mem ? '？' : esc(w.h)}</div><div class="wc-py">${esc(w.p)}</div><div class="wc-mean">${esc(short(w.m))}</div>
-        ${mem ? '' : '<div class="wc-sk" id="wdemo" title="Thứ tự nét, lặp lại mỗi 2 giây"></div>'}
-        <p class="muted small">${mem ? 'Tự viết chữ theo âm và nghĩa. Sai 3 nét sẽ có gợi ý.' : 'Xem nét → tô → tự viết. Hình nhỏ lặp lại thứ tự nét mỗi 2 giây.'}</p><button class="btn ghost sm" data-say="${esc(A.tts(w))}">🔊 Nghe</button> <button class="btn ghost sm" id="wprev" ${i ? '' : 'disabled'}>◀ Chữ trước</button> <button class="btn ghost sm" id="wskip">Bỏ qua chữ này</button></div></div>`;
-      A.speak(A.tts(w));
-      const demo = stage.querySelector('#wdemo'); if (demo) A.strokeShow(demo, ch, { size: 110 });
-      let res;
-      const skip = new Promise(r => { stage.querySelector('#wskip').onclick = () => r({ ok: false, skipped: true }); stage.querySelector('#wprev').onclick = () => r({ prev: true }); });
-      if (mem) {
-        const HW = window.HanziWriter;
-        const el = stage.querySelector('#hw'); el.innerHTML = '<div class="hw-wrap"><svg class="hw-grid" viewBox="0 0 100 100"><path d="M0 0L100 100M100 0L0 100M50 0V100M0 50H100"/></svg><div class="hw"></div></div>';
-        const color = getComputedStyle(document.body).getPropertyValue('--ink').trim();
-        const wr = HW.create(el.querySelector('.hw'), ch, { width: 280, height: 280, padding: 10, showCharacter: false, showOutline: false, strokeColor: color, drawingColor: '#e0383e', drawingWidth: 22 });
-        res = await Promise.race([skip, new Promise(r => wr.quiz({ showHintAfterMisses: 3, onComplete: d => r({ ok: d.totalMistakes <= 2, mistakes: d.totalMistakes }) }))]);
-        if (!res.skipped && !res.prev) { wr.showCharacter(); await sleep(700); }
-      } else res = await Promise.race([skip, A.practiceChar(stage.querySelector('#hw'), ch, { size: 280, onStage: s => { if (demo) demo.hidden = s === 'memory'; } })]);
+      const mem = writeMode === 'memory'; let counted = false;
+      A.speak(A.tts(w)); if (!i) A.preloadHan(items.slice(0, 8).map(x => x.ch));
+      const res = await A.writePad(stage, { ch, word: w.h, say: A.tts(w), py: w.p, mean: short(w.m), hint: !mem, hideHan: mem, canPrev: i > 0, count: `${i + 1}/${items.length}`,
+        onHint: on => { writeMode = on ? 'learn' : 'memory'; $$('#wmode .tab').forEach(t => t.classList.toggle('on', (t.dataset.m === 'memory') === !on)); },
+        onDone: r => { A.beep(r.ok); if (!counted) { counted = true; if (!items[i].done) { items[i].done = true; total++; if (r.ok) good++; } } } });
+      if (stage._t !== token || !stage.isConnected) return;
       if (res.prev) { i = Math.max(-1, i - 2); continue; }
-      if (res.noData) { A.toast(`Chưa tải được nét của chữ ${ch} (mạng yếu hoặc chữ hiếm). Bỏ qua, không tính điểm.`, 2400); await sleep(600); continue; }
-      total++; if (res.ok) good++;
-      A.beep(res.ok); A.toast(res.skipped ? 'Đã bỏ qua.' : res.ok ? `✅ ${ch} đúng` : `❌ ${ch}: ${res.mistakes} lỗi nét`, 1500);
-      await sleep(600);
+      if (res.noData) { A.toast(`Chưa tải được nét của chữ ${ch} (mạng yếu hoặc chữ hiếm). Bỏ qua, không tính điểm.`, 2400); continue; }
+      if (res.redo || res.again) { i--; continue; }
+      if (res.skipped && !items[i].done) { items[i].done = true; total++; }
     }
     if (stage._t === token) stage.innerHTML = `<h3>Xong! Đúng ${good}/${total} chữ.</h3><p class="muted">${good === total ? 'Tốt. Ngày mai viết lại không nhìn mẫu để chắc chắn.' : 'Chữ sai hãy viết thêm 5 lần ra giấy.'}</p>`;
   }
